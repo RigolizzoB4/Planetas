@@ -9,6 +9,16 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tool
 import { useSolarSystemStore } from '../../store/solarSystemStore';
 import { cn } from '../../lib/utils';
 
+const presetIcons = {
+  'Overview': Globe,
+  'Sun Focus': Sun,
+  'Earth Focus': Target,
+  'Satellite Ring': Orbit,
+  'Top View': ScanEye,
+  'Olho de Deus': Eye
+};
+const cameraPresets = Object.keys(presetIcons);
+
 export default function ControlsPanel() {
   const {
     timeSpeed, setTimeSpeed, isPaused, togglePause,
@@ -16,16 +26,6 @@ export default function ControlsPanel() {
     showLabels, toggleLabels, showCrossSectionSun, toggleCrossSectionSun,
     cameraPreset, setCameraPreset
   } = useSolarSystemStore();
-
-  const presetIcons = {
-    'Overview': Globe,
-    'Sun Focus': Sun,
-    'Earth Focus': Target,
-    'Satellite Ring': Orbit,
-    'Top View': ScanEye,
-    'Olho de Deus': Eye
-  };
-  const cameraPresets = ['Overview', 'Sun Focus', 'Earth Focus', 'Satellite Ring', 'Top View', 'Olho de Deus'];
 
   return (
     <TooltipProvider delayDuration={300}>

@@ -178,12 +178,7 @@ export const useSolarSystemStore = create((set, get) => ({
       set({ objects: data, isLoading: false });
     } catch (error) {
       console.warn('API indisponível, usando dados padrão:', error.message);
-      set({
-        objects: getDefaultObjects(),
-        error: null,
-        isLoading: false,
-        useOfflineFallback: true
-      });
+      get().useDefaultData();
     }
   },
   

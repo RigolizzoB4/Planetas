@@ -1,12 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  X, 
-  Save, 
-  Upload, 
-  ExternalLink, 
+  X,
+  Upload,
+  ExternalLink,
   Server,
   Globe,
-  Tag,
   Edit3,
   Check
 } from 'lucide-react';
@@ -145,9 +143,10 @@ export default function InfoPopup() {
   };
 
   const apiBaseUrl = process.env.REACT_APP_BACKEND_URL || '';
-  const displayImage = formData.imageUrl
-    ? (formData.imageUrl.startsWith('/') ? `${apiBaseUrl}${formData.imageUrl}` : formData.imageUrl)
-    : (planetImages[selectedObject.name] || null);
+  let displayImage = planetImages[selectedObject.name] || null;
+  if (formData.imageUrl) {
+    displayImage = formData.imageUrl.startsWith('/') ? `${apiBaseUrl}${formData.imageUrl}` : formData.imageUrl;
+  }
 
   return (
     <div className="fixed right-4 top-20 bottom-20 w-96 z-50 animate-slide-in">

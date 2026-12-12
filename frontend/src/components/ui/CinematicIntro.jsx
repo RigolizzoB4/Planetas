@@ -4,16 +4,14 @@ import { useSolarSystemStore } from '../../store/solarSystemStore';
 const STAR_COUNT = 90;
 
 function generateStars(count) {
-  const s = [];
-  for (let i = 0; i < count; i++) s.push({
-    id: i,
+  return Array.from({ length: count }, (_, id) => ({
+    id,
     left: `${Math.random() * 100}%`,
     top: `${Math.random() * 100}%`,
     size: Math.random() * 2 + 0.5,
     delay: Math.random() * 4,
     duration: Math.random() * 3 + 2,
-  });
-  return s;
+  }));
 }
 
 export default function CinematicIntro() {

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Form
+from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File
 from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -10,7 +10,6 @@ from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional, Dict, Any
 import uuid
 from datetime import datetime, timezone
-import shutil
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -107,6 +106,13 @@ class StatusCheck(BaseModel):
 class StatusCheckCreate(BaseModel):
     client_name: str
 
+
+def parse_iso_field(doc: Dict[str, Any], field: str) -> Dict[str, Any]:
+    """Convert a stored ISO-string datetime field back to datetime (in place)."""
+    if isinstance(doc.get(field), str):
+        doc[field] = datetime.fromisoformat(doc[field])
+    return doc
+
 # ==================== HEALTH CHECK ROUTES ====================
 
 @api_router.get("/")
@@ -147,9 +153,8 @@ async def get_objects():
         objects = await db.objects.find({}, {"_id": 0}).to_list(1000)
     
     for obj in objects:
-        if isinstance(obj.get('lastModified'), str):
-            obj['lastModified'] = datetime.fromisoformat(obj['lastModified'])
-    
+        parse_iso_field(obj, 'lastModified')
+
     return objects
 
 @api_router.get("/objects/{object_id}", response_model=SceneObject)
@@ -158,9 +163,7 @@ async def get_object(object_id: str):
     obj = await db.objects.find_one({"id": object_id}, {"_id": 0})
     if not obj:
         raise HTTPException(status_code=404, detail="Object not found")
-    if isinstance(obj.get('lastModified'), str):
-        obj['lastModified'] = datetime.fromisoformat(obj['lastModified'])
-    return obj
+    return parse_iso_field(obj, 'lastModified')
 
 @api_router.post("/objects", response_model=SceneObject)
 async def create_or_update_object(data: SceneObjectCreate):
@@ -179,9 +182,7 @@ async def create_or_update_object(data: SceneObjectCreate):
             {"$set": update_data}
         )
         updated = await db.objects.find_one({"name": data.name}, {"_id": 0})
-        if isinstance(updated.get('lastModified'), str):
-            updated['lastModified'] = datetime.fromisoformat(updated['lastModified'])
-        return updated
+        return parse_iso_field(updated, 'lastModified')
     else:
         # Create new object
         obj = SceneObject(**data.model_dump())
@@ -207,9 +208,7 @@ async def update_object(object_id: str, data: SceneObjectUpdate):
     )
     
     updated = await db.objects.find_one({"id": object_id}, {"_id": 0})
-    if isinstance(updated.get('lastModified'), str):
-        updated['lastModified'] = datetime.fromisoformat(updated['lastModified'])
-    return updated
+    return parse_iso_field(updated, 'lastModified')
 
 @api_router.delete("/objects/{object_id}")
 async def delete_object(object_id: str):
@@ -247,9 +246,7 @@ async def get_scene():
         await db.scene.insert_one(doc)
         return default_scene
     
-    if isinstance(scene.get('exportedAt'), str):
-        scene['exportedAt'] = datetime.fromisoformat(scene['exportedAt'])
-    return scene
+    return parse_iso_field(scene, 'exportedAt')
 
 @api_router.post("/scene", response_model=SceneManifest)
 async def save_scene(manifest: SceneManifest):
@@ -488,8 +485,7 @@ async def seed_default_objects():
         ("Aurora 7",  "Nave B4 ERD-FX"),
     ]
     
-    for i, (sat_name, module_name) in enumerate(satellite_data):
-        angle = (i * 45) * (3.14159 / 180)
+    for sat_name, module_name in satellite_data:
         default_objects.append({
             "id": str(uuid.uuid4()),
             "name": sat_name,
