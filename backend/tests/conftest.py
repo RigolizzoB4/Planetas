@@ -51,3 +51,10 @@ _stop_local_server = None if os.environ.get("REACT_APP_BACKEND_URL") else _start
 def pytest_sessionfinish(session: pytest.Session) -> None:
     if _stop_local_server:
         _stop_local_server()
+
+
+@pytest.fixture
+def backend_textures() -> None:
+    """Pula o teste quando o servidor local nao tem as texturas 2k_* (removidas do repo no commit 301c1a5)."""
+    if _stop_local_server and not any((BACKEND_DIR / "textures").glob("2k_*")):
+        pytest.skip("backend/textures nao tem as texturas 2k_* (removidas do repo no commit 301c1a5)")

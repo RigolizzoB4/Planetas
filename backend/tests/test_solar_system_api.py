@@ -220,6 +220,7 @@ class TestSceneAPI:
 class TestTexturesAPI:
     """Texture serving endpoint tests"""
     
+    @pytest.mark.usefixtures("backend_textures")
     def test_sun_texture_served(self):
         """Test /api/textures/2k_sun.jpg serves texture"""
         response = requests.get(f"{BASE_URL}/api/textures/2k_sun.jpg")
@@ -228,6 +229,7 @@ class TestTexturesAPI:
         assert len(response.content) > 0
         print(f"Sun texture served: {len(response.content)} bytes")
     
+    @pytest.mark.usefixtures("backend_textures")
     def test_earth_texture_served(self):
         """Test /api/textures/2k_earth_daymap.jpg serves texture"""
         response = requests.get(f"{BASE_URL}/api/textures/2k_earth_daymap.jpg")
@@ -235,12 +237,14 @@ class TestTexturesAPI:
         assert response.headers.get("content-type", "").startswith("image/")
         print(f"Earth texture served: {len(response.content)} bytes")
     
+    @pytest.mark.usefixtures("backend_textures")
     def test_saturn_ring_texture_served(self):
         """Test /api/textures/2k_saturn_ring_alpha.png serves texture"""
         response = requests.get(f"{BASE_URL}/api/textures/2k_saturn_ring_alpha.png")
         assert response.status_code == 200
         print(f"Saturn ring texture served: {len(response.content)} bytes")
     
+    @pytest.mark.usefixtures("backend_textures")
     def test_all_planet_textures_accessible(self):
         """Test all planet textures are accessible"""
         textures = [
