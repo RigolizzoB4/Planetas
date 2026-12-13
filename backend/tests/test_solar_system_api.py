@@ -5,6 +5,7 @@ Tests: Health check, Objects CRUD, Scene endpoints, Textures serving
 import pytest
 import requests
 import os
+from datetime import datetime
 
 BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', '').rstrip('/')
 
@@ -111,6 +112,24 @@ class TestObjectsAPI:
         
         return created["id"]
     
+    def test_create_same_name_updates_existing(self):
+        """Test POST /api/objects with an existing name updates that object"""
+        new_object = {
+            "name": "TEST_Same_Name",
+            "type": "asteroid",
+            "description": "First version"
+        }
+        first = requests.post(f"{BASE_URL}/api/objects", json=new_object).json()
+
+        response = requests.post(f"{BASE_URL}/api/objects", json={**new_object, "description": "Second version"})
+        assert response.status_code == 200
+
+        second = response.json()
+        assert second["id"] == first["id"], "Same name must update, not create another object"
+        assert second["version"] == first["version"] + 1
+        assert second["description"] == "Second version"
+        datetime.fromisoformat(second["lastModified"].replace("Z", "+00:00"))  # raises if not a valid datetime
+
     def test_update_object(self):
         """Test PUT /api/objects/{id} updates object"""
         # Create a test object first
@@ -215,6 +234,17 @@ class TestSceneAPI:
         assert saved["name"] == scene_data["name"]
         assert saved["timeSettings"]["speed"] == 2.0
         print("Scene manifest saved successfully")
+
+    def test_get_scene_twice_returns_stored_scene(self):
+        """Test GET /api/scene twice returns the same stored scene"""
+        first = requests.get(f"{BASE_URL}/api/scene").json()
+
+        response = requests.get(f"{BASE_URL}/api/scene")
+        assert response.status_code == 200
+
+        second = response.json()
+        assert second["id"] == first["id"]
+        datetime.fromisoformat(second["exportedAt"].replace("Z", "+00:00"))  # raises if not a valid datetime
 
 
 class TestTexturesAPI:
