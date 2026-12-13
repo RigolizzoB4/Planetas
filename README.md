@@ -116,6 +116,13 @@ pytest backend/tests
 
 Sem `REACT_APP_BACKEND_URL` definido, os testes sobem a API sozinhos com banco em memória (não precisam de MongoDB nem de servidor no ar). Para testar um servidor já no ar, defina `REACT_APP_BACKEND_URL` com o endereço dele antes de rodar.
 
+Frontend (casca da interface, sem a cena 3D):
+
+```bash
+cd frontend
+npm test -- --watchAll=false
+```
+
 ## 🏗️ Arquitetura
 
 ```
