@@ -303,12 +303,12 @@ class TestObjectsDataStructure:
         objects = response.json()
         
         satellites = [obj for obj in objects if obj["type"] == "satellite"]
-        assert len(satellites) == 8, f"Should have exactly 8 satellites, got {len(satellites)}"
+        assert len(satellites) == 9, f"Should have exactly 9 satellites, got {len(satellites)}"
         
-        # Expected satellite order: Phobos, Deimos, Europa, Ganymede, Callisto, Titan, Enceladus, Moon (LAST)
+        # Expected satellite order: Phobos, Deimos, Europa, Ganymede, Callisto, Titan, Enceladus, Moon (last moon), Aurora 7 (LAST)
         expected_names = ["Phobos", "Deimos", "Europa", "Ganymede", "Callisto", "Titan", "Enceladus", "Moon"]
         expected_modules = ["Auth API", "Payment Gateway", "Notification Service", "Search Engine", 
-                           "Cache Layer", "Message Queue", "Log Aggregator", "Config Server"]
+                           "Cache Layer", "Message Queue", "Log Aggregator", "Config Server", "Nave B4 ERD-FX"]
         
         satellite_names = [sat["name"] for sat in satellites]
         
@@ -316,8 +316,10 @@ class TestObjectsDataStructure:
         for name in expected_names:
             assert name in satellite_names, f"Real moon '{name}' missing from satellites"
         
-        # Verify Moon is last in the list
-        assert satellites[-1]["name"] == "Moon", f"Moon must be LAST, but got {satellites[-1]['name']}"
+        # Verify Moon is the last moon and Aurora 7 (B4 ship, in the seed since 9a83a2b) is last in the list
+        assert satellites[-2]["name"] == "Moon", f"Moon must be the LAST moon, but got {satellites[-2]['name']}"
+        assert satellites[-1]["name"] == "Aurora 7", f"Aurora 7 must be LAST, but got {satellites[-1]['name']}"
+        assert satellites[-1]["customFields"]["moduleName"] == "Nave B4 ERD-FX"
         
         # Verify each satellite has correct module name
         for sat in satellites:
