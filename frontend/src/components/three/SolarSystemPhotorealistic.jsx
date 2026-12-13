@@ -547,13 +547,15 @@ function createSkyboxLayers(scene, loader) {
     layer1Mat.needsUpdate = true;
   };
 
-  const setSkyboxMap = (mat) => (t) => {
-    applySkyboxTex(t); mat.map = t; mat.needsUpdate = true;
-  };
-
-  loader.load(STARMAP_8K, setSkyboxMap(layer1Mat), undefined, () => {
-    loader.load(STARMAP_8K_PNG, setSkyboxMap(layer1Mat), undefined, () => {
-      loader.load(STARMAP_FALLBACK, setSkyboxMap(layer1Mat), undefined, () => {});
+  loader.load(STARMAP_8K, (t) => {
+    applySkyboxTex(t); layer1Mat.map = t; layer1Mat.needsUpdate = true;
+  }, undefined, () => {
+    loader.load(STARMAP_8K_PNG, (t) => {
+      applySkyboxTex(t); layer1Mat.map = t; layer1Mat.needsUpdate = true;
+    }, undefined, () => {
+      loader.load(STARMAP_FALLBACK, (t) => {
+        applySkyboxTex(t); layer1Mat.map = t; layer1Mat.needsUpdate = true;
+      }, undefined, () => {});
     });
   });
   applyProceduralStarfield();
@@ -566,7 +568,9 @@ function createSkyboxLayers(scene, loader) {
   layer2.name = 'SkyboxLayer2_Nebula';
   layer2.renderOrder = -9;
   scene.add(layer2);
-  loader.load(NEBULA_OVERLAY, setSkyboxMap(layer2Mat), undefined, () => {});
+  loader.load(NEBULA_OVERLAY, (t) => {
+    applySkyboxTex(t); layer2Mat.map = t; layer2Mat.needsUpdate = true;
+  }, undefined, () => {});
 
   // ====== CAMADA 3: Via Lactea ======
   const layer3Mat = new THREE.MeshBasicMaterial({
@@ -576,27 +580,44 @@ function createSkyboxLayers(scene, loader) {
   layer3.name = 'SkyboxLayer3_MilkyWay';
   layer3.renderOrder = -8;
   scene.add(layer3);
-  loader.load(MILKY_WAY_BAND, setSkyboxMap(layer3Mat), undefined, () => {});
+  loader.load(MILKY_WAY_BAND, (t) => {
+    applySkyboxTex(t); layer3Mat.map = t; layer3Mat.needsUpdate = true;
+  }, undefined, () => {});
 
-  const addStarLayer = (name, renderOrder, count, innerRadius, outerRadius, opacity = 1.0) => {
-    const stars = generateStarField(count, innerRadius, outerRadius);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(stars.positions, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(stars.colors, 3));
-    geo.setAttribute('size', new THREE.BufferAttribute(stars.sizes, 1));
-    const mat = createStarShaderMaterial(STAR_POINT_TEX);
-    mat.uniforms.globalOpacity.value = opacity;
-    const points = new THREE.Points(geo, mat);
-    points.name = name;
-    points.renderOrder = renderOrder;
-    scene.add(points);
-    return points;
-  };
+  // ====== CAMADA 4: Estrelas DISTANTES 3D (10.000) ======
+  const farStars = generateStarField(10000, 1500, 4000);
+  const farGeo = new THREE.BufferGeometry();
+  farGeo.setAttribute('position', new THREE.BufferAttribute(farStars.positions, 3));
+  farGeo.setAttribute('color', new THREE.BufferAttribute(farStars.colors, 3));
+  farGeo.setAttribute('size', new THREE.BufferAttribute(farStars.sizes, 1));
+  const farPoints = new THREE.Points(farGeo, createStarShaderMaterial(STAR_POINT_TEX));
+  farPoints.name = 'Stars_Far';
+  farPoints.renderOrder = -7;
+  scene.add(farPoints);
 
-  // ====== CAMADAS 4-6: Estrelas 3D distantes (10.000), médias (8.000) e próximas (5.000) ======
-  addStarLayer('Stars_Far', -7, 10000, 1500, 4000);
-  addStarLayer('Stars_Mid', -6, 8000, 400, 1500);
-  const nearPoints = addStarLayer('Stars_Near', -5, 5000, 50, 400, 0.85);
+  // ====== CAMADA 5: Estrelas MEDIAS 3D (8.000) ======
+  const midStars = generateStarField(8000, 400, 1500);
+  const midGeo = new THREE.BufferGeometry();
+  midGeo.setAttribute('position', new THREE.BufferAttribute(midStars.positions, 3));
+  midGeo.setAttribute('color', new THREE.BufferAttribute(midStars.colors, 3));
+  midGeo.setAttribute('size', new THREE.BufferAttribute(midStars.sizes, 1));
+  const midPoints = new THREE.Points(midGeo, createStarShaderMaterial(STAR_POINT_TEX));
+  midPoints.name = 'Stars_Mid';
+  midPoints.renderOrder = -6;
+  scene.add(midPoints);
+
+  // ====== CAMADA 6: Estrelas PROXIMAS 3D (5.000) ======
+  const nearStars = generateStarField(5000, 50, 400);
+  const nearGeo = new THREE.BufferGeometry();
+  nearGeo.setAttribute('position', new THREE.BufferAttribute(nearStars.positions, 3));
+  nearGeo.setAttribute('color', new THREE.BufferAttribute(nearStars.colors, 3));
+  nearGeo.setAttribute('size', new THREE.BufferAttribute(nearStars.sizes, 1));
+  const nearMat = createStarShaderMaterial(STAR_POINT_TEX);
+  nearMat.uniforms.globalOpacity.value = 0.85;
+  const nearPoints = new THREE.Points(nearGeo, nearMat);
+  nearPoints.name = 'Stars_Near';
+  nearPoints.renderOrder = -5;
+  scene.add(nearPoints);
 
   // ====== CAMADA 7: Olho de Deus procedural ======
   const eyeCanvas = document.createElement('canvas');
