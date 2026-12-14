@@ -108,7 +108,9 @@ export const useSolarSystemStore = create((set, get) => ({
   
   // Camera
   cameraPreset: 'Overview',
-  
+  // Muda a cada clique: reaplicar o preset já destacado também move a câmera
+  cameraPresetRequest: 0,
+
   // UI state
   sidebarOpen: true,
   infoPopupOpen: false,
@@ -147,7 +149,10 @@ export const useSolarSystemStore = create((set, get) => ({
     showCrossSectionSun: !state.showCrossSectionSun 
   })),
   
-  setCameraPreset: (preset) => set({ cameraPreset: preset }),
+  setCameraPreset: (preset) => set((state) => ({
+    cameraPreset: preset,
+    cameraPresetRequest: state.cameraPresetRequest + 1
+  })),
   
   toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
   

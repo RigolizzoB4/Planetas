@@ -1458,7 +1458,7 @@ export default function SolarSystemPhotorealistic() {
     auroraEngineGlow: null, auroraEngineHalo: null, auroraTrail: [], auroraFallbackBody: null
   });
 
-  const { objects, setSelectedObject, setAuroraPanelOpen, setSceneReady, timeSpeed, isPaused, viewMode, showOrbits, showLabels, showCrossSectionSun, cameraPreset } = useSolarSystemStore();
+  const { objects, setSelectedObject, setAuroraPanelOpen, setSceneReady, timeSpeed, isPaused, viewMode, showOrbits, showLabels, showCrossSectionSun, cameraPreset, cameraPresetRequest } = useSolarSystemStore();
   refs.current.latestObjects = objects;
   refs.current.latestSetSelectedObject = setSelectedObject;
   refs.current.latestSetAuroraPanelOpen = setAuroraPanelOpen;
@@ -2160,7 +2160,7 @@ export default function SolarSystemPhotorealistic() {
     };
     anim();
     return () => cancelAnimationFrame(frame);
-  }, [cameraPreset, viewMode]);
+  }, [cameraPreset, cameraPresetRequest, viewMode]);
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative', background: '#000000' }}>

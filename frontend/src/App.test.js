@@ -74,6 +74,15 @@ describe('ControlsPanel', () => {
     expect(useSolarSystemStore.getState().cameraPreset).toBe('Top View');
     expect(ativos()).toEqual(['preset-top-view']);
   });
+
+  test('clicar de novo no preset ja destacado pede a camera outra vez', () => {
+    const pedido = () => useSolarSystemStore.getState().cameraPresetRequest;
+    const antes = pedido();
+
+    clicar(porTestId('preset-overview'));
+    expect(useSolarSystemStore.getState().cameraPreset).toBe('Overview');
+    expect(pedido()).not.toBe(antes);
+  });
 });
 
 describe('acessibilidade', () => {
