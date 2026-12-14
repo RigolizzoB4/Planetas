@@ -2098,8 +2098,12 @@ export default function SolarSystemPhotorealistic() {
   // ===== CAMERA PRESETS =====
   useEffect(() => {
     const R = refs.current;
-    if (!R.camera || !R.controls) return;
-    if (!R.initialZoomDone) return;
+    if (!R.camera || !R.controls) return undefined;
+    // A execução da montagem mantém a vista inicial; as seguintes vêm do painel
+    if (!R.initialZoomDone) {
+      R.initialZoomDone = true;
+      return undefined;
+    }
     const presets = {
       'Overview': { pos: [0, 50, 120], target: [0, 0, 0] },
       'Sun Focus': { pos: [0, 15, 35], target: [0, 0, 0] },
@@ -2111,18 +2115,24 @@ export default function SolarSystemPhotorealistic() {
       'Olho de Deus': { pos: [0, 180, 0.01], target: [0, 0, 0] }
     };
     const preset = viewMode === '2D' ? presets['Top View'] : (presets[cameraPreset] || presets['Overview']);
+    // Um foco em planeta ainda em curso levaria a câmera para longe do preset
+    R.focusTweens?.forEach((t) => t.kill());
+    R.focusTweens = null;
+    R.isAnimatingFocus = false;
     const startPos = R.camera.position.clone();
     const endPos = new THREE.Vector3(...preset.pos);
     const startTime = performance.now();
+    let frame;
     const anim = () => {
       const t = Math.min((performance.now() - startTime) / 1000, 1);
       const e = 1 - Math.pow(1 - t, 3);
       R.camera.position.lerpVectors(startPos, endPos, e);
       R.controls.target.set(...preset.target);
       R.controls.update();
-      if (t < 1) requestAnimationFrame(anim);
+      if (t < 1) frame = requestAnimationFrame(anim);
     };
     anim();
+    return () => cancelAnimationFrame(frame);
   }, [cameraPreset, viewMode]);
 
   return (
