@@ -1,20 +1,27 @@
 import React from 'react';
 import { Maximize2, Minimize2, Download, Menu, ExternalLink } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from './button';
-import { useSolarSystemStore } from '../../store/solarSystemStore';
+import { useSolarSystemStore, API_URL } from '../../store/solarSystemStore';
 
-const API = process.env.REACT_APP_BACKEND_URL;
 const VIEW_ONLINE_URL = process.env.REACT_APP_VIEW_ONLINE_URL || (typeof window !== 'undefined' ? window.location.origin : '');
+
+const getJson = async (path) => {
+  const response = await fetch(`${API_URL}${path}`);
+  if (!response.ok) throw new Error(`${path} respondeu ${response.status}`);
+  return response.json();
+};
 
 export default function Header({ isFullscreen, toggleFullscreen }) {
   const { toggleSidebar } = useSolarSystemStore();
 
   const handleExport = async () => {
     try {
-      const response = await fetch(`${API}/api/scene`);
-      const sceneData = await response.json();
-      const objectsResponse = await fetch(`${API}/api/objects`);
-      const objectsData = await objectsResponse.json();
+      const sceneData = await getJson('/api/scene');
+      const objectsData = await getJson('/api/objects');
+      if (!sceneData || typeof sceneData !== 'object' || Array.isArray(sceneData) || !Array.isArray(objectsData)) {
+        throw new Error('resposta da API fora do formato esperado');
+      }
       const exportData = { scene: sceneData, objects: objectsData, exportedAt: new Date().toISOString(), version: '1.0.0' };
       const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -27,6 +34,7 @@ export default function Header({ isFullscreen, toggleFullscreen }) {
       URL.revokeObjectURL(url);
     } catch (error) {
       console.error('Export failed:', error);
+      toast.error('Não foi possível exportar a cena.');
     }
   };
 
@@ -50,7 +58,7 @@ export default function Header({ isFullscreen, toggleFullscreen }) {
 
           <div className="flex items-center gap-3">
             <img
-              src={`${API}/api/textures/logo_b4.png`}
+              src={`${API_URL}/api/textures/logo_b4.png`}
               alt="Grupo B4"
               className="h-10 w-auto"
               data-testid="header-logo"

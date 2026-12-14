@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-const API_URL = process.env.REACT_APP_BACKEND_URL || '';
+export const API_URL = process.env.REACT_APP_BACKEND_URL || '';
 
 // Dados padrão quando a API não está disponível (espelha o seed do backend)
 function getDefaultObjects() {

@@ -1,5 +1,6 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { toast } from 'sonner';
 import App from './App';
 import { useSolarSystemStore } from './store/solarSystemStore';
 
@@ -7,6 +8,7 @@ import { useSolarSystemStore } from './store/solarSystemStore';
 // aqui so interessa a casca da interface.
 jest.mock('./components/three/SolarSystemPhotorealistic', () => () => null);
 jest.mock('./components/ui/sonner', () => ({ Toaster: () => null }));
+jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
 // Sem @testing-library: avisa o React de que os testes usam act().
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -111,6 +113,60 @@ describe('InfoPopup', () => {
     digitar(container.querySelector('textarea'), 'depois');
     await act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ description: 'depois' });
+  });
+});
+
+describe('Header', () => {
+  const json = (dados) => ({ ok: true, status: 200, json: () => Promise.resolve(dados) });
+  // Responde pelo fim do endereco, para a falha vir da resposta e nao do prefixo da URL.
+  const responder = (porCaminho) => jest.fn((url) => Promise.resolve(
+    Object.entries(porCaminho).find(([caminho]) => url.endsWith(caminho))?.[1]
+      ?? { ok: false, status: 404, json: () => Promise.reject(new SyntaxError('Unexpected token <')) },
+  ));
+  const lerTexto = (blob) => new Promise((resolve) => {
+    const leitor = new FileReader();
+    leitor.onload = () => resolve(leitor.result);
+    leitor.readAsText(blob);
+  });
+  const exportar = () => act(async () => porTestId('export-btn').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  let baixados;
+
+  beforeEach(() => {
+    baixados = [];
+    URL.createObjectURL = jest.fn((blob) => baixados.push(blob) && 'blob:exportacao');
+    URL.revokeObjectURL = jest.fn();
+    jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  test('o logotipo usa a mesma origem da API que o resto do app', () => {
+    expect(porTestId('header-logo').getAttribute('src')).toBe('/api/textures/logo_b4.png');
+  });
+
+  test('exportar baixa um JSON com a cena e os objetos da mesma origem da API', async () => {
+    global.fetch = responder({ '/api/scene': json({ id: 'cena' }), '/api/objects': json([{ id: 'obj-1' }]) });
+
+    await exportar();
+
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual(['/api/scene', '/api/objects']);
+    expect(baixados).toHaveLength(1);
+    expect(JSON.parse(await lerTexto(baixados[0]))).toMatchObject({ scene: { id: 'cena' }, objects: [{ id: 'obj-1' }] });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['erro HTTP', { '/api/scene': { ok: false, status: 500, json: () => Promise.resolve({ detail: 'erro' }) } }],
+    ['HTML no lugar do JSON', {}],
+    ['objetos fora de uma lista', { '/api/scene': json({ id: 'cena' }), '/api/objects': json({ detail: 'erro' }) }],
+  ])('exportar com %s avisa na tela e nao baixa nada', async (_, porCaminho) => {
+    global.fetch = responder(porCaminho);
+
+    await exportar();
+
+    expect(baixados).toHaveLength(0);
+    expect(toast.error).toHaveBeenCalledTimes(1);
   });
 });
 
