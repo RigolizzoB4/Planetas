@@ -1,0 +1,12 @@
+# Minimo para rodar backend/tests: os mesmos pins do requirements.txt + mongomock-motor (banco em memoria).
+# Nao usa "-r requirements.txt": ele pede emergentintegrations==0.1.0, que nao esta no PyPI, e o pip aborta tudo.
+fastapi==0.110.1
+uvicorn==0.25.0
+motor==3.3.1
+pymongo==4.5.0
+python-dotenv>=1.0.1
+pydantic>=2.6.4
+python-multipart>=0.0.9
+requests>=2.31.0
+pytest>=8.0.0
+mongomock-motor>=0.0.36

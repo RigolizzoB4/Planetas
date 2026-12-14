@@ -57,7 +57,7 @@ function App() {
         </div>
       )}
 
-      <main className={`absolute inset-0 transition-all duration-300 ${sidebarOpen ? 'pt-14 pl-72' : 'pt-14 pl-0'}`} style={{ background: '#000000' }}>
+      <main className={`absolute inset-0 transition-all duration-300 pt-14 ${sidebarOpen ? 'pl-72' : 'pl-0'}`} style={{ background: '#000000' }}>
         <div className="w-full h-full" style={{ background: '#000000' }}>
           {!isLoading && <SolarSystemPhotorealistic />}
         </div>

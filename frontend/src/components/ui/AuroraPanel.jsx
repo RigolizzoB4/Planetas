@@ -1,7 +1,7 @@
 import React from 'react';
 import { useSolarSystemStore } from '../../store/solarSystemStore';
 
-const AuroraPanel = () => {
+export default function AuroraPanel() {
   const setAuroraPanelOpen = useSolarSystemStore((s) => s.setAuroraPanelOpen);
 
   return (
@@ -80,6 +80,4 @@ const AuroraPanel = () => {
       </button>
     </div>
   );
-};
-
-export default AuroraPanel;
+}

@@ -107,6 +107,22 @@ Copie os exemplos e ajuste se necessário:
 
 **Backend (.env)** — `MONGO_URL`, `DB_NAME`, `CORS_ORIGINS` (ver `backend/.env.example`). Se não definir, backend usa `mongodb://localhost:27017` e `solar_system_b4` por padrão.
 
+### Testes
+
+```bash
+pip install -r backend/requirements-dev.txt
+pytest backend/tests
+```
+
+Os testes iniciam uma API em `127.0.0.1` com um banco em memória novo a cada execução. A suíte usa essa instância mesmo quando o ambiente tem `REACT_APP_BACKEND_URL` ou `MONGO_URL` configurados.
+
+Frontend (casca da interface, sem a cena 3D):
+
+```bash
+cd frontend
+npm test -- --watchAll=false
+```
+
 ## 🏗️ Arquitetura
 
 ```

@@ -32,6 +32,12 @@ const webpackConfig = {
       return webpackConfig;
     },
   },
+  jest: {
+    configure: {
+      // mesmo alias '@' do webpack, para os testes importarem os componentes
+      moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' },
+    },
+  },
 };
 
 module.exports = webpackConfig;
