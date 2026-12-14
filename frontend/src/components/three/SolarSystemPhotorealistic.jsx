@@ -1918,7 +1918,6 @@ export default function SolarSystemPhotorealistic() {
       lastW = nw; lastH = nh;
       camera.aspect = nw / nh; camera.updateProjectionMatrix();
       renderer.setSize(nw, nh); composer.setSize(nw, nh);
-      if (R.outlinePass) R.outlinePass.setSize(nw, nh);
       renderer.setClearColor(0x000000, 1);
       renderer.domElement.style.backgroundColor = '#000000';
     };
