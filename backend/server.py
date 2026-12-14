@@ -59,7 +59,8 @@ class SceneObject(BaseModel):
     type: str  # planet, satellite, sun, asteroid, ring
     description: Optional[str] = ""
     imageUrl: Optional[str] = None
-    # Nome original do corpo, gravado na carga inicial (ou na primeira renomeação de um registro antigo): é por ele que a cena 3D acha o registro
+    # Nome original do corpo, gravado na carga inicial, na criação pela API (se a chave está livre) ou na primeira
+    # renomeação de um registro antigo: é por ele que a cena 3D acha o registro
     sceneKey: Optional[str] = None
     customFields: Optional[CustomFields] = None
     position: Optional[Dict[str, float]] = {"x": 0, "y": 0, "z": 0}
@@ -224,8 +225,10 @@ async def create_or_update_object(data: SceneObjectCreate):
             updated['lastModified'] = datetime.fromisoformat(updated['lastModified'])
         return updated
     else:
-        # Create new object
-        obj = SceneObject(**data.model_dump())
+        # Create new object. Corpo clicável com a chave livre: ela nasce com o registro, único momento em que se sabe de
+        # qual corpo ele é (sem ela, renomear para um corpo livre do catálogo levaria junto o clique desse corpo)
+        free_key = data.name in CLICKABLE_BODY_NAMES and not await count_scene_claims(data.name)
+        obj = SceneObject(**data.model_dump(), sceneKey=data.name if free_key else None)
         doc = obj.model_dump()
         doc['lastModified'] = doc['lastModified'].isoformat()
         await db.objects.insert_one(doc)

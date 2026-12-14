@@ -302,13 +302,32 @@ class TestObjectsAPI:
         assert asyncio.run(renames()) == (None, "Earth")
 
     @pytest.mark.parametrize("body", ["Pluto", "Lua", "Jason-2", "Parker Solar Probe"])
-    def test_record_of_a_clickable_body_outside_the_seed_keeps_its_scene_key_on_rename(self, base_url, body):
-        """Corpo clicável na cena que a carga inicial não cria: o registro criado pela API guarda a chave ao ser renomeado"""
-        created = requests.post(f"{base_url}/api/objects", json={"name": body, "type": "planet"}).json()
+    def test_legacy_record_of_a_clickable_body_outside_the_seed_keeps_its_scene_key_on_rename(self, server, body):
+        """Corpo clicável na cena que a carga inicial não cria, com registro de antes do sceneKey: guarda a chave ao ser renomeado"""
+        async def rename():
+            await server["db"].objects.insert_one({"id": "corpo", "name": body, "type": "planet"})
+            return await server["update_object"]("corpo", server["SceneObjectUpdate"](name=f"{body} (B4)"))
 
-        renamed = requests.put(f"{base_url}/api/objects/{created['id']}", json={"name": f"{body} (B4)"}).json()
+        assert asyncio.run(rename()).get("sceneKey") == body
 
-        assert renamed.get("sceneKey") == body
+    def test_body_created_by_the_api_keeps_its_scene_key_when_renamed_to_a_vacant_catalog_name(self, base_url):
+        """Plutão criado pela API com o Marte apagado: renomeado para Mars, continua respondendo pelo Plutão e não pelo Marte"""
+        mars = next(o for o in requests.get(f"{base_url}/api/objects").json() if o["name"] == "Mars")
+        requests.delete(f"{base_url}/api/objects/{mars['id']}")
+        pluto = requests.post(f"{base_url}/api/objects", json={"name": "Pluto", "type": "planet"}).json()
+
+        renamed = requests.put(f"{base_url}/api/objects/{pluto['id']}", json={"name": "Mars"}).json()
+
+        assert renamed.get("sceneKey") == "Pluto"
+
+    def test_body_created_with_the_name_of_a_key_already_held_does_not_take_the_key(self, base_url):
+        """A Terra da carga, renomeada para Terra, guarda a chave Earth: um registro novo chamado Earth não a duplica"""
+        earth = next(o for o in requests.get(f"{base_url}/api/objects").json() if o["name"] == "Earth")
+        requests.put(f"{base_url}/api/objects/{earth['id']}", json={"name": "Terra"})
+
+        created = requests.post(f"{base_url}/api/objects", json={"name": "Earth", "type": "planet"}).json()
+
+        assert created.get("sceneKey") is None
 
     def test_legacy_moon_translated_to_lua_keeps_the_moon_key(self, server):
         """Lua é clicável na cena (a lua da Terra), mas traduzir Moon para Lua não é voltar a um nome: fica a chave Moon"""
