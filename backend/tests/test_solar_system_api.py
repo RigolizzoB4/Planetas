@@ -2,29 +2,28 @@
 Backend API Tests for Solar System B4 Application
 Tests: Health check, Objects CRUD, Scene endpoints, Textures serving
 """
-import pytest
-import requests
-import os
+import sys
 from datetime import datetime
 
-BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', '').rstrip('/')
+import pytest
+import requests
 
 
 class TestHealthEndpoints:
     """Health and status endpoint tests"""
 
-    def test_root_endpoint(self):
+    def test_root_endpoint(self, base_url):
         """Test root API endpoint returns API info"""
-        response = requests.get(f"{BASE_URL}/api/")
+        response = requests.get(f"{base_url}/api/")
         assert response.status_code == 200
         data = response.json()
         assert "message" in data
         assert "version" in data
         print(f"Root endpoint OK: {data}")
 
-    def test_health_endpoint(self):
+    def test_health_endpoint(self, base_url):
         """Test health check endpoint"""
-        response = requests.get(f"{BASE_URL}/api/health")
+        response = requests.get(f"{base_url}/api/health")
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == "healthy"
@@ -35,9 +34,9 @@ class TestHealthEndpoints:
 class TestObjectsAPI:
     """Objects CRUD endpoint tests"""
 
-    def test_get_all_objects(self):
+    def test_get_all_objects(self, base_url):
         """Test GET /api/objects returns solar system objects"""
-        response = requests.get(f"{BASE_URL}/api/objects")
+        response = requests.get(f"{base_url}/api/objects")
         assert response.status_code == 200
         objects = response.json()
 
@@ -64,17 +63,17 @@ class TestObjectsAPI:
         assert "satellite" in types
         print(f"Found {len(objects)} objects with types: {set(types)}")
 
-    def test_get_object_by_id(self):
+    def test_get_object_by_id(self, base_url):
         """Test GET /api/objects/{id} returns single object"""
         # First get all objects to get an ID
-        response = requests.get(f"{BASE_URL}/api/objects")
+        response = requests.get(f"{base_url}/api/objects")
         objects = response.json()
 
         # Get first object by ID
         first_obj = objects[0]
         obj_id = first_obj["id"]
 
-        response = requests.get(f"{BASE_URL}/api/objects/{obj_id}")
+        response = requests.get(f"{base_url}/api/objects/{obj_id}")
         assert response.status_code == 200
 
         obj = response.json()
@@ -82,13 +81,13 @@ class TestObjectsAPI:
         assert obj["name"] == first_obj["name"]
         print(f"Retrieved object by ID: {obj['name']}")
 
-    def test_get_nonexistent_object(self):
+    def test_get_nonexistent_object(self, base_url):
         """Test GET /api/objects/{id} returns 404 for non-existent ID"""
-        response = requests.get(f"{BASE_URL}/api/objects/nonexistent-id-12345")
+        response = requests.get(f"{base_url}/api/objects/nonexistent-id-12345")
         assert response.status_code == 404
         print("404 returned for non-existent object as expected")
 
-    def test_create_object(self):
+    def test_create_object(self, base_url):
         """Test POST /api/objects creates new object"""
         new_object = {
             "name": "TEST_Asteroid_Alpha",
@@ -101,7 +100,7 @@ class TestObjectsAPI:
             }
         }
 
-        response = requests.post(f"{BASE_URL}/api/objects", json=new_object)
+        response = requests.post(f"{base_url}/api/objects", json=new_object)
         assert response.status_code == 200
 
         created = response.json()
@@ -113,16 +112,16 @@ class TestObjectsAPI:
 
         return created["id"]
 
-    def test_create_same_name_updates_existing(self):
+    def test_create_same_name_updates_existing(self, base_url):
         """Test POST /api/objects with an existing name updates that object"""
         new_object = {
             "name": "TEST_Same_Name",
             "type": "asteroid",
             "description": "First version"
         }
-        first = requests.post(f"{BASE_URL}/api/objects", json=new_object).json()
+        first = requests.post(f"{base_url}/api/objects", json=new_object).json()
 
-        response = requests.post(f"{BASE_URL}/api/objects", json={**new_object, "description": "Second version"})
+        response = requests.post(f"{base_url}/api/objects", json={**new_object, "description": "Second version"})
         assert response.status_code == 200
 
         second = response.json()
@@ -131,7 +130,7 @@ class TestObjectsAPI:
         assert second["description"] == "Second version"
         datetime.fromisoformat(second["lastModified"].replace("Z", "+00:00"))  # raises if not a valid datetime
 
-    def test_update_object(self):
+    def test_update_object(self, base_url):
         """Test PUT /api/objects/{id} updates object"""
         # Create a test object first
         new_object = {
@@ -139,7 +138,7 @@ class TestObjectsAPI:
             "type": "planet",
             "description": "Test planet for update testing"
         }
-        create_response = requests.post(f"{BASE_URL}/api/objects", json=new_object)
+        create_response = requests.post(f"{base_url}/api/objects", json=new_object)
         created = create_response.json()
         obj_id = created["id"]
 
@@ -152,7 +151,7 @@ class TestObjectsAPI:
             }
         }
 
-        response = requests.put(f"{BASE_URL}/api/objects/{obj_id}", json=update_data)
+        response = requests.put(f"{base_url}/api/objects/{obj_id}", json=update_data)
         assert response.status_code == 200
 
         updated = response.json()
@@ -162,11 +161,11 @@ class TestObjectsAPI:
         print(f"Updated object: {updated['name']}, version: {updated['version']}")
 
         # Verify persistence with GET
-        get_response = requests.get(f"{BASE_URL}/api/objects/{obj_id}")
+        get_response = requests.get(f"{base_url}/api/objects/{obj_id}")
         fetched = get_response.json()
         assert fetched["description"] == update_data["description"]
 
-    def test_delete_object(self):
+    def test_delete_object(self, base_url):
         """Test DELETE /api/objects/{id} deletes object"""
         # Create a test object first
         new_object = {
@@ -174,16 +173,16 @@ class TestObjectsAPI:
             "type": "asteroid",
             "description": "Test asteroid for deletion"
         }
-        create_response = requests.post(f"{BASE_URL}/api/objects", json=new_object)
+        create_response = requests.post(f"{base_url}/api/objects", json=new_object)
         created = create_response.json()
         obj_id = created["id"]
 
         # Delete the object
-        response = requests.delete(f"{BASE_URL}/api/objects/{obj_id}")
+        response = requests.delete(f"{base_url}/api/objects/{obj_id}")
         assert response.status_code == 200
 
         # Verify it's deleted
-        get_response = requests.get(f"{BASE_URL}/api/objects/{obj_id}")
+        get_response = requests.get(f"{base_url}/api/objects/{obj_id}")
         assert get_response.status_code == 404
         print(f"Deleted object successfully: {obj_id}")
 
@@ -191,9 +190,9 @@ class TestObjectsAPI:
 class TestSceneAPI:
     """Scene manifest endpoint tests"""
 
-    def test_get_scene(self):
+    def test_get_scene(self, base_url):
         """Test GET /api/scene returns scene manifest"""
-        response = requests.get(f"{BASE_URL}/api/scene")
+        response = requests.get(f"{base_url}/api/scene")
         assert response.status_code == 200
 
         scene = response.json()
@@ -212,7 +211,7 @@ class TestSceneAPI:
 
         print(f"Scene manifest: {scene['name']}, presets: {len(presets)}")
 
-    def test_save_scene(self):
+    def test_save_scene(self, base_url):
         """Test POST /api/scene saves scene manifest"""
         scene_data = {
             "name": "B4 Solar System - Test",
@@ -228,7 +227,7 @@ class TestSceneAPI:
             "version": "1.0.0"
         }
 
-        response = requests.post(f"{BASE_URL}/api/scene", json=scene_data)
+        response = requests.post(f"{base_url}/api/scene", json=scene_data)
         assert response.status_code == 200
 
         saved = response.json()
@@ -236,11 +235,11 @@ class TestSceneAPI:
         assert saved["timeSettings"]["speed"] == 2.0
         print("Scene manifest saved successfully")
 
-    def test_get_scene_twice_returns_stored_scene(self):
+    def test_get_scene_twice_returns_stored_scene(self, base_url):
         """Test GET /api/scene twice returns the same stored scene"""
-        first = requests.get(f"{BASE_URL}/api/scene").json()
+        first = requests.get(f"{base_url}/api/scene").json()
 
-        response = requests.get(f"{BASE_URL}/api/scene")
+        response = requests.get(f"{base_url}/api/scene")
         assert response.status_code == 200
 
         second = response.json()
@@ -252,31 +251,31 @@ class TestTexturesAPI:
     """Texture serving endpoint tests"""
 
     @pytest.mark.usefixtures("backend_textures")
-    def test_sun_texture_served(self):
+    def test_sun_texture_served(self, base_url):
         """Test /api/textures/2k_sun.jpg serves texture"""
-        response = requests.get(f"{BASE_URL}/api/textures/2k_sun.jpg")
+        response = requests.get(f"{base_url}/api/textures/2k_sun.jpg")
         assert response.status_code == 200
         assert response.headers.get("content-type", "").startswith("image/")
         assert len(response.content) > 0
         print(f"Sun texture served: {len(response.content)} bytes")
 
     @pytest.mark.usefixtures("backend_textures")
-    def test_earth_texture_served(self):
+    def test_earth_texture_served(self, base_url):
         """Test /api/textures/2k_earth_daymap.jpg serves texture"""
-        response = requests.get(f"{BASE_URL}/api/textures/2k_earth_daymap.jpg")
+        response = requests.get(f"{base_url}/api/textures/2k_earth_daymap.jpg")
         assert response.status_code == 200
         assert response.headers.get("content-type", "").startswith("image/")
         print(f"Earth texture served: {len(response.content)} bytes")
 
     @pytest.mark.usefixtures("backend_textures")
-    def test_saturn_ring_texture_served(self):
+    def test_saturn_ring_texture_served(self, base_url):
         """Test /api/textures/2k_saturn_ring_alpha.png serves texture"""
-        response = requests.get(f"{BASE_URL}/api/textures/2k_saturn_ring_alpha.png")
+        response = requests.get(f"{base_url}/api/textures/2k_saturn_ring_alpha.png")
         assert response.status_code == 200
         print(f"Saturn ring texture served: {len(response.content)} bytes")
 
     @pytest.mark.usefixtures("backend_textures")
-    def test_all_planet_textures_accessible(self):
+    def test_all_planet_textures_accessible(self, base_url):
         """Test all planet textures are accessible"""
         textures = [
             "2k_sun.jpg", "2k_mercury.jpg", "2k_venus_surface.jpg",
@@ -286,14 +285,14 @@ class TestTexturesAPI:
         ]
 
         for tex in textures:
-            response = requests.get(f"{BASE_URL}/api/textures/{tex}")
+            response = requests.get(f"{base_url}/api/textures/{tex}")
             assert response.status_code == 200, f"Texture {tex} not accessible"
 
         print(f"All {len(textures)} textures accessible")
 
-    def test_nonexistent_texture_returns_404(self):
+    def test_nonexistent_texture_returns_404(self, base_url):
         """Test non-existent texture returns 404"""
-        response = requests.get(f"{BASE_URL}/api/textures/nonexistent.jpg")
+        response = requests.get(f"{base_url}/api/textures/nonexistent.jpg")
         assert response.status_code == 404
         print("404 returned for non-existent texture as expected")
 
@@ -301,9 +300,9 @@ class TestTexturesAPI:
 class TestObjectsDataStructure:
     """Verify data structure of objects for frontend compatibility"""
 
-    def test_sun_object_structure(self):
+    def test_sun_object_structure(self, base_url):
         """Test Sun object has correct structure"""
-        response = requests.get(f"{BASE_URL}/api/objects")
+        response = requests.get(f"{base_url}/api/objects")
         objects = response.json()
 
         sun = next((obj for obj in objects if obj["name"] == "Sun"), None)
@@ -314,9 +313,9 @@ class TestObjectsDataStructure:
         assert "position" in sun
         print(f"Sun object verified: type={sun['type']}")
 
-    def test_planets_have_orbit_params(self):
+    def test_planets_have_orbit_params(self, base_url):
         """Test planet objects have orbit parameters"""
-        response = requests.get(f"{BASE_URL}/api/objects")
+        response = requests.get(f"{base_url}/api/objects")
         objects = response.json()
 
         planets = [obj for obj in objects if obj["type"] == "planet"]
@@ -328,9 +327,9 @@ class TestObjectsDataStructure:
 
         print(f"Verified orbit params for {len(planets)} planets")
 
-    def test_satellites_exist_with_real_moon_names(self):
+    def test_satellites_exist_with_real_moon_names(self, base_url):
         """Test satellite objects exist with real moon names in correct order"""
-        response = requests.get(f"{BASE_URL}/api/objects")
+        response = requests.get(f"{base_url}/api/objects")
         objects = response.json()
 
         satellites = [obj for obj in objects if obj["type"] == "satellite"]
@@ -366,10 +365,10 @@ class TestObjectsDataStructure:
 class TestStatusAPI:
     """Status tracking endpoint tests"""
 
-    def test_create_status_check(self):
+    def test_create_status_check(self, base_url):
         """Test POST /api/status creates status check"""
         status_data = {"client_name": "TEST_client"}
-        response = requests.post(f"{BASE_URL}/api/status", json=status_data)
+        response = requests.post(f"{base_url}/api/status", json=status_data)
         assert response.status_code == 200
 
         created = response.json()
@@ -378,9 +377,9 @@ class TestStatusAPI:
         assert "timestamp" in created
         print("Status check created successfully")
 
-    def test_get_status_checks(self):
+    def test_get_status_checks(self, base_url):
         """Test GET /api/status returns status checks"""
-        response = requests.get(f"{BASE_URL}/api/status")
+        response = requests.get(f"{base_url}/api/status")
         assert response.status_code == 200
 
         checks = response.json()
@@ -388,23 +387,5 @@ class TestStatusAPI:
         print(f"Retrieved {len(checks)} status checks")
 
 
-# Cleanup test data after tests
-@pytest.fixture(scope="session", autouse=True)
-def cleanup_test_data():
-    """Cleanup TEST_ prefixed data after tests complete"""
-    yield
-    # Cleanup after all tests
-    try:
-        response = requests.get(f"{BASE_URL}/api/objects")
-        if response.status_code == 200:
-            objects = response.json()
-            for obj in objects:
-                if obj["name"].startswith("TEST_"):
-                    requests.delete(f"{BASE_URL}/api/objects/{obj['id']}")
-            print("Cleaned up test data")
-    except Exception as e:
-        print(f"Cleanup warning: {e}")
-
-
 if __name__ == "__main__":
-    pytest.main([__file__, "-v", "--tb=short"])
+    raise SystemExit(pytest.main([__file__, "-v", "--tb=short", *sys.argv[1:]]))
