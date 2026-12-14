@@ -217,13 +217,16 @@ export const useSolarSystemStore = create((set, get) => ({
     });
     try {
       // PATCH grava só o que foi enviado. Um backend antigo não tem PATCH (405) e o PUT dele regrava o bloco
-      // de metadados inteiro: para ele vai o bloco salvo com a mudança por cima.
+      // de metadados inteiro: para ele vai o bloco relido na hora (com o que outro editor já salvou) e a mudança por cima.
       let response = await send('PATCH', updates);
       if (response.status === 405) {
-        const saved = get().objects.find((obj) => obj.id === objectId);
-        response = await send('PUT', updates.customFields
-          ? { ...updates, customFields: { ...saved?.customFields, ...updates.customFields } }
-          : updates);
+        let body = updates;
+        if (updates.customFields) {
+          const current = await fetch(`${API_URL}/api/objects/${objectId}`);
+          if (!current.ok) throw new Error('Failed to read object');
+          body = { ...updates, customFields: { ...(await current.json()).customFields, ...updates.customFields } };
+        }
+        response = await send('PUT', body);
       }
       if (!response.ok) throw new Error('Failed to update object');
       const updated = await response.json();

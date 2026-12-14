@@ -167,7 +167,9 @@ describe('InfoPopup', () => {
     ]);
   });
 
-  const envios = () => global.fetch.mock.calls.map(([, { method, body }]) => [method, JSON.parse(body)]);
+  const envios = () => global.fetch.mock.calls
+    .filter(([, opcoes]) => opcoes?.body)
+    .map(([, { method, body }]) => [method, JSON.parse(body)]);
 
   test('mudar um metadado envia so esse metadado, para nao regravar o que outro editor mudou', async () => {
     global.fetch = jest.fn(devolverSalvo);
@@ -179,11 +181,14 @@ describe('InfoPopup', () => {
     expect(envios()).toEqual([['PATCH', { customFields: { moduleName: 'Modulo novo' } }]]);
   });
 
-  test('backend antigo, sem PATCH: o PUT leva o bloco de metadados salvo inteiro, que ele regrava todo', async () => {
-    global.fetch = jest.fn((url, opcoes) => (opcoes.method === 'PATCH'
-      ? Promise.resolve({ ok: false, status: 405 })
-      : devolverSalvo(url, opcoes)));
-    act(() => useSolarSystemStore.setState({ objects: [objeto] }));
+  test('backend antigo, sem PATCH: o PUT leva o bloco de metadados relido na hora, com o que outro editor ja salvou', async () => {
+    // Outro editor mudou o status para maintenance depois que esta ficha foi aberta.
+    const noServidor = { ...objeto, customFields: { ...objeto.customFields, status: 'maintenance' } };
+    global.fetch = jest.fn((url, opcoes = {}) => {
+      if (opcoes.method === 'PATCH') return Promise.resolve({ ok: false, status: 405 });
+      if (!opcoes.method) return Promise.resolve({ ok: true, json: () => Promise.resolve(noServidor) });
+      return devolverSalvo(url, opcoes);
+    });
     abrirEmEdicao();
 
     digitar(container.querySelector('input[placeholder="Ex: User Interface"]'), 'Modulo novo');
@@ -191,7 +196,7 @@ describe('InfoPopup', () => {
 
     expect(envios()).toEqual([
       ['PATCH', { customFields: { moduleName: 'Modulo novo' } }],
-      ['PUT', { customFields: { moduleName: 'Modulo novo', endpoints: ['/a'], apiType: 'REST', status: 'active', extra: { dono: 'B4' } } }],
+      ['PUT', { customFields: { moduleName: 'Modulo novo', endpoints: ['/a'], apiType: 'REST', status: 'maintenance', extra: { dono: 'B4' } } }],
     ]);
   });
 
