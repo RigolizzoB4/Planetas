@@ -239,6 +239,34 @@ class TestObjectsAPI:
         assert renamed.get("sceneKey") == "Earth"
         assert requests.get(f"{base_url}/api/objects/{earth['id']}").json().get("sceneKey") == "Earth"
 
+    def test_seeded_objects_carry_their_scene_key(self, base_url):
+        """A carga inicial já grava em cada corpo a chave pela qual a cena o acha"""
+        objects = requests.get(f"{base_url}/api/objects").json()
+
+        assert all(obj["sceneKey"] == obj["name"] for obj in objects)
+
+    def test_legacy_record_named_after_another_body_does_not_take_its_scene_key(self, server):
+        """Registro antigo com o nome de outro corpo: ao voltar ao nome certo, não grava a chave do outro"""
+        async def restore_name():
+            await server["db"].objects.insert_many([
+                {"id": "terra", "name": "Mars", "type": "planet"},
+                {"id": "marte", "name": "Mars", "type": "planet"},
+            ])
+            return await server["update_object"]("terra", server["SceneObjectUpdate"](name="Earth"))
+
+        assert asyncio.run(restore_name()).get("sceneKey") is None
+
+    def test_legacy_custom_name_is_not_a_scene_key_but_the_restored_name_is(self, server):
+        """Nome inventado antes de existir sceneKey não vira chave; o nome da cena, recuperado, vira na renomeação seguinte"""
+        async def renames():
+            await server["db"].objects.insert_one({"id": "terra", "name": "Planeta azul", "type": "planet"})
+            update = server["SceneObjectUpdate"]
+            restored = await server["update_object"]("terra", update(name="Earth"))
+            renamed = await server["update_object"]("terra", update(name="Terra"))
+            return restored.get("sceneKey"), renamed.get("sceneKey")
+
+        assert asyncio.run(renames()) == (None, "Earth")
+
     def test_delete_object(self, base_url):
         """Test DELETE /api/objects/{id} deletes object"""
         # Create a test object first

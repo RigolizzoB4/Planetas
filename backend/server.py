@@ -59,7 +59,7 @@ class SceneObject(BaseModel):
     type: str  # planet, satellite, sun, asteroid, ring
     description: Optional[str] = ""
     imageUrl: Optional[str] = None
-    # Nome original, gravado na primeira renomeação: é por ele que a cena 3D acha o registro
+    # Nome original do corpo, gravado na carga inicial (ou na primeira renomeação de um registro antigo): é por ele que a cena 3D acha o registro
     sceneKey: Optional[str] = None
     customFields: Optional[CustomFields] = None
     position: Optional[Dict[str, float]] = {"x": 0, "y": 0, "z": 0}
@@ -163,8 +163,11 @@ async def apply_update(query: Dict[str, Any], data: BaseModel, existing: Dict[st
         await db.objects.update_one({**query, "customFields": None}, {"$set": {"customFields": {}}})
         fields.update({f'customFields.{key}': value for key, value in custom_fields.items()})
     current_name = existing.get('name')
-    if fields.get('name', current_name) != current_name and not existing.get('sceneKey'):
-        fields['sceneKey'] = current_name
+    renamed = fields.get('name', current_name) != current_name
+    if renamed and not existing.get('sceneKey') and current_name in SCENE_BODY_NAMES:
+        # Registro de antes do sceneKey: o nome anterior só vira a chave se nenhum outro registro disputa esse corpo
+        if await db.objects.count_documents({"$or": [{"name": current_name}, {"sceneKey": current_name}]}) == 1:
+            fields['sceneKey'] = current_name
     fields['lastModified'] = datetime.now(timezone.utc).isoformat()
     await db.objects.update_one(query, {"$set": fields, "$inc": {"version": 1}})
 
@@ -340,8 +343,8 @@ async def upload_file(file: UploadFile = File(...)):
 # ==================== SEED DATA ====================
 
 
-async def seed_default_objects():
-    """Seed default solar system objects"""
+def build_default_objects() -> List[Dict[str, Any]]:
+    """Default solar system objects"""
     default_objects = [
         {
             "id": str(uuid.uuid4()),
@@ -539,11 +542,21 @@ async def seed_default_objects():
             "version": 1
         })
 
+    return default_objects
+
+
+# Nomes pelos quais a cena 3D conhece cada corpo
+SCENE_BODY_NAMES = frozenset(obj["name"] for obj in build_default_objects())
+
+
+async def seed_default_objects():
+    """Seed default solar system objects"""
+    default_objects = build_default_objects()
     # _id fixo por nome: a carga inicial simultânea esbarra na chave em vez de duplicar o catálogo.
     # Um a um, na ordem do catálogo: num insert_many não ordenado o MongoDB pode trocar a ordem.
     for obj in default_objects:
         try:
-            await db.objects.insert_one({"_id": f"seed:{obj['name']}", **obj})
+            await db.objects.insert_one({"_id": f"seed:{obj['name']}", "sceneKey": obj["name"], **obj})
         except DuplicateKeyError:
             logger.info(f"{obj['name']} already seeded by a concurrent request")
     logger.info(f"Seeded {len(default_objects)} default objects")

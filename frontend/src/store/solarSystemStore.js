@@ -2,12 +2,11 @@ import { create } from 'zustand';
 
 export const API_URL = process.env.REACT_APP_BACKEND_URL || '';
 
-// A cena conhece cada corpo pelo nome original; um registro renomeado guarda esse nome em sceneKey.
-// O nome puro fica por último: vale para o registro renomeado antes de existir sceneKey que recuperou o nome.
+// A cena conhece cada corpo pelo nome original, que o backend guarda em sceneKey.
+// Registro sem sceneKey (backend antigo, ou nunca renomeado antes de a chave existir) vale pelo nome.
 export const findBySceneKey = (objects, key) =>
   objects.find((o) => o.sceneKey === key)
-  || objects.find((o) => !o.sceneKey && o.name === key)
-  || objects.find((o) => o.name === key);
+  || objects.find((o) => !o.sceneKey && o.name === key);
 
 // Dados padrão quando a API não está disponível (espelha o seed do backend)
 function getDefaultObjects() {
