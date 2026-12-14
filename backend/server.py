@@ -286,12 +286,13 @@ async def save_scene(manifest: SceneManifest):
     doc = manifest.model_dump()
     doc['exportedAt'] = datetime.now(timezone.utc).isoformat()
 
-    # Upsert - update if exists, create if not
-    await db.scene.update_one(
-        {},
-        {"$set": doc},
-        upsert=True
-    )
+    result = await db.scene.update_one({}, {"$set": doc})
+    if result.matched_count == 0:
+        try:
+            # Mesmo _id da cena padrão: salvar durante a primeira leitura não cria uma segunda cena
+            await db.scene.insert_one({"_id": DEFAULT_SCENE_ID, **doc})
+        except DuplicateKeyError:
+            await db.scene.update_one({"_id": DEFAULT_SCENE_ID}, {"$set": doc})
 
     return manifest
 

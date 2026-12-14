@@ -488,6 +488,17 @@ class TestFirstLoadConcurrency:
         assert asyncio.run(server["db"].scene.count_documents({})) == 1
         assert len({server["SceneManifest"].model_validate(scene).id for scene in scenes}) == 1
 
+    def test_scene_saved_during_first_read_stays_single(self, server, yielding_db):
+        manifest = server["SceneManifest"](name="Cena do usuario")
+
+        async def read_and_save():
+            return await asyncio.gather(server["get_scene"](), server["save_scene"](manifest))
+
+        asyncio.run(read_and_save())
+
+        assert asyncio.run(server["db"].scene.count_documents({})) == 1
+        assert asyncio.run(server["db"].scene.find_one({}))["name"] == "Cena do usuario"
+
 
 class TestConcurrentEdits:
     """Duas edições simultâneas do mesmo objeto não podem apagar uma à outra"""
