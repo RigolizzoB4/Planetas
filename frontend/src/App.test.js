@@ -2,7 +2,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { toast } from 'sonner';
 import App from './App';
-import { useSolarSystemStore } from './store/solarSystemStore';
+import { useSolarSystemStore, API_URL } from './store/solarSystemStore';
 
 // A cena 3D precisa de WebGL e o toast de matchMedia, que o jsdom nao tem;
 // aqui so interessa a casca da interface.
@@ -149,7 +149,7 @@ describe('InfoPopup', () => {
     await act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
 
     expect(global.fetch.mock.calls.map(([url, { method, body }]) => [url, method, JSON.parse(body)])).toEqual([
-      ['/api/objects/obj-1', 'PUT', { description: 'depois' }],
+      [`${API_URL}/api/objects/obj-1`, 'PUT', { description: 'depois' }],
     ]);
   });
 
@@ -198,7 +198,7 @@ describe('InfoPopup', () => {
 
   test('upload que termina depois de Cancelar nao volta para a ficha nem vai no proximo PUT', async () => {
     let terminarUpload;
-    global.fetch = jest.fn((url, opcoes = {}) => (url === '/api/upload'
+    global.fetch = jest.fn((url, opcoes = {}) => (url.endsWith('/api/upload')
       ? new Promise((resolve) => {
         terminarUpload = () => resolve({ ok: true, json: () => Promise.resolve({ url: '/api/uploads/descartada.png' }) });
       })
@@ -213,7 +213,7 @@ describe('InfoPopup', () => {
     clicar(container.querySelector('svg.lucide-pen-line').closest('button'));
     digitar(container.querySelector('textarea'), 'depois');
     await act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    const put = global.fetch.mock.calls.find(([url]) => url === '/api/objects/obj-1');
+    const put = global.fetch.mock.calls.find(([url]) => url.endsWith('/api/objects/obj-1'));
     expect(JSON.parse(put[1].body)).toEqual({ description: 'depois' });
   });
 
@@ -266,7 +266,7 @@ describe('InfoPopup', () => {
     await act(async () => terminar[1]());
     await act(async () => terminar[0]());
 
-    expect(container.querySelector('[role="dialog"] img').getAttribute('src')).toBe('/api/uploads/imagem-2.png');
+    expect(container.querySelector('[role="dialog"] img').getAttribute('src')).toBe(`${API_URL}/api/uploads/imagem-2.png`);
   });
 });
 
@@ -296,7 +296,7 @@ describe('Header', () => {
   afterEach(() => jest.restoreAllMocks());
 
   test('o logotipo usa a mesma origem da API que o resto do app', () => {
-    expect(porTestId('header-logo').getAttribute('src')).toBe('/api/textures/logo_b4.png');
+    expect(porTestId('header-logo').getAttribute('src')).toBe(`${API_URL}/api/textures/logo_b4.png`);
   });
 
   test('exportar baixa um JSON com a cena e os objetos da mesma origem da API', async () => {
@@ -304,7 +304,7 @@ describe('Header', () => {
 
     await exportar();
 
-    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual(['/api/scene', '/api/objects']);
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([`${API_URL}/api/scene`, `${API_URL}/api/objects`]);
     expect(baixados).toHaveLength(1);
     expect(JSON.parse(await lerTexto(baixados[0]))).toMatchObject({ scene: { id: 'cena' }, objects: [{ id: 'obj-1' }] });
     expect(toast.error).not.toHaveBeenCalled();
