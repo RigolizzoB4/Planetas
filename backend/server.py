@@ -153,6 +153,11 @@ async def get_status_checks():
 # ==================== OBJECTS ROUTES ====================
 
 
+async def count_scene_claims(name: str) -> int:
+    """Quantos registros a cena acha por este nome: os que têm a chave, mais os sem chave que têm o nome."""
+    return await db.objects.count_documents({"$or": [{"sceneKey": name}, {"name": name, "sceneKey": None}]})
+
+
 async def apply_update(query: Dict[str, Any], data: BaseModel, existing: Dict[str, Any]) -> None:
     """Grava só os campos enviados, e cada subcampo de customFields em separado: uma edição não regrava o que outra mudou."""
     # Nulo num campo de cima é ignorado; num subcampo de customFields, limpa esse subcampo
@@ -164,11 +169,12 @@ async def apply_update(query: Dict[str, Any], data: BaseModel, existing: Dict[st
         fields.update({f'customFields.{key}': value for key, value in custom_fields.items()})
     current_name = existing.get('name')
     new_name = fields.get('name', current_name)
-    # Registro de antes do sceneKey: o nome anterior só vira a chave se é o de um corpo da cena, se o nome novo
-    # não é o de outro corpo (o registro pode estar só voltando ao seu nome) e se nenhum outro registro o disputa
+    # Registro de antes do sceneKey: o nome anterior vira a chave se é o de um corpo da cena e só este registro
+    # responde por ele. Exceção: nome novo de outro corpo que está livre, porque aí o registro pode estar só
+    # voltando ao seu nome e o anterior era emprestado
     legacy_rename = new_name != current_name and not existing.get('sceneKey')
-    if legacy_rename and current_name in SCENE_BODY_NAMES and new_name not in SCENE_BODY_NAMES:
-        if await db.objects.count_documents({"$or": [{"name": current_name}, {"sceneKey": current_name}]}) == 1:
+    if legacy_rename and current_name in SCENE_BODY_NAMES and await count_scene_claims(current_name) == 1:
+        if new_name not in SCENE_BODY_NAMES or await count_scene_claims(new_name):
             fields['sceneKey'] = current_name
     fields['lastModified'] = datetime.now(timezone.utc).isoformat()
     await db.objects.update_one(query, {"$set": fields, "$inc": {"version": 1}})

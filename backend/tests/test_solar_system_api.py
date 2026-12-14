@@ -276,6 +276,20 @@ class TestObjectsAPI:
 
         assert asyncio.run(restore_name()).get("sceneKey") is None
 
+    def test_legacy_record_renamed_to_the_name_of_an_existing_body_keeps_its_own_key(self, server):
+        """Terra antiga renomeada para Mars, com o Marte de verdade no banco: a Terra guarda a chave Earth e não responde por Marte"""
+        async def renames():
+            await server["db"].objects.insert_many([
+                {"id": "terra", "name": "Earth", "type": "planet"},
+                {"id": "marte", "name": "Mars", "type": "planet"},
+            ])
+            update = server["SceneObjectUpdate"]
+            earth = await server["update_object"]("terra", update(name="Mars"))
+            mars = await server["update_object"]("marte", update(name="Ares"))
+            return earth.get("sceneKey"), mars.get("sceneKey")
+
+        assert asyncio.run(renames()) == ("Earth", "Mars")
+
     def test_legacy_custom_name_is_not_a_scene_key_but_the_restored_name_is(self, server):
         """Nome inventado antes de existir sceneKey não vira chave; o nome da cena, recuperado, vira na renomeação seguinte"""
         async def renames():
