@@ -177,8 +177,9 @@ async def get_objects():
     """Get all scene objects with metadata"""
     objects = await db.objects.find({}, {"_id": 0}).to_list(1000)
 
-    # If no objects exist, seed with default solar system data
-    if not objects:
+    # Sem objetos, ou com a carga inicial começada e não terminada (outra requisição ainda grava, ou parou no meio):
+    # termina a carga antes de responder, para ninguém receber o catálogo pela metade
+    if not objects or await db.objects.find_one({"_id": SEED_FIRST_ID, "seedComplete": {"$ne": True}}):
         await seed_default_objects()
         objects = await db.objects.find({}, {"_id": 0}).to_list(1000)
 
@@ -546,8 +547,10 @@ def build_default_objects() -> List[Dict[str, Any]]:
     return default_objects
 
 
-# Nomes pelos quais a cena 3D conhece cada corpo
-SCENE_BODY_NAMES = frozenset(obj["name"] for obj in build_default_objects())
+# Nomes pelos quais a cena 3D conhece cada corpo, na ordem do catálogo
+SCENE_BODY_NAMES = tuple(obj["name"] for obj in build_default_objects())
+# O primeiro registro do catálogo guarda a marca de que a carga inicial terminou
+SEED_FIRST_ID = f"seed:{SCENE_BODY_NAMES[0]}"
 
 
 async def seed_default_objects():
@@ -560,6 +563,8 @@ async def seed_default_objects():
             await db.objects.insert_one({"_id": f"seed:{obj['name']}", "sceneKey": obj["name"], **obj})
         except DuplicateKeyError:
             logger.info(f"{obj['name']} already seeded by a concurrent request")
+    # Sem esta marca a leitura seguinte termina a carga: vale para a carga que parou no meio
+    await db.objects.update_one({"_id": SEED_FIRST_ID}, {"$set": {"seedComplete": True}})
     logger.info(f"Seeded {len(default_objects)} default objects")
 
 # ==================== STATIC FILES ====================

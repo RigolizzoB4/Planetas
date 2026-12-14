@@ -530,6 +530,50 @@ class TestFirstLoadConcurrency:
         assert len({obj["name"] for obj in first}) == len(first) == 18
         assert sorted(obj["id"] for obj in first) == sorted(obj["id"] for obj in second)
 
+    def test_read_during_an_unfinished_seed_returns_the_full_catalog(self, server, yielding_db):
+        """Quem lê com a carga inicial de outra requisição ainda em curso recebe o catálogo inteiro"""
+        async def read_while_seeding():
+            first = asyncio.create_task(server["get_objects"]())
+            while await server["db"].objects.count_documents({}) < 1:
+                await asyncio.sleep(0)
+            second = await server["get_objects"]()
+            return await first, second
+
+        first, second = asyncio.run(read_while_seeding())
+
+        assert len(second) == 18
+        assert [obj["name"] for obj in second] == [obj["name"] for obj in first]
+
+    def test_interrupted_seed_is_finished_by_the_next_read(self, server, monkeypatch):
+        """Carga inicial que parou no meio é terminada pela leitura seguinte, na ordem do catálogo"""
+        from mongomock_motor import AsyncMongoMockCollection
+        original = AsyncMongoMockCollection.insert_one
+        calls = []
+
+        async def dies_on_third_insert(self, *args, **kwargs):
+            calls.append(1)
+            if len(calls) == 3:
+                raise RuntimeError("processo encerrado no meio da carga")
+            return await original(self, *args, **kwargs)
+
+        monkeypatch.setattr(AsyncMongoMockCollection, "insert_one", dies_on_third_insert)
+        with pytest.raises(RuntimeError):
+            asyncio.run(server["get_objects"]())
+
+        names = [obj["name"] for obj in asyncio.run(server["get_objects"]())]
+
+        assert len(names) == 18
+        assert names[-2:] == ["Moon", "Aurora 7"]
+
+    def test_deleted_seed_object_is_not_recreated(self, base_url):
+        """Depois da carga completa, um objeto do catálogo excluído de propósito não volta (nem o primeiro)"""
+        sun = next(o for o in requests.get(f"{base_url}/api/objects").json() if o["name"] == "Sun")
+        requests.delete(f"{base_url}/api/objects/{sun['id']}")
+
+        names = [o["name"] for o in requests.get(f"{base_url}/api/objects").json()]
+
+        assert len(names) == 17 and "Sun" not in names
+
     def test_concurrent_first_scene_reads_create_one_scene(self, server, yielding_db):
         async def two_reads():
             return await asyncio.gather(server["get_scene"](), server["get_scene"]())
