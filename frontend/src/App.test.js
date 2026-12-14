@@ -94,6 +94,24 @@ describe('InfoPopup', () => {
       ['/api/objects/obj-1', 'PUT', { description: 'depois' }],
     ]);
   });
+
+  test('cancelar descarta o rascunho: a ficha volta ao salvo e o rascunho nao vai no proximo PUT', async () => {
+    const endpoints = () => [...container.querySelectorAll('div.fixed.right-4 span.truncate')];
+    abrirEmEdicao();
+    clicar(endpoints()[0].parentElement.querySelector('button'));
+    expect(endpoints()).toHaveLength(0);
+
+    clicar(botao('Cancelar'));
+    expect(endpoints().map((span) => span.textContent)).toEqual(['/a']);
+
+    global.fetch = jest.fn((url, opcoes = {}) => Promise.resolve({
+      ok: true, json: () => Promise.resolve({ ...objeto, ...JSON.parse(opcoes.body) }),
+    }));
+    clicar(container.querySelector('svg.lucide-pen-line').closest('button'));
+    digitar(container.querySelector('textarea'), 'depois');
+    await act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ description: 'depois' });
+  });
 });
 
 describe('AuroraPanel', () => {

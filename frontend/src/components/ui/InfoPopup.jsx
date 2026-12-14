@@ -123,6 +123,12 @@ export default function InfoPopup() {
     }
   };
 
+  const handleCancel = () => {
+    setFormData(toForm(selectedObject));
+    setNewEndpoint('');
+    setIsEditing(false);
+  };
+
   const handleSave = async () => {
     setIsSaving(true);
     try {
@@ -417,7 +423,7 @@ export default function InfoPopup() {
             <Button 
               variant="outline" 
               className="flex-1"
-              onClick={() => setIsEditing(false)}
+              onClick={handleCancel}
             >
               Cancelar
             </Button>
