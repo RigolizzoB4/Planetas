@@ -26,7 +26,8 @@ def local_api():
         patch.setenv("no_proxy", "127.0.0.1")
         patch.setenv("NETRC", os.devnull)
         patch.setattr(motor.motor_asyncio, "AsyncIOMotorClient", lambda *args, **kwargs: mongo)
-        app = run_path(str(BACKEND_DIR / "server.py"))["app"]
+        namespace = run_path(str(BACKEND_DIR / "server.py"))
+        app = namespace["app"]
 
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
@@ -39,7 +40,7 @@ def local_api():
                     if not thread.is_alive() or time.monotonic() > deadline:
                         raise RuntimeError("servidor de teste não subiu")
                     time.sleep(0.05)
-                yield f"http://127.0.0.1:{sock.getsockname()[1]}", mongo
+                yield f"http://127.0.0.1:{sock.getsockname()[1]}", mongo, namespace
             finally:
                 api.should_exit = True
                 thread.join(timeout=10)
@@ -47,9 +48,17 @@ def local_api():
 
 @pytest.fixture
 def base_url(local_api):
-    url, mongo = local_api
+    url, mongo, _ = local_api
     asyncio.run(mongo.drop_database(DB_NAME))
     return url
+
+
+@pytest.fixture
+def server(local_api):
+    """Funções do server.py carregado pelo local_api, com o banco em memória vazio."""
+    _, mongo, namespace = local_api
+    asyncio.run(mongo.drop_database(DB_NAME))
+    return namespace
 
 
 @pytest.fixture

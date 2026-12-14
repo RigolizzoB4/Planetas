@@ -2,6 +2,7 @@
 Backend API Tests for Solar System B4 Application
 Tests: Health check, Objects CRUD, Scene endpoints, Textures serving
 """
+import asyncio
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -419,6 +420,48 @@ class TestObjectsDataStructure:
                 f"Unexpected module name: {sat['customFields']['moduleName']}"
 
         print(f"Found {len(satellites)} satellites with real moon names: {satellite_names}")
+
+
+@pytest.fixture
+def yielding_db(monkeypatch):
+    """Cada operação do banco em memória cede a vez ao loop, como faria um driver de rede."""
+    from mongomock_motor import AsyncCursor, AsyncMongoMockCollection
+
+    def yield_first(cls, name):
+        original = getattr(cls, name)
+
+        async def wrapper(self, *args, **kwargs):
+            await asyncio.sleep(0)
+            return await original(self, *args, **kwargs)
+
+        monkeypatch.setattr(cls, name, wrapper)
+
+    for name in ("find_one", "insert_one", "insert_many"):
+        yield_first(AsyncMongoMockCollection, name)
+    yield_first(AsyncCursor, "to_list")
+
+
+class TestFirstLoadConcurrency:
+    """Duas primeiras leituras simultâneas não podem duplicar o catálogo nem a cena"""
+
+    def test_concurrent_first_object_reads_seed_once(self, server, yielding_db):
+        async def two_reads():
+            return await asyncio.gather(server["get_objects"](), server["get_objects"]())
+
+        first, second = asyncio.run(two_reads())
+
+        assert asyncio.run(server["db"].objects.count_documents({})) == 18
+        assert len({obj["name"] for obj in first}) == len(first) == 18
+        assert sorted(obj["id"] for obj in first) == sorted(obj["id"] for obj in second)
+
+    def test_concurrent_first_scene_reads_create_one_scene(self, server, yielding_db):
+        async def two_reads():
+            return await asyncio.gather(server["get_scene"](), server["get_scene"]())
+
+        scenes = asyncio.run(two_reads())
+
+        assert asyncio.run(server["db"].scene.count_documents({})) == 1
+        assert len({server["SceneManifest"].model_validate(scene).id for scene in scenes}) == 1
 
 
 class TestStatusAPI:
