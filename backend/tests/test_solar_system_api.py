@@ -198,6 +198,20 @@ class TestObjectsAPI:
         assert fields["extra"] == {}
         assert fields["moduleName"] == "Modulo"
 
+    def test_put_with_null_clears_only_that_metadata_field(self, base_url):
+        """Nulo explícito num metadado limpa só esse campo"""
+        created = requests.post(f"{base_url}/api/objects", json={
+            "name": "TEST_Nulo", "type": "planet",
+            "customFields": {"moduleName": "Modulo", "apiType": "REST", "endpoints": ["/a"]},
+        }).json()
+
+        requests.put(f"{base_url}/api/objects/{created['id']}", json={"customFields": {"moduleName": None}})
+
+        fields = requests.get(f"{base_url}/api/objects/{created['id']}").json()["customFields"]
+        assert fields["moduleName"] is None
+        assert fields["apiType"] == "REST"
+        assert fields["endpoints"] == ["/a"]
+
     def test_post_same_name_keeps_unsent_metadata(self, base_url):
         """POST com nome existente só altera o que foi enviado"""
         requests.post(f"{base_url}/api/objects", json={

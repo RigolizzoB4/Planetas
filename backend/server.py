@@ -156,7 +156,8 @@ async def get_status_checks():
 
 async def apply_update(query: Dict[str, Any], data: BaseModel, existing: Dict[str, Any]) -> None:
     """Grava só os campos enviados, e cada subcampo de customFields em separado: uma edição não regrava o que outra mudou."""
-    fields = data.model_dump(exclude_unset=True, exclude_none=True)
+    # Nulo num campo de cima é ignorado; num subcampo de customFields, limpa esse subcampo
+    fields = {key: value for key, value in data.model_dump(exclude_unset=True).items() if value is not None}
     custom_fields = fields.pop('customFields', None)
     if custom_fields is not None:
         # Registro sem o subdocumento: cria-o vazio antes, porque o $set por subcampo falharia sobre null
