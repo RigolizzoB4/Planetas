@@ -446,6 +446,20 @@ class TestObjectsDataStructure:
 
         print(f"Found {len(satellites)} satellites with real moon names: {satellite_names}")
 
+    def test_seed_keeps_catalog_order_when_unordered_inserts_are_reordered(self, server, monkeypatch):
+        """O MongoDB pode trocar a ordem de um insert_many não ordenado; a ordem do catálogo não pode depender disso"""
+        from mongomock_motor import AsyncMongoMockCollection
+        original = AsyncMongoMockCollection.insert_many
+
+        async def reordered(self, documents, ordered=True, **kwargs):
+            return await original(self, documents if ordered else documents[::-1], ordered=ordered, **kwargs)
+
+        monkeypatch.setattr(AsyncMongoMockCollection, "insert_many", reordered)
+
+        satellites = [obj["name"] for obj in asyncio.run(server["get_objects"]()) if obj["type"] == "satellite"]
+
+        assert satellites[-2:] == ["Moon", "Aurora 7"]
+
 
 @pytest.fixture
 def yielding_db(monkeypatch):

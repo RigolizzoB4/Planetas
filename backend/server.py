@@ -3,7 +3,7 @@ from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
-from pymongo.errors import BulkWriteError, DuplicateKeyError
+from pymongo.errors import DuplicateKeyError
 import os
 import logging
 from pathlib import Path
@@ -25,7 +25,6 @@ mongo_url = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
 db_name = os.environ.get('DB_NAME', 'solar_system_b4')
 client = AsyncIOMotorClient(mongo_url)
 db = client[db_name]
-DUPLICATE_KEY = 11000
 DEFAULT_SCENE_ID = "cena-padrao"
 
 # Create the main app
@@ -540,17 +539,13 @@ async def seed_default_objects():
             "version": 1
         })
 
-    # _id fixo por nome: a carga inicial simultânea esbarra na chave em vez de duplicar o catálogo
-    seeded = [{"_id": f"seed:{obj['name']}", **obj} for obj in default_objects]
-    try:
-        await db.objects.insert_many(seeded, ordered=False)
-    except BulkWriteError as error:
-        if error.details.get("writeConcernErrors") or any(
-            e.get("code") != DUPLICATE_KEY for e in error.details.get("writeErrors", [])
-        ):
-            raise
-        logger.info("Default objects already seeded by a concurrent request")
-        return
+    # _id fixo por nome: a carga inicial simultânea esbarra na chave em vez de duplicar o catálogo.
+    # Um a um, na ordem do catálogo: num insert_many não ordenado o MongoDB pode trocar a ordem.
+    for obj in default_objects:
+        try:
+            await db.objects.insert_one({"_id": f"seed:{obj['name']}", **obj})
+        except DuplicateKeyError:
+            logger.info(f"{obj['name']} already seeded by a concurrent request")
     logger.info(f"Seeded {len(default_objects)} default objects")
 
 # ==================== STATIC FILES ====================
