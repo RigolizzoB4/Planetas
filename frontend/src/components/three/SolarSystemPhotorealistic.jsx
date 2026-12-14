@@ -1462,6 +1462,7 @@ export default function SolarSystemPhotorealistic() {
   refs.current.latestObjects = objects;
   refs.current.latestSetSelectedObject = setSelectedObject;
   refs.current.latestSetAuroraPanelOpen = setAuroraPanelOpen;
+  refs.current.latestIsPaused = isPaused;
 
   // ===== INIT SCENE =====
   useEffect(() => {
@@ -1929,7 +1930,8 @@ export default function SolarSystemPhotorealistic() {
         setSceneReady(true);
       }
       controls.update();
-      if (R.solarGroup) {
+      // A rotação do grupo move os planetas na tela: para junto com a pausa
+      if (R.solarGroup && !R.latestIsPaused) {
         R.solarGroup.rotation.y += delta * GLOBAL_ROTATION_SPEED;
       }
       if (R.dustLayer) {
