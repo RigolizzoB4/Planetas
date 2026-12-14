@@ -214,6 +214,17 @@ class TestObjectsAPI:
         assert updated["customFields"]["extra"] == {"dono": "B4"}
         assert updated["customFields"]["status"] == "maintenance"
 
+    def test_rename_keeps_original_name_as_scene_key(self, base_url):
+        """Renomear guarda o nome original em sceneKey, que a cena usa para achar o registro"""
+        earth = next(o for o in requests.get(f"{base_url}/api/objects").json() if o["name"] == "Earth")
+
+        requests.put(f"{base_url}/api/objects/{earth['id']}", json={"name": "Terra"})
+        renamed = requests.put(f"{base_url}/api/objects/{earth['id']}", json={"name": "Terra 2", "sceneKey": "Mars"}).json()
+
+        assert renamed["name"] == "Terra 2"
+        assert renamed.get("sceneKey") == "Earth"
+        assert requests.get(f"{base_url}/api/objects/{earth['id']}").json().get("sceneKey") == "Earth"
+
     def test_delete_object(self, base_url):
         """Test DELETE /api/objects/{id} deletes object"""
         # Create a test object first

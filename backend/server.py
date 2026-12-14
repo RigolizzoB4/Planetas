@@ -60,6 +60,8 @@ class SceneObject(BaseModel):
     type: str  # planet, satellite, sun, asteroid, ring
     description: Optional[str] = ""
     imageUrl: Optional[str] = None
+    # Nome original, gravado na primeira renomeação: é por ele que a cena 3D acha o registro
+    sceneKey: Optional[str] = None
     customFields: Optional[CustomFields] = None
     position: Optional[Dict[str, float]] = {"x": 0, "y": 0, "z": 0}
     scale: Optional[float] = 1.0
@@ -157,6 +159,8 @@ def build_update(data: BaseModel, existing: Dict[str, Any]) -> Dict[str, Any]:
     update_data = data.model_dump(exclude_unset=True, exclude_none=True)
     if 'customFields' in update_data:
         update_data['customFields'] = {**(existing.get('customFields') or {}), **update_data['customFields']}
+    if update_data.get('name', existing.get('name')) != existing.get('name') and not existing.get('sceneKey'):
+        update_data['sceneKey'] = existing.get('name')
     update_data['lastModified'] = datetime.now(timezone.utc).isoformat()
     update_data['version'] = existing.get('version', 0) + 1
     return update_data

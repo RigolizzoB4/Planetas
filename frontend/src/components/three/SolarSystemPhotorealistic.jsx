@@ -11,7 +11,7 @@ import { OutlinePass } from 'three/examples/jsm/postprocessing/OutlinePass';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader';
-import { useSolarSystemStore } from '../../store/solarSystemStore';
+import { useSolarSystemStore, findBySceneKey } from '../../store/solarSystemStore';
 
 // ==================== GLSL SHADERS ====================
 const VERT = `
@@ -1870,8 +1870,7 @@ export default function SolarSystemPhotorealistic() {
         clearFocus();
         return;
       }
-      const list = R.latestObjects || [];
-      const obj = list.find(o => o.name === intersected.userData.name);
+      const obj = findBySceneKey(R.latestObjects || [], intersected.userData.name);
       if (obj && R.latestSetSelectedObject) R.latestSetSelectedObject(obj);
       approachObject(intersected);
     };

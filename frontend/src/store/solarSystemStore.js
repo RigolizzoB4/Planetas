@@ -2,6 +2,10 @@ import { create } from 'zustand';
 
 export const API_URL = process.env.REACT_APP_BACKEND_URL || '';
 
+// A cena conhece cada corpo pelo nome original; um registro renomeado guarda esse nome em sceneKey.
+export const findBySceneKey = (objects, key) =>
+  objects.find((o) => o.sceneKey === key) || objects.find((o) => !o.sceneKey && o.name === key);
+
 // Dados padrão quando a API não está disponível (espelha o seed do backend)
 function getDefaultObjects() {
   const now = new Date().toISOString();
