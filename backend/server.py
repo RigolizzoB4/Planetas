@@ -177,13 +177,14 @@ async def apply_update(query: Dict[str, Any], data: BaseModel, existing: Dict[st
 @api_router.get("/objects", response_model=List[SceneObject])
 async def get_objects():
     """Get all scene objects with metadata"""
-    objects = await db.objects.find({}, {"_id": 0}).to_list(1000)
+    objects = await db.objects.find({}).to_list(1000)
 
     # Sem objetos, ou com a carga inicial começada e não terminada (outra requisição ainda grava, ou parou no meio):
-    # termina a carga antes de responder, para ninguém receber o catálogo pela metade
-    if not objects or await db.objects.find_one({"_id": SEED_FIRST_ID, "seedComplete": {"$ne": True}}):
+    # termina a carga antes de responder, para ninguém receber o catálogo pela metade. A marca vem na própria lista:
+    # lida à parte, a carga podia terminar entre as duas leituras e a lista pela metade passaria por completa
+    if not objects or any(obj["_id"] == SEED_FIRST_ID and not obj.get("seedComplete") for obj in objects):
         await seed_default_objects()
-        objects = await db.objects.find({}, {"_id": 0}).to_list(1000)
+        objects = await db.objects.find({}).to_list(1000)
 
     for obj in objects:
         if isinstance(obj.get('lastModified'), str):

@@ -555,6 +555,29 @@ class TestFirstLoadConcurrency:
         assert len(second) == 18
         assert [obj["name"] for obj in second] == [obj["name"] for obj in first]
 
+    def test_read_that_listed_a_partial_catalog_just_before_the_seed_finished_returns_it_whole(self, server, yielding_db, monkeypatch):
+        """A lista veio pela metade e a carga da outra requisição terminou logo depois: a resposta ainda é o catálogo inteiro"""
+        from mongomock_motor import AsyncCursor
+        original = AsyncCursor.to_list
+        tasks = {}
+
+        async def list_then_let_the_seed_finish(self, *args, **kwargs):
+            result = await original(self, *args, **kwargs)
+            if asyncio.current_task() is tasks.get("second"):
+                await tasks["first"]
+            return result
+
+        monkeypatch.setattr(AsyncCursor, "to_list", list_then_let_the_seed_finish)
+
+        async def read_while_seeding():
+            tasks["first"] = asyncio.create_task(server["get_objects"]())
+            while await server["db"].objects.count_documents({}) < 1:
+                await asyncio.sleep(0)
+            tasks["second"] = asyncio.create_task(server["get_objects"]())
+            return await tasks["second"]
+
+        assert len(asyncio.run(read_while_seeding())) == 18
+
     def test_interrupted_seed_is_finished_by_the_next_read(self, server, monkeypatch):
         """Carga inicial que parou no meio é terminada pela leitura seguinte, na ordem do catálogo"""
         from mongomock_motor import AsyncMongoMockCollection
