@@ -58,6 +58,8 @@ export default function InfoPopup() {
   const [formData, setFormData] = useState(() => toForm({}));
   const [newEndpoint, setNewEndpoint] = useState('');
   const dialogRef = useRef(null);
+  // Muda a cada Cancelar ou troca de objeto: um upload que termina depois disso não entra na ficha.
+  const editSession = useRef(0);
 
   // Ao abrir, o foco vai para a ficha; ao fechar, volta para quem a abriu.
   useEffect(() => {
@@ -71,6 +73,7 @@ export default function InfoPopup() {
 
   useEffect(() => {
     if (selectedObject) {
+      editSession.current += 1;
       setFormData(toForm(selectedObject));
       setIsEditing(false);
     }
@@ -121,9 +124,10 @@ export default function InfoPopup() {
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
+    const session = editSession.current;
     try {
       const result = await uploadImage(file);
+      if (session !== editSession.current) return;
       setFormData(prev => ({
         ...prev,
         imageUrl: result.url
@@ -135,6 +139,7 @@ export default function InfoPopup() {
   };
 
   const handleCancel = () => {
+    editSession.current += 1;
     setFormData(toForm(selectedObject));
     setNewEndpoint('');
     setIsEditing(false);

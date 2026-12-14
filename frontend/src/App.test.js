@@ -154,6 +154,29 @@ describe('InfoPopup', () => {
     await act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ description: 'depois' });
   });
+
+  test('upload que termina depois de Cancelar nao volta para a ficha nem vai no proximo PUT', async () => {
+    let terminarUpload;
+    global.fetch = jest.fn((url, opcoes = {}) => (url === '/api/upload'
+      ? new Promise((resolve) => {
+        terminarUpload = () => resolve({ ok: true, json: () => Promise.resolve({ url: '/api/uploads/descartada.png' }) });
+      })
+      : Promise.resolve({ ok: true, json: () => Promise.resolve({ ...objeto, ...JSON.parse(opcoes.body) }) })));
+    abrirEmEdicao();
+    const arquivo = container.querySelector('input[type="file"]');
+    Object.defineProperty(arquivo, 'files', { value: [new File(['x'], 'nova.png', { type: 'image/png' })] });
+    act(() => arquivo.dispatchEvent(new Event('change', { bubbles: true })));
+
+    clicar(botao('Cancelar'));
+    await act(async () => terminarUpload());
+    expect(container.querySelector('[role="dialog"] img').getAttribute('src')).not.toContain('descartada');
+
+    clicar(container.querySelector('svg.lucide-pen-line').closest('button'));
+    digitar(container.querySelector('textarea'), 'depois');
+    await act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    const put = global.fetch.mock.calls.find(([url]) => url === '/api/objects/obj-1');
+    expect(JSON.parse(put[1].body)).toEqual({ description: 'depois' });
+  });
 });
 
 describe('Header', () => {
