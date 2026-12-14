@@ -1622,6 +1622,8 @@ export default function SolarSystemPhotorealistic() {
 
     const onControlStart = () => {
       R.userInteracting = true;
+      // O gesto do usuário vence a animação de preset em curso
+      R.cancelPresetAnim?.();
       if (R.focusTweens?.length) {
         R.focusTweens.forEach(t => t.kill());
       }
@@ -2159,7 +2161,8 @@ export default function SolarSystemPhotorealistic() {
       if (t < 1) frame = requestAnimationFrame(anim);
     };
     anim();
-    return () => cancelAnimationFrame(frame);
+    R.cancelPresetAnim = () => cancelAnimationFrame(frame);
+    return R.cancelPresetAnim;
   }, [cameraPreset, cameraPresetRequest, viewMode]);
 
   return (
