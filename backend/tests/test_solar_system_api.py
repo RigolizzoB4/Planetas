@@ -254,12 +254,23 @@ class TestObjectsAPI:
 
         assert all(obj["sceneKey"] == obj["name"] for obj in objects)
 
-    def test_legacy_record_named_after_another_body_does_not_take_its_scene_key(self, server):
-        """Registro antigo com o nome de outro corpo: ao voltar ao nome certo, não grava a chave do outro"""
-        async def restore_name():
+    def test_legacy_record_sharing_a_body_name_does_not_take_its_scene_key(self, server):
+        """Dois registros antigos com o nome do mesmo corpo: renomear um deles não grava a chave, que é disputada"""
+        async def rename():
             await server["db"].objects.insert_many([
                 {"id": "terra", "name": "Mars", "type": "planet"},
                 {"id": "marte", "name": "Mars", "type": "planet"},
+            ])
+            return await server["update_object"]("terra", server["SceneObjectUpdate"](name="Terra"))
+
+        assert asyncio.run(rename()).get("sceneKey") is None
+
+    def test_legacy_record_restored_to_a_body_name_does_not_take_the_key_of_its_old_name(self, server):
+        """Registro antigo da Terra chamado Mars, sozinho com esse nome: ao voltar para Earth não vira o registro de Marte"""
+        async def restore_name():
+            await server["db"].objects.insert_many([
+                {"id": "terra", "name": "Mars", "type": "planet"},
+                {"id": "marte", "name": "Ares", "type": "planet"},
             ])
             return await server["update_object"]("terra", server["SceneObjectUpdate"](name="Earth"))
 

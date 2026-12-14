@@ -163,9 +163,11 @@ async def apply_update(query: Dict[str, Any], data: BaseModel, existing: Dict[st
         await db.objects.update_one({**query, "customFields": None}, {"$set": {"customFields": {}}})
         fields.update({f'customFields.{key}': value for key, value in custom_fields.items()})
     current_name = existing.get('name')
-    renamed = fields.get('name', current_name) != current_name
-    if renamed and not existing.get('sceneKey') and current_name in SCENE_BODY_NAMES:
-        # Registro de antes do sceneKey: o nome anterior só vira a chave se nenhum outro registro disputa esse corpo
+    new_name = fields.get('name', current_name)
+    # Registro de antes do sceneKey: o nome anterior só vira a chave se é o de um corpo da cena, se o nome novo
+    # não é o de outro corpo (o registro pode estar só voltando ao seu nome) e se nenhum outro registro o disputa
+    legacy_rename = new_name != current_name and not existing.get('sceneKey')
+    if legacy_rename and current_name in SCENE_BODY_NAMES and new_name not in SCENE_BODY_NAMES:
         if await db.objects.count_documents({"$or": [{"name": current_name}, {"sceneKey": current_name}]}) == 1:
             fields['sceneKey'] = current_name
     fields['lastModified'] = datetime.now(timezone.utc).isoformat()
