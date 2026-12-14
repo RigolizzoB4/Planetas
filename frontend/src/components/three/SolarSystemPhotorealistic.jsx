@@ -2127,11 +2127,11 @@ export default function SolarSystemPhotorealistic() {
   useEffect(() => {
     const R = refs.current;
     if (!R.camera || !R.controls) return undefined;
-    // A execução da montagem mantém a vista inicial; as seguintes vêm do painel
-    if (!R.initialZoomDone) {
-      R.initialZoomDone = true;
-      return undefined;
-    }
+    // A montagem mantém a vista inicial, a não ser que o painel já marque 2D ou um preset pedido:
+    // a cena é montada de novo ao tentar a API outra vez e a escolha do painel continua valendo
+    const isMount = !R.initialZoomDone;
+    R.initialZoomDone = true;
+    if (isMount && cameraPresetRequest === 0 && viewMode === '3D') return undefined;
     const presets = {
       'Overview': { pos: [0, 50, 120], target: [0, 0, 0] },
       'Sun Focus': { pos: [0, 15, 35], target: [0, 0, 0] },
