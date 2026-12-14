@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 
 # ==================== MODELS ====================
 
+
 class CustomFields(BaseModel):
     moduleName: Optional[str] = None
     endpoints: Optional[List[str]] = []
@@ -46,9 +47,10 @@ class CustomFields(BaseModel):
     status: Optional[str] = "active"
     extra: Optional[Dict[str, Any]] = {}
 
+
 class SceneObject(BaseModel):
     model_config = ConfigDict(extra="ignore")
-    
+
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
     type: str  # planet, satellite, sun, asteroid, ring
@@ -63,6 +65,7 @@ class SceneObject(BaseModel):
     lastModified: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     version: int = 1
 
+
 class SceneObjectCreate(BaseModel):
     name: str
     type: str
@@ -75,6 +78,7 @@ class SceneObjectCreate(BaseModel):
     orbitSpeed: Optional[float] = None
     rotationSpeed: Optional[float] = None
 
+
 class SceneObjectUpdate(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
@@ -86,9 +90,10 @@ class SceneObjectUpdate(BaseModel):
     orbitSpeed: Optional[float] = None
     rotationSpeed: Optional[float] = None
 
+
 class SceneManifest(BaseModel):
     model_config = ConfigDict(extra="ignore")
-    
+
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str = "B4 Solar System"
     manifestJson: Dict[str, Any] = {}
@@ -97,11 +102,13 @@ class SceneManifest(BaseModel):
     exportedAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     version: str = "1.0.0"
 
+
 class StatusCheck(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     client_name: str
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
 
 class StatusCheckCreate(BaseModel):
     client_name: str
@@ -115,13 +122,16 @@ def parse_iso_field(doc: Dict[str, Any], field: str) -> Dict[str, Any]:
 
 # ==================== HEALTH CHECK ROUTES ====================
 
+
 @api_router.get("/")
 async def root():
     return {"message": "B4 Solar System API", "version": "1.0.0"}
 
+
 @api_router.get("/health")
 async def health_check():
     return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}
+
 
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(input: StatusCheckCreate):
@@ -131,6 +141,7 @@ async def create_status_check(input: StatusCheckCreate):
     doc['timestamp'] = doc['timestamp'].isoformat()
     await db.status_checks.insert_one(doc)
     return status_obj
+
 
 @api_router.get("/status", response_model=List[StatusCheck])
 async def get_status_checks():
@@ -142,20 +153,22 @@ async def get_status_checks():
 
 # ==================== OBJECTS ROUTES ====================
 
+
 @api_router.get("/objects", response_model=List[SceneObject])
 async def get_objects():
     """Get all scene objects with metadata"""
     objects = await db.objects.find({}, {"_id": 0}).to_list(1000)
-    
+
     # If no objects exist, seed with default solar system data
     if not objects:
         await seed_default_objects()
         objects = await db.objects.find({}, {"_id": 0}).to_list(1000)
-    
+
     for obj in objects:
         parse_iso_field(obj, 'lastModified')
 
     return objects
+
 
 @api_router.get("/objects/{object_id}", response_model=SceneObject)
 async def get_object(object_id: str):
@@ -165,18 +178,19 @@ async def get_object(object_id: str):
         raise HTTPException(status_code=404, detail="Object not found")
     return parse_iso_field(obj, 'lastModified')
 
+
 @api_router.post("/objects", response_model=SceneObject)
 async def create_or_update_object(data: SceneObjectCreate):
     """Create or update object metadata"""
     # Check if object with same name exists
     existing = await db.objects.find_one({"name": data.name}, {"_id": 0})
-    
+
     if existing:
         # Update existing object
         update_data = data.model_dump(exclude_none=True)
         update_data['lastModified'] = datetime.now(timezone.utc).isoformat()
         update_data['version'] = existing.get('version', 0) + 1
-        
+
         await db.objects.update_one(
             {"name": data.name},
             {"$set": update_data}
@@ -191,24 +205,26 @@ async def create_or_update_object(data: SceneObjectCreate):
         await db.objects.insert_one(doc)
         return obj
 
+
 @api_router.put("/objects/{object_id}", response_model=SceneObject)
 async def update_object(object_id: str, data: SceneObjectUpdate):
     """Update specific object by ID"""
     existing = await db.objects.find_one({"id": object_id}, {"_id": 0})
     if not existing:
         raise HTTPException(status_code=404, detail="Object not found")
-    
+
     update_data = data.model_dump(exclude_none=True)
     update_data['lastModified'] = datetime.now(timezone.utc).isoformat()
     update_data['version'] = existing.get('version', 0) + 1
-    
+
     await db.objects.update_one(
         {"id": object_id},
         {"$set": update_data}
     )
-    
+
     updated = await db.objects.find_one({"id": object_id}, {"_id": 0})
     return parse_iso_field(updated, 'lastModified')
+
 
 @api_router.delete("/objects/{object_id}")
 async def delete_object(object_id: str):
@@ -220,11 +236,12 @@ async def delete_object(object_id: str):
 
 # ==================== SCENE ROUTES ====================
 
+
 @api_router.get("/scene", response_model=SceneManifest)
 async def get_scene():
     """Get scene manifest JSON"""
     scene = await db.scene.find_one({}, {"_id": 0})
-    
+
     if not scene:
         # Create default scene
         default_scene = SceneManifest(
@@ -245,22 +262,23 @@ async def get_scene():
         doc['exportedAt'] = doc['exportedAt'].isoformat()
         await db.scene.insert_one(doc)
         return default_scene
-    
+
     return parse_iso_field(scene, 'exportedAt')
+
 
 @api_router.post("/scene", response_model=SceneManifest)
 async def save_scene(manifest: SceneManifest):
     """Save updated scene manifest"""
     doc = manifest.model_dump()
     doc['exportedAt'] = datetime.now(timezone.utc).isoformat()
-    
+
     # Upsert - update if exists, create if not
     await db.scene.update_one(
         {},
         {"$set": doc},
         upsert=True
     )
-    
+
     return manifest
 
 # ==================== UPLOAD ROUTES ====================
@@ -279,7 +297,7 @@ async def upload_file(file: UploadFile = File(...)):
     """Upload image and return URL. Max 5MB, allowed: jpg, jpeg, png, gif, webp."""
     if not file.content_type or not file.content_type.startswith('image/'):
         raise HTTPException(status_code=400, detail="Only image files are allowed")
-    
+
     ext_raw = file.filename.rsplit('.', 1)[-1].lower() if '.' in file.filename else ''
     ext = sanitize_filename(ext_raw) if ext_raw else 'png'
     if ext not in ALLOWED_IMAGE_EXTENSIONS:
@@ -287,24 +305,25 @@ async def upload_file(file: UploadFile = File(...)):
             status_code=400,
             detail=f"Allowed extensions: {', '.join(sorted(ALLOWED_IMAGE_EXTENSIONS))}"
         )
-    
+
     content = await file.read()
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(
             status_code=400,
             detail=f"File too large. Maximum size is {MAX_UPLOAD_BYTES // (1024*1024)} MB"
         )
-    
+
     filename = f"{uuid.uuid4()}.{ext}"
     filepath = UPLOADS_DIR / filename
     filepath.write_bytes(content)
-    
+
     return {
         "url": f"/api/uploads/{filename}",
         "filename": filename
     }
 
 # ==================== SEED DATA ====================
+
 
 async def seed_default_objects():
     """Seed default solar system objects"""
@@ -471,7 +490,7 @@ async def seed_default_objects():
             "version": 1
         }
     ]
-    
+
     # Add 9 satellites (real moons + Aurora 7)
     satellite_data = [
         ("Phobos",    "Auth API"),
@@ -484,7 +503,7 @@ async def seed_default_objects():
         ("Moon",      "Config Server"),
         ("Aurora 7",  "Nave B4 ERD-FX"),
     ]
-    
+
     for sat_name, module_name in satellite_data:
         default_objects.append({
             "id": str(uuid.uuid4()),
@@ -504,7 +523,7 @@ async def seed_default_objects():
             "lastModified": datetime.now(timezone.utc).isoformat(),
             "version": 1
         })
-    
+
     # Insert all objects
     await db.objects.insert_many(default_objects)
     logger.info(f"Seeded {len(default_objects)} default objects")
@@ -530,6 +549,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
