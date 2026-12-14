@@ -1897,16 +1897,20 @@ export default function SolarSystemPhotorealistic() {
     window.addEventListener('keydown', onKeyDown);
     renderer.domElement.style.cursor = 'grab';
 
-    // Resize
+    // Resize: observa o contêiner, porque abrir e fechar a lateral muda a largura sem evento de janela
+    let lastW = w, lastH = h;
     const onResize = () => {
       const nw = container.clientWidth, nh = container.clientHeight;
+      if (!nw || !nh || (nw === lastW && nh === lastH)) return;
+      lastW = nw; lastH = nh;
       camera.aspect = nw / nh; camera.updateProjectionMatrix();
       renderer.setSize(nw, nh); composer.setSize(nw, nh);
       if (R.outlinePass) R.outlinePass.setSize(nw, nh);
       renderer.setClearColor(0x000000, 1);
       renderer.domElement.style.backgroundColor = '#000000';
     };
-    window.addEventListener('resize', onResize);
+    const resizeObserver = new ResizeObserver(onResize);
+    resizeObserver.observe(container);
 
     // Render loop
     let firstFrameFired = false;
@@ -1956,7 +1960,7 @@ export default function SolarSystemPhotorealistic() {
     animate();
 
     return () => {
-      window.removeEventListener('resize', onResize);
+      resizeObserver.disconnect();
       window.removeEventListener('keydown', onKeyDown);
       controls.removeEventListener('start', onControlStart);
       controls.removeEventListener('end', onControlEnd);
