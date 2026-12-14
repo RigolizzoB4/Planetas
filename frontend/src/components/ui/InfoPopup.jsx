@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   X, 
   Save, 
@@ -33,9 +33,7 @@ const toForm = (obj) => ({
 });
 
 const pickChanged = (before, after) => Object.fromEntries(
-  Object.keys(after)
-    .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
-    .map((key) => [key, after[key]])
+  Object.entries(after).filter(([key, value]) => JSON.stringify(before[key]) !== JSON.stringify(value))
 );
 
 // Só o que o usuário alterou, para o PUT não regravar campos que ele não tocou.
@@ -77,15 +75,18 @@ export default function InfoPopup() {
     };
   }, [infoPopupOpen]);
 
+  // Cancelar e a troca de objeto descartam o mesmo: rascunho, endpoint digitado e upload em curso.
+  const resetForm = useCallback((saved) => {
+    editSession.current += 1;
+    setFormData(toForm(saved));
+    setNewEndpoint('');
+    setIsEditing(false);
+    setIsUploading(false);
+  }, []);
+
   useEffect(() => {
-    if (selectedObject) {
-      editSession.current += 1;
-      setFormData(toForm(selectedObject));
-      setNewEndpoint('');
-      setIsEditing(false);
-      setIsUploading(false);
-    }
-  }, [selectedObject]);
+    if (selectedObject) resetForm(selectedObject);
+  }, [selectedObject, resetForm]);
 
   if (!infoPopupOpen || !selectedObject) return null;
 
@@ -150,13 +151,7 @@ export default function InfoPopup() {
     }
   };
 
-  const handleCancel = () => {
-    editSession.current += 1;
-    setFormData(toForm(selectedObject));
-    setNewEndpoint('');
-    setIsEditing(false);
-    setIsUploading(false);
-  };
+  const handleCancel = () => resetForm(selectedObject);
 
   const handleSave = async () => {
     setIsSaving(true);

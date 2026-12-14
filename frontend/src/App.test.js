@@ -37,9 +37,10 @@ const objeto = {
   id: 'obj-1', name: 'Earth', type: 'planet', description: 'antes', imageUrl: null, version: 1,
   customFields: { moduleName: null, endpoints: ['/a'], apiType: 'REST', status: 'active', extra: { dono: 'B4' } },
 };
+const editar = () => clicar(container.querySelector('svg.lucide-pen-line').closest('button'));
 const abrirEmEdicao = () => {
   act(() => useSolarSystemStore.getState().setSelectedObject(objeto));
-  clicar(container.querySelector('svg.lucide-pen-line').closest('button'));
+  editar();
 };
 
 describe('main', () => {
@@ -95,7 +96,7 @@ describe('acessibilidade', () => {
     expect(semNome()).toEqual([]);
     act(() => useSolarSystemStore.getState().setSelectedObject(objeto));
     expect(semNome()).toEqual([]);
-    clicar(container.querySelector('svg.lucide-pen-line').closest('button'));
+    editar();
     expect(semNome()).toEqual([]);
   });
 
@@ -136,17 +137,30 @@ describe('InfoPopup', () => {
     Object.defineProperty(arquivo, 'files', { value: [new File(['x'], nome, { type: 'image/png' })], configurable: true });
     act(() => arquivo.dispatchEvent(new Event('change', { bubbles: true })));
   };
+  const salvar = () => act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  // A API devolve o objeto salvo com o que o PUT enviou por cima.
+  const devolverSalvo = (_, opcoes = {}) => Promise.resolve({
+    ok: true, json: () => Promise.resolve({ ...objeto, ...JSON.parse(opcoes.body) }),
+  });
+  // O upload so termina quando o teste manda; o resto da API responde como devolverSalvo.
+  const segurarUpload = (urlDaImagem) => {
+    let terminar;
+    global.fetch = jest.fn((url, opcoes) => (url.endsWith('/api/upload')
+      ? new Promise((resolve) => {
+        terminar = () => resolve({ ok: true, json: () => Promise.resolve({ url: urlDaImagem }) });
+      })
+      : devolverSalvo(url, opcoes)));
+    return () => terminar();
+  };
 
   afterEach(() => jest.restoreAllMocks());
 
   test('salvar so a descricao envia apenas a descricao', async () => {
-    global.fetch = jest.fn((url, opcoes = {}) => Promise.resolve({
-      ok: true, json: () => Promise.resolve({ ...objeto, ...JSON.parse(opcoes.body) }),
-    }));
+    global.fetch = jest.fn(devolverSalvo);
     abrirEmEdicao();
 
     digitar(container.querySelector('textarea'), 'depois');
-    await act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await salvar();
 
     expect(global.fetch.mock.calls.map(([url, { method, body }]) => [url, method, JSON.parse(body)])).toEqual([
       [`${API_URL}/api/objects/obj-1`, 'PUT', { description: 'depois' }],
@@ -154,13 +168,11 @@ describe('InfoPopup', () => {
   });
 
   test('mudar um metadado envia o bloco de metadados salvo inteiro, porque um backend antigo regrava o bloco todo', async () => {
-    global.fetch = jest.fn((url, opcoes = {}) => Promise.resolve({
-      ok: true, json: () => Promise.resolve({ ...objeto, ...JSON.parse(opcoes.body) }),
-    }));
+    global.fetch = jest.fn(devolverSalvo);
     abrirEmEdicao();
 
     digitar(container.querySelector('input[placeholder="Ex: User Interface"]'), 'Modulo novo');
-    await act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await salvar();
 
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({
       customFields: { moduleName: 'Modulo novo', endpoints: ['/a'], apiType: 'REST', status: 'active', extra: { dono: 'B4' } },
@@ -176,12 +188,10 @@ describe('InfoPopup', () => {
     clicar(botao('Cancelar'));
     expect(endpoints().map((span) => span.textContent)).toEqual(['/a']);
 
-    global.fetch = jest.fn((url, opcoes = {}) => Promise.resolve({
-      ok: true, json: () => Promise.resolve({ ...objeto, ...JSON.parse(opcoes.body) }),
-    }));
-    clicar(container.querySelector('svg.lucide-pen-line').closest('button'));
+    global.fetch = jest.fn(devolverSalvo);
+    editar();
     digitar(container.querySelector('textarea'), 'depois');
-    await act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await salvar();
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ description: 'depois' });
   });
 
@@ -192,17 +202,12 @@ describe('InfoPopup', () => {
     clicar(container.querySelector('svg.lucide-x').closest('button'));
 
     act(() => useSolarSystemStore.getState().setSelectedObject({ ...objeto, id: 'obj-2', name: 'Mars' }));
-    clicar(container.querySelector('svg.lucide-pen-line').closest('button'));
+    editar();
     expect(novoEndpoint().value).toBe('');
   });
 
   test('upload que termina depois de Cancelar nao volta para a ficha nem vai no proximo PUT', async () => {
-    let terminarUpload;
-    global.fetch = jest.fn((url, opcoes = {}) => (url.endsWith('/api/upload')
-      ? new Promise((resolve) => {
-        terminarUpload = () => resolve({ ok: true, json: () => Promise.resolve({ url: '/api/uploads/descartada.png' }) });
-      })
-      : Promise.resolve({ ok: true, json: () => Promise.resolve({ ...objeto, ...JSON.parse(opcoes.body) }) })));
+    const terminarUpload = segurarUpload('/api/uploads/descartada.png');
     abrirEmEdicao();
     escolherArquivo('nova.png');
 
@@ -210,20 +215,15 @@ describe('InfoPopup', () => {
     await act(async () => terminarUpload());
     expect(container.querySelector('[role="dialog"] img').getAttribute('src')).not.toContain('descartada');
 
-    clicar(container.querySelector('svg.lucide-pen-line').closest('button'));
+    editar();
     digitar(container.querySelector('textarea'), 'depois');
-    await act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await salvar();
     const put = global.fetch.mock.calls.find(([url]) => url.endsWith('/api/objects/obj-1'));
     expect(JSON.parse(put[1].body)).toEqual({ description: 'depois' });
   });
 
   test('Salvar fica desabilitado enquanto a imagem e enviada, e depois o PUT leva a imagem', async () => {
-    let terminarUpload;
-    global.fetch = jest.fn((url, opcoes = {}) => (url.endsWith('/api/upload')
-      ? new Promise((resolve) => {
-        terminarUpload = () => resolve({ ok: true, json: () => Promise.resolve({ url: '/api/uploads/nova.png' }) });
-      })
-      : Promise.resolve({ ok: true, json: () => Promise.resolve({ ...objeto, ...JSON.parse(opcoes.body) }) })));
+    const terminarUpload = segurarUpload('/api/uploads/nova.png');
     const botoesSalvar = () => [
       container.querySelector('button[aria-label="Salvar alterações"]'),
       container.querySelector('[role="dialog"] div.border-t').lastElementChild,
@@ -235,7 +235,7 @@ describe('InfoPopup', () => {
 
     await act(async () => terminarUpload());
     expect(botoesSalvar().map((b) => b.disabled)).toEqual([false, false]);
-    await act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await salvar();
     const put = global.fetch.mock.calls.find(([url]) => url.endsWith('/api/objects/obj-1'));
     expect(JSON.parse(put[1].body)).toEqual({ imageUrl: '/api/uploads/nova.png' });
   });

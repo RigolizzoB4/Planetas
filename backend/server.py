@@ -163,8 +163,9 @@ async def apply_update(query: Dict[str, Any], data: BaseModel, existing: Dict[st
         # Registro sem o subdocumento: cria-o vazio antes, porque o $set por subcampo falharia sobre null
         await db.objects.update_one({**query, "customFields": None}, {"$set": {"customFields": {}}})
         fields.update({f'customFields.{key}': value for key, value in custom_fields.items()})
-    if fields.get('name', existing.get('name')) != existing.get('name') and not existing.get('sceneKey'):
-        fields['sceneKey'] = existing.get('name')
+    current_name = existing.get('name')
+    if fields.get('name', current_name) != current_name and not existing.get('sceneKey'):
+        fields['sceneKey'] = current_name
     fields['lastModified'] = datetime.now(timezone.utc).isoformat()
     await db.objects.update_one(query, {"$set": fields, "$inc": {"version": 1}})
 
