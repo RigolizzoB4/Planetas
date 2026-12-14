@@ -2132,6 +2132,8 @@ export default function SolarSystemPhotorealistic() {
     const isMount = !R.initialZoomDone;
     R.initialZoomDone = true;
     if (isMount && cameraPresetRequest === 0 && viewMode === '3D') return undefined;
+    // No 2D a rotação fica presa à vista de cima (TEST_PLAN, TC-6.3); no 3D gira livre
+    R.controls.maxPolarAngle = viewMode === '2D' ? 0.1 : Math.PI;
     const presets = {
       'Overview': { pos: [0, 50, 120], target: [0, 0, 0] },
       'Sun Focus': { pos: [0, 15, 35], target: [0, 0, 0] },
