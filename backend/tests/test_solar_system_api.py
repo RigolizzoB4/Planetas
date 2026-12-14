@@ -495,6 +495,22 @@ class TestConcurrentEdits:
         assert saved["customFields"]["status"] == "maintenance"
         assert saved["version"] == 3
 
+    def test_concurrent_first_edits_of_object_without_metadata_keep_both(self, server, yielding_db):
+        async def two_edits():
+            created = await server["create_or_update_object"](server["SceneObjectCreate"](
+                name="TEST_SemMetadados", type="planet"))
+            update = server["SceneObjectUpdate"]
+            await asyncio.gather(
+                server["update_object"](created.id, update(customFields={"moduleName": "Modulo A"})),
+                server["update_object"](created.id, update(customFields={"status": "maintenance"})),
+            )
+            return await server["db"].objects.find_one({"id": created.id}, {"_id": 0})
+
+        saved = asyncio.run(two_edits())
+
+        assert saved["customFields"]["moduleName"] == "Modulo A"
+        assert saved["customFields"]["status"] == "maintenance"
+
 
 class TestStatusAPI:
     """Status tracking endpoint tests"""
