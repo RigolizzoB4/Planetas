@@ -169,11 +169,11 @@ async def apply_update(query: Dict[str, Any], data: BaseModel, existing: Dict[st
         fields.update({f'customFields.{key}': value for key, value in custom_fields.items()})
     current_name = existing.get('name')
     new_name = fields.get('name', current_name)
-    # Registro de antes do sceneKey: o nome anterior vira a chave se é o de um corpo da cena e só este registro
-    # responde por ele. Exceção: nome novo de outro corpo que está livre, porque aí o registro pode estar só
-    # voltando ao seu nome e o anterior era emprestado
+    # Registro de antes do sceneKey: o nome anterior vira a chave se é o de um corpo clicável da cena e só este
+    # registro responde por ele. Exceção: nome novo de outro corpo do catálogo que está livre, porque aí o registro
+    # pode estar só voltando ao seu nome e o anterior era emprestado (Moon para Lua é tradução e guarda a chave)
     legacy_rename = new_name != current_name and not existing.get('sceneKey')
-    if legacy_rename and current_name in SCENE_BODY_NAMES and await count_scene_claims(current_name) == 1:
+    if legacy_rename and current_name in CLICKABLE_BODY_NAMES and await count_scene_claims(current_name) == 1:
         if new_name not in SCENE_BODY_NAMES or await count_scene_claims(new_name):
             fields['sceneKey'] = current_name
     fields['lastModified'] = datetime.now(timezone.utc).isoformat()
@@ -558,6 +558,12 @@ def build_default_objects() -> List[Dict[str, Any]]:
 
 # Nomes pelos quais a cena 3D conhece cada corpo, na ordem do catálogo
 SCENE_BODY_NAMES = tuple(obj["name"] for obj in build_default_objects())
+# Mais os corpos clicáveis que a carga não cria: o registro de um deles só existe se alguém o criar pela API.
+# shortcut: cópia dos nomes de PLANETS, NATURAL_MOONS, SATELLITES e da Parker em SolarSystemPhotorealistic.jsx;
+# um corpo clicável novo na cena precisa entrar aqui também
+CLICKABLE_BODY_NAMES = SCENE_BODY_NAMES + (
+    'Pluto', 'Lua', 'Io', 'Mimas', 'Rhea', 'Titania', 'Oberon', 'Miranda', 'Triton', 'Proteus', 'Charon',
+    'Jason-2', 'Parker Solar Probe')
 # O primeiro registro do catálogo guarda a marca de que a carga inicial terminou
 SEED_FIRST_ID = f"seed:{SCENE_BODY_NAMES[0]}"
 

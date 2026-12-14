@@ -301,6 +301,23 @@ class TestObjectsAPI:
 
         assert asyncio.run(renames()) == (None, "Earth")
 
+    @pytest.mark.parametrize("body", ["Pluto", "Lua", "Jason-2", "Parker Solar Probe"])
+    def test_record_of_a_clickable_body_outside_the_seed_keeps_its_scene_key_on_rename(self, base_url, body):
+        """Corpo clicável na cena que a carga inicial não cria: o registro criado pela API guarda a chave ao ser renomeado"""
+        created = requests.post(f"{base_url}/api/objects", json={"name": body, "type": "planet"}).json()
+
+        renamed = requests.put(f"{base_url}/api/objects/{created['id']}", json={"name": f"{body} (B4)"}).json()
+
+        assert renamed.get("sceneKey") == body
+
+    def test_legacy_moon_translated_to_lua_keeps_the_moon_key(self, server):
+        """Lua é clicável na cena (a lua da Terra), mas traduzir Moon para Lua não é voltar a um nome: fica a chave Moon"""
+        async def translate():
+            await server["db"].objects.insert_one({"id": "moon", "name": "Moon", "type": "satellite"})
+            return await server["update_object"]("moon", server["SceneObjectUpdate"](name="Lua"))
+
+        assert asyncio.run(translate()).get("sceneKey") == "Moon"
+
     def test_delete_object(self, base_url):
         """Test DELETE /api/objects/{id} deletes object"""
         # Create a test object first
