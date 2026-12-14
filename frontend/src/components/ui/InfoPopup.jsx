@@ -36,14 +36,11 @@ const pickChanged = (before, after) => Object.fromEntries(
   Object.entries(after).filter(([key, value]) => JSON.stringify(before[key]) !== JSON.stringify(value))
 );
 
-// Só o que o usuário alterou, para o PUT não regravar campos que ele não tocou.
-// Metadado alterado vai com o bloco salvo inteiro: um backend antigo regrava o bloco todo e apagaria o resto.
+// Só o que o usuário alterou, e nos metadados só os subcampos alterados: salvar não regrava o que outro editor mudou.
 const changedFields = (saved, after) => {
   const before = toForm(saved);
   const { customFields, ...rest } = pickChanged(before, after);
-  return customFields
-    ? { ...rest, customFields: { ...saved.customFields, ...pickChanged(before.customFields, customFields) } }
-    : rest;
+  return customFields ? { ...rest, customFields: pickChanged(before.customFields, customFields) } : rest;
 };
 
 export default function InfoPopup() {

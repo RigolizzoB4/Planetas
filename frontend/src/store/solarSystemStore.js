@@ -210,12 +210,21 @@ export const useSolarSystemStore = create((set, get) => ({
   },
   
   updateObject: async (objectId, updates) => {
+    const send = (method, body) => fetch(`${API_URL}/api/objects/${objectId}`, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
     try {
-      const response = await fetch(`${API_URL}/api/objects/${objectId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updates)
-      });
+      // PATCH grava só o que foi enviado. Um backend antigo não tem PATCH (405) e o PUT dele regrava o bloco
+      // de metadados inteiro: para ele vai o bloco salvo com a mudança por cima.
+      let response = await send('PATCH', updates);
+      if (response.status === 405) {
+        const saved = get().objects.find((obj) => obj.id === objectId);
+        response = await send('PUT', updates.customFields
+          ? { ...updates, customFields: { ...saved?.customFields, ...updates.customFields } }
+          : updates);
+      }
       if (!response.ok) throw new Error('Failed to update object');
       const updated = await response.json();
       

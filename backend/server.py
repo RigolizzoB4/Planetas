@@ -223,8 +223,9 @@ async def create_or_update_object(data: SceneObjectCreate):
 
 
 @api_router.put("/objects/{object_id}", response_model=SceneObject)
+@api_router.patch("/objects/{object_id}", response_model=SceneObject)
 async def update_object(object_id: str, data: SceneObjectUpdate):
-    """Update specific object by ID"""
+    """Update specific object by ID. PATCH é por onde a ficha sabe que este backend grava só os campos enviados."""
     existing = await db.objects.find_one({"id": object_id}, {"_id": 0})
     if not existing:
         raise HTTPException(status_code=404, detail="Object not found")

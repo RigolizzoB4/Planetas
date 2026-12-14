@@ -138,7 +138,7 @@ describe('InfoPopup', () => {
     act(() => arquivo.dispatchEvent(new Event('change', { bubbles: true })));
   };
   const salvar = () => act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
-  // A API devolve o objeto salvo com o que o PUT enviou por cima.
+  // A API devolve o objeto salvo com o que foi enviado por cima.
   const devolverSalvo = (_, opcoes = {}) => Promise.resolve({
     ok: true, json: () => Promise.resolve({ ...objeto, ...JSON.parse(opcoes.body) }),
   });
@@ -163,23 +163,39 @@ describe('InfoPopup', () => {
     await salvar();
 
     expect(global.fetch.mock.calls.map(([url, { method, body }]) => [url, method, JSON.parse(body)])).toEqual([
-      [`${API_URL}/api/objects/obj-1`, 'PUT', { description: 'depois' }],
+      [`${API_URL}/api/objects/obj-1`, 'PATCH', { description: 'depois' }],
     ]);
   });
 
-  test('mudar um metadado envia o bloco de metadados salvo inteiro, porque um backend antigo regrava o bloco todo', async () => {
+  const envios = () => global.fetch.mock.calls.map(([, { method, body }]) => [method, JSON.parse(body)]);
+
+  test('mudar um metadado envia so esse metadado, para nao regravar o que outro editor mudou', async () => {
     global.fetch = jest.fn(devolverSalvo);
     abrirEmEdicao();
 
     digitar(container.querySelector('input[placeholder="Ex: User Interface"]'), 'Modulo novo');
     await salvar();
 
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({
-      customFields: { moduleName: 'Modulo novo', endpoints: ['/a'], apiType: 'REST', status: 'active', extra: { dono: 'B4' } },
-    });
+    expect(envios()).toEqual([['PATCH', { customFields: { moduleName: 'Modulo novo' } }]]);
   });
 
-  test('cancelar descarta o rascunho: a ficha volta ao salvo e o rascunho nao vai no proximo PUT', async () => {
+  test('backend antigo, sem PATCH: o PUT leva o bloco de metadados salvo inteiro, que ele regrava todo', async () => {
+    global.fetch = jest.fn((url, opcoes) => (opcoes.method === 'PATCH'
+      ? Promise.resolve({ ok: false, status: 405 })
+      : devolverSalvo(url, opcoes)));
+    act(() => useSolarSystemStore.setState({ objects: [objeto] }));
+    abrirEmEdicao();
+
+    digitar(container.querySelector('input[placeholder="Ex: User Interface"]'), 'Modulo novo');
+    await salvar();
+
+    expect(envios()).toEqual([
+      ['PATCH', { customFields: { moduleName: 'Modulo novo' } }],
+      ['PUT', { customFields: { moduleName: 'Modulo novo', endpoints: ['/a'], apiType: 'REST', status: 'active', extra: { dono: 'B4' } } }],
+    ]);
+  });
+
+  test('cancelar descarta o rascunho: a ficha volta ao salvo e o rascunho nao vai no proximo envio', async () => {
     const endpoints = () => [...container.querySelectorAll('div.fixed.right-4 span.truncate')];
     abrirEmEdicao();
     clicar(endpoints()[0].parentElement.querySelector('button'));
@@ -206,7 +222,7 @@ describe('InfoPopup', () => {
     expect(novoEndpoint().value).toBe('');
   });
 
-  test('upload que termina depois de Cancelar nao volta para a ficha nem vai no proximo PUT', async () => {
+  test('upload que termina depois de Cancelar nao volta para a ficha nem vai no proximo envio', async () => {
     const terminarUpload = segurarUpload('/api/uploads/descartada.png');
     abrirEmEdicao();
     escolherArquivo('nova.png');
@@ -218,11 +234,11 @@ describe('InfoPopup', () => {
     editar();
     digitar(container.querySelector('textarea'), 'depois');
     await salvar();
-    const put = global.fetch.mock.calls.find(([url]) => url.endsWith('/api/objects/obj-1'));
-    expect(JSON.parse(put[1].body)).toEqual({ description: 'depois' });
+    const envio = global.fetch.mock.calls.find(([url]) => url.endsWith('/api/objects/obj-1'));
+    expect(JSON.parse(envio[1].body)).toEqual({ description: 'depois' });
   });
 
-  test('Salvar fica desabilitado enquanto a imagem e enviada, e depois o PUT leva a imagem', async () => {
+  test('Salvar fica desabilitado enquanto a imagem e enviada, e depois o envio leva a imagem', async () => {
     const terminarUpload = segurarUpload('/api/uploads/nova.png');
     const botoesSalvar = () => [
       container.querySelector('button[aria-label="Salvar alterações"]'),
@@ -236,8 +252,8 @@ describe('InfoPopup', () => {
     await act(async () => terminarUpload());
     expect(botoesSalvar().map((b) => b.disabled)).toEqual([false, false]);
     await salvar();
-    const put = global.fetch.mock.calls.find(([url]) => url.endsWith('/api/objects/obj-1'));
-    expect(JSON.parse(put[1].body)).toEqual({ imageUrl: '/api/uploads/nova.png' });
+    const envio = global.fetch.mock.calls.find(([url]) => url.endsWith('/api/objects/obj-1'));
+    expect(JSON.parse(envio[1].body)).toEqual({ imageUrl: '/api/uploads/nova.png' });
   });
 
   test('upload que falha depois de Cancelar nao avisa erro na tela', async () => {

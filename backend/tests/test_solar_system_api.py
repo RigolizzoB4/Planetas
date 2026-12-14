@@ -212,6 +212,15 @@ class TestObjectsAPI:
         assert fields["apiType"] == "REST"
         assert fields["endpoints"] == ["/a"]
 
+    def test_patch_changes_only_the_metadata_field_sent(self, base_url):
+        """PATCH é a atualização parcial que a ficha usa: só o subcampo enviado muda"""
+        earth = next(o for o in requests.get(f"{base_url}/api/objects").json() if o["name"] == "Earth")
+
+        response = requests.patch(f"{base_url}/api/objects/{earth['id']}", json={"customFields": {"moduleName": "Modulo novo"}})
+
+        assert response.status_code == 200
+        assert response.json()["customFields"] == {**earth["customFields"], "moduleName": "Modulo novo"}
+
     def test_post_same_name_keeps_unsent_metadata(self, base_url):
         """POST com nome existente só altera o que foi enviado"""
         requests.post(f"{base_url}/api/objects", json={
