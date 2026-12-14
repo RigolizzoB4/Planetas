@@ -131,6 +131,13 @@ describe('InfoPopup', () => {
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(campo), 'value').set.call(campo, valor);
     campo.dispatchEvent(new Event('input', { bubbles: true }));
   });
+  const escolherArquivo = (nome) => {
+    const arquivo = container.querySelector('input[type="file"]');
+    Object.defineProperty(arquivo, 'files', { value: [new File(['x'], nome, { type: 'image/png' })], configurable: true });
+    act(() => arquivo.dispatchEvent(new Event('change', { bubbles: true })));
+  };
+
+  afterEach(() => jest.restoreAllMocks());
 
   test('salvar so a descricao envia apenas a descricao', async () => {
     global.fetch = jest.fn((url, opcoes = {}) => Promise.resolve({
@@ -172,9 +179,7 @@ describe('InfoPopup', () => {
       })
       : Promise.resolve({ ok: true, json: () => Promise.resolve({ ...objeto, ...JSON.parse(opcoes.body) }) })));
     abrirEmEdicao();
-    const arquivo = container.querySelector('input[type="file"]');
-    Object.defineProperty(arquivo, 'files', { value: [new File(['x'], 'nova.png', { type: 'image/png' })] });
-    act(() => arquivo.dispatchEvent(new Event('change', { bubbles: true })));
+    escolherArquivo('nova.png');
 
     clicar(botao('Cancelar'));
     await act(async () => terminarUpload());
@@ -185,6 +190,35 @@ describe('InfoPopup', () => {
     await act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
     const put = global.fetch.mock.calls.find(([url]) => url === '/api/objects/obj-1');
     expect(JSON.parse(put[1].body)).toEqual({ description: 'depois' });
+  });
+
+  test('upload que falha depois de Cancelar nao avisa erro na tela', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    let falharUpload;
+    global.fetch = jest.fn(() => new Promise((_, reject) => { falharUpload = () => reject(new Error('rede')); }));
+    abrirEmEdicao();
+    escolherArquivo('nova.png');
+
+    clicar(botao('Cancelar'));
+    await act(async () => falharUpload());
+
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  test('de dois uploads na mesma edicao fica a ultima imagem escolhida, mesmo que a primeira termine depois', async () => {
+    const terminar = [];
+    global.fetch = jest.fn(() => new Promise((resolve) => {
+      const url = `/api/uploads/imagem-${terminar.length + 1}.png`;
+      terminar.push(() => resolve({ ok: true, json: () => Promise.resolve({ url }) }));
+    }));
+    abrirEmEdicao();
+    escolherArquivo('primeira.png');
+    escolherArquivo('segunda.png');
+
+    await act(async () => terminar[1]());
+    await act(async () => terminar[0]());
+
+    expect(container.querySelector('[role="dialog"] img').getAttribute('src')).toBe('/api/uploads/imagem-2.png');
   });
 });
 

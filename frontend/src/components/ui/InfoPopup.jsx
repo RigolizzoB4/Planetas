@@ -58,7 +58,7 @@ export default function InfoPopup() {
   const [formData, setFormData] = useState(() => toForm({}));
   const [newEndpoint, setNewEndpoint] = useState('');
   const dialogRef = useRef(null);
-  // Muda a cada Cancelar ou troca de objeto: um upload que termina depois disso não entra na ficha.
+  // Muda a cada upload, Cancelar ou troca de objeto: só o upload mais recente da edição em curso entra na ficha.
   const editSession = useRef(0);
 
   // Ao abrir, o foco vai para a ficha; ao fechar, volta para quem a abriu.
@@ -124,6 +124,7 @@ export default function InfoPopup() {
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    editSession.current += 1;
     const session = editSession.current;
     try {
       const result = await uploadImage(file);
@@ -134,7 +135,7 @@ export default function InfoPopup() {
       }));
       toast.success('Imagem enviada com sucesso!');
     } catch (error) {
-      toast.error('Erro ao enviar imagem');
+      if (session === editSession.current) toast.error('Erro ao enviar imagem');
     }
   };
 
