@@ -20,6 +20,30 @@ import { useSolarSystemStore } from '../../store/solarSystemStore';
 import { cn } from '../../lib/utils';
 import { toast } from 'sonner';
 
+const toForm = (obj) => ({
+  name: obj.name || '',
+  description: obj.description || '',
+  imageUrl: obj.imageUrl || '',
+  customFields: {
+    moduleName: obj.customFields?.moduleName || '',
+    endpoints: obj.customFields?.endpoints || [],
+    apiType: obj.customFields?.apiType || '',
+    status: obj.customFields?.status || 'active'
+  }
+});
+
+const pickChanged = (before, after) => Object.fromEntries(
+  Object.keys(after)
+    .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+    .map((key) => [key, after[key]])
+);
+
+// Só o que o usuário alterou, para o PUT não regravar campos que ele não tocou.
+const changedFields = (before, after) => {
+  const { customFields, ...rest } = pickChanged(before, after);
+  return customFields ? { ...rest, customFields: pickChanged(before.customFields, after.customFields) } : rest;
+};
+
 export default function InfoPopup() {
   const { 
     selectedObject, 
@@ -31,32 +55,12 @@ export default function InfoPopup() {
   
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    imageUrl: '',
-    customFields: {
-      moduleName: '',
-      endpoints: [],
-      apiType: '',
-      status: 'active'
-    }
-  });
+  const [formData, setFormData] = useState(() => toForm({}));
   const [newEndpoint, setNewEndpoint] = useState('');
 
   useEffect(() => {
     if (selectedObject) {
-      setFormData({
-        name: selectedObject.name || '',
-        description: selectedObject.description || '',
-        imageUrl: selectedObject.imageUrl || '',
-        customFields: {
-          moduleName: selectedObject.customFields?.moduleName || '',
-          endpoints: selectedObject.customFields?.endpoints || [],
-          apiType: selectedObject.customFields?.apiType || '',
-          status: selectedObject.customFields?.status || 'active'
-        }
-      });
+      setFormData(toForm(selectedObject));
       setIsEditing(false);
     }
   }, [selectedObject]);
@@ -122,7 +126,7 @@ export default function InfoPopup() {
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      await updateObject(selectedObject.id, formData);
+      await updateObject(selectedObject.id, changedFields(toForm(selectedObject), formData));
       toast.success('Objeto atualizado com sucesso!');
       setIsEditing(false);
     } catch (error) {

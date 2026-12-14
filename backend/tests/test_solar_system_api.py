@@ -167,6 +167,52 @@ class TestObjectsAPI:
         fetched = get_response.json()
         assert fetched["description"] == update_data["description"]
 
+    def test_put_with_editor_form_keeps_unsent_metadata(self, base_url):
+        """PUT no formato do editor (sem extra) não apaga metadados que não foram enviados"""
+        created = requests.post(f"{base_url}/api/objects", json={
+            "name": "TEST_Metadados", "type": "planet", "description": "antes",
+            "customFields": {"moduleName": "Modulo", "endpoints": ["/a"], "apiType": "REST",
+                             "status": "active", "extra": {"dono": "B4"}},
+        }).json()
+        form = {"name": "TEST_Metadados", "description": "depois", "imageUrl": "",
+                "customFields": {"moduleName": "Modulo", "endpoints": ["/a"], "apiType": "REST", "status": "active"}}
+
+        assert requests.put(f"{base_url}/api/objects/{created['id']}", json=form).status_code == 200
+
+        fetched = requests.get(f"{base_url}/api/objects/{created['id']}").json()
+        assert fetched["description"] == "depois"
+        assert fetched["customFields"]["extra"] == {"dono": "B4"}
+
+    def test_put_can_still_clear_metadata_explicitly(self, base_url):
+        """Remoção explícita continua possível: enviar lista e dicionário vazios"""
+        created = requests.post(f"{base_url}/api/objects", json={
+            "name": "TEST_Remocao", "type": "planet",
+            "customFields": {"moduleName": "Modulo", "endpoints": ["/a"], "extra": {"dono": "B4"}},
+        }).json()
+
+        requests.put(f"{base_url}/api/objects/{created['id']}", json={"customFields": {"endpoints": [], "extra": {}}})
+
+        fields = requests.get(f"{base_url}/api/objects/{created['id']}").json()["customFields"]
+        assert fields["endpoints"] == []
+        assert fields["extra"] == {}
+        assert fields["moduleName"] == "Modulo"
+
+    def test_post_same_name_keeps_unsent_metadata(self, base_url):
+        """POST com nome existente só altera o que foi enviado"""
+        requests.post(f"{base_url}/api/objects", json={
+            "name": "TEST_Post_Metadados", "type": "planet", "description": "original",
+            "customFields": {"moduleName": "Modulo", "extra": {"dono": "B4"}},
+        })
+
+        updated = requests.post(f"{base_url}/api/objects", json={
+            "name": "TEST_Post_Metadados", "type": "planet", "customFields": {"status": "maintenance"},
+        }).json()
+
+        assert updated["description"] == "original"
+        assert updated["customFields"]["moduleName"] == "Modulo"
+        assert updated["customFields"]["extra"] == {"dono": "B4"}
+        assert updated["customFields"]["status"] == "maintenance"
+
     def test_delete_object(self, base_url):
         """Test DELETE /api/objects/{id} deletes object"""
         # Create a test object first

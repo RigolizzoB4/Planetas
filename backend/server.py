@@ -149,6 +149,16 @@ async def get_status_checks():
 # ==================== OBJECTS ROUTES ====================
 
 
+def build_update(data: BaseModel, existing: Dict[str, Any]) -> Dict[str, Any]:
+    """Só os campos enviados; customFields é mesclado ao que já está salvo."""
+    update_data = data.model_dump(exclude_unset=True, exclude_none=True)
+    if 'customFields' in update_data:
+        update_data['customFields'] = {**(existing.get('customFields') or {}), **update_data['customFields']}
+    update_data['lastModified'] = datetime.now(timezone.utc).isoformat()
+    update_data['version'] = existing.get('version', 0) + 1
+    return update_data
+
+
 @api_router.get("/objects", response_model=List[SceneObject])
 async def get_objects():
     """Get all scene objects with metadata"""
@@ -185,13 +195,9 @@ async def create_or_update_object(data: SceneObjectCreate):
 
     if existing:
         # Update existing object
-        update_data = data.model_dump(exclude_none=True)
-        update_data['lastModified'] = datetime.now(timezone.utc).isoformat()
-        update_data['version'] = existing.get('version', 0) + 1
-
         await db.objects.update_one(
             {"name": data.name},
-            {"$set": update_data}
+            {"$set": build_update(data, existing)}
         )
         updated = await db.objects.find_one({"name": data.name}, {"_id": 0})
         if isinstance(updated.get('lastModified'), str):
@@ -213,13 +219,9 @@ async def update_object(object_id: str, data: SceneObjectUpdate):
     if not existing:
         raise HTTPException(status_code=404, detail="Object not found")
 
-    update_data = data.model_dump(exclude_none=True)
-    update_data['lastModified'] = datetime.now(timezone.utc).isoformat()
-    update_data['version'] = existing.get('version', 0) + 1
-
     await db.objects.update_one(
         {"id": object_id},
-        {"$set": update_data}
+        {"$set": build_update(data, existing)}
     )
 
     updated = await db.objects.find_one({"id": object_id}, {"_id": 0})

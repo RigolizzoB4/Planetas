@@ -66,6 +66,36 @@ describe('ControlsPanel', () => {
   });
 });
 
+describe('InfoPopup', () => {
+  const objeto = {
+    id: 'obj-1', name: 'Earth', type: 'planet', description: 'antes', imageUrl: null, version: 1,
+    customFields: { moduleName: null, endpoints: ['/a'], apiType: 'REST', status: 'active', extra: { dono: 'B4' } },
+  };
+  const botao = (texto) => [...container.querySelectorAll('button')].find((b) => b.textContent === texto);
+  const digitar = (campo, valor) => act(() => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(campo), 'value').set.call(campo, valor);
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const abrirEmEdicao = () => {
+    act(() => useSolarSystemStore.getState().setSelectedObject(objeto));
+    clicar(container.querySelector('svg.lucide-pen-line').closest('button'));
+  };
+
+  test('salvar so a descricao envia apenas a descricao', async () => {
+    global.fetch = jest.fn((url, opcoes = {}) => Promise.resolve({
+      ok: true, json: () => Promise.resolve({ ...objeto, ...JSON.parse(opcoes.body) }),
+    }));
+    abrirEmEdicao();
+
+    digitar(container.querySelector('textarea'), 'depois');
+    await act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+
+    expect(global.fetch.mock.calls.map(([url, { method, body }]) => [url, method, JSON.parse(body)])).toEqual([
+      ['/api/objects/obj-1', 'PUT', { description: 'depois' }],
+    ]);
+  });
+});
+
 describe('AuroraPanel', () => {
   test('abre pelo estado auroraPanelOpen e fecha pelo botao', () => {
     expect(porTestId('aurora-panel')).toBeNull();
