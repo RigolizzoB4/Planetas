@@ -155,15 +155,19 @@ async def get_status_checks():
 
 
 def build_update(data: BaseModel, existing: Dict[str, Any]) -> Dict[str, Any]:
-    """Só os campos enviados; customFields é mesclado ao que já está salvo."""
-    update_data = data.model_dump(exclude_unset=True, exclude_none=True)
-    if 'customFields' in update_data:
-        update_data['customFields'] = {**(existing.get('customFields') or {}), **update_data['customFields']}
-    if update_data.get('name', existing.get('name')) != existing.get('name') and not existing.get('sceneKey'):
-        update_data['sceneKey'] = existing.get('name')
-    update_data['lastModified'] = datetime.now(timezone.utc).isoformat()
-    update_data['version'] = existing.get('version', 0) + 1
-    return update_data
+    """Só os campos enviados, e cada subcampo de customFields em separado: uma edição não regrava o que outra mudou."""
+    fields = data.model_dump(exclude_unset=True, exclude_none=True)
+    custom_fields = fields.pop('customFields', None)
+    if custom_fields is not None:
+        if existing.get('customFields') is None:
+            # Registro sem o subdocumento: o $set por subcampo falharia sobre null
+            fields['customFields'] = custom_fields
+        else:
+            fields.update({f'customFields.{key}': value for key, value in custom_fields.items()})
+    if fields.get('name', existing.get('name')) != existing.get('name') and not existing.get('sceneKey'):
+        fields['sceneKey'] = existing.get('name')
+    fields['lastModified'] = datetime.now(timezone.utc).isoformat()
+    return {"$set": fields, "$inc": {"version": 1}}
 
 
 @api_router.get("/objects", response_model=List[SceneObject])
@@ -204,7 +208,7 @@ async def create_or_update_object(data: SceneObjectCreate):
         # Update existing object
         await db.objects.update_one(
             {"name": data.name},
-            {"$set": build_update(data, existing)}
+            build_update(data, existing)
         )
         updated = await db.objects.find_one({"name": data.name}, {"_id": 0})
         if isinstance(updated.get('lastModified'), str):
@@ -228,7 +232,7 @@ async def update_object(object_id: str, data: SceneObjectUpdate):
 
     await db.objects.update_one(
         {"id": object_id},
-        {"$set": build_update(data, existing)}
+        build_update(data, existing)
     )
 
     updated = await db.objects.find_one({"id": object_id}, {"_id": 0})

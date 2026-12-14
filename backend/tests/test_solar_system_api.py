@@ -447,7 +447,7 @@ def yielding_db(monkeypatch):
 
         monkeypatch.setattr(cls, name, wrapper)
 
-    for name in ("find_one", "insert_one", "insert_many"):
+    for name in ("find_one", "insert_one", "insert_many", "update_one"):
         yield_first(AsyncMongoMockCollection, name)
     yield_first(AsyncCursor, "to_list")
 
@@ -473,6 +473,27 @@ class TestFirstLoadConcurrency:
 
         assert asyncio.run(server["db"].scene.count_documents({})) == 1
         assert len({server["SceneManifest"].model_validate(scene).id for scene in scenes}) == 1
+
+
+class TestConcurrentEdits:
+    """Duas edições simultâneas do mesmo objeto não podem apagar uma à outra"""
+
+    def test_concurrent_edits_of_different_metadata_keep_both(self, server, yielding_db):
+        async def two_edits():
+            created = await server["create_or_update_object"](server["SceneObjectCreate"](
+                name="TEST_Concorrente", type="planet", customFields={"endpoints": ["/a"], "status": "active"}))
+            update = server["SceneObjectUpdate"]
+            await asyncio.gather(
+                server["update_object"](created.id, update(customFields={"endpoints": ["/a", "/b"]})),
+                server["update_object"](created.id, update(customFields={"status": "maintenance"})),
+            )
+            return await server["db"].objects.find_one({"id": created.id}, {"_id": 0})
+
+        saved = asyncio.run(two_edits())
+
+        assert saved["customFields"]["endpoints"] == ["/a", "/b"]
+        assert saved["customFields"]["status"] == "maintenance"
+        assert saved["version"] == 3
 
 
 class TestStatusAPI:
