@@ -171,6 +171,17 @@ describe('InfoPopup', () => {
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ description: 'depois' });
   });
 
+  test('endpoint digitado e nao adicionado nao aparece na ficha de outro objeto', () => {
+    const novoEndpoint = () => container.querySelector('input[placeholder="/api/endpoint"]');
+    abrirEmEdicao();
+    digitar(novoEndpoint(), '/rascunho');
+    clicar(container.querySelector('svg.lucide-x').closest('button'));
+
+    act(() => useSolarSystemStore.getState().setSelectedObject({ ...objeto, id: 'obj-2', name: 'Mars' }));
+    clicar(container.querySelector('svg.lucide-pen-line').closest('button'));
+    expect(novoEndpoint().value).toBe('');
+  });
+
   test('upload que termina depois de Cancelar nao volta para a ficha nem vai no proximo PUT', async () => {
     let terminarUpload;
     global.fetch = jest.fn((url, opcoes = {}) => (url === '/api/upload'

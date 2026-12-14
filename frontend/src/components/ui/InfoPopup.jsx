@@ -75,6 +75,7 @@ export default function InfoPopup() {
     if (selectedObject) {
       editSession.current += 1;
       setFormData(toForm(selectedObject));
+      setNewEndpoint('');
       setIsEditing(false);
     }
   }, [selectedObject]);
