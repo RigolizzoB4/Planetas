@@ -217,6 +217,29 @@ describe('InfoPopup', () => {
     expect(JSON.parse(put[1].body)).toEqual({ description: 'depois' });
   });
 
+  test('Salvar fica desabilitado enquanto a imagem e enviada, e depois o PUT leva a imagem', async () => {
+    let terminarUpload;
+    global.fetch = jest.fn((url, opcoes = {}) => (url.endsWith('/api/upload')
+      ? new Promise((resolve) => {
+        terminarUpload = () => resolve({ ok: true, json: () => Promise.resolve({ url: '/api/uploads/nova.png' }) });
+      })
+      : Promise.resolve({ ok: true, json: () => Promise.resolve({ ...objeto, ...JSON.parse(opcoes.body) }) })));
+    const botoesSalvar = () => [
+      container.querySelector('button[aria-label="Salvar alterações"]'),
+      container.querySelector('[role="dialog"] div.border-t').lastElementChild,
+    ];
+    abrirEmEdicao();
+    escolherArquivo('nova.png');
+
+    expect(botoesSalvar().map((b) => b.disabled)).toEqual([true, true]);
+
+    await act(async () => terminarUpload());
+    expect(botoesSalvar().map((b) => b.disabled)).toEqual([false, false]);
+    await act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    const put = global.fetch.mock.calls.find(([url]) => url.endsWith('/api/objects/obj-1'));
+    expect(JSON.parse(put[1].body)).toEqual({ imageUrl: '/api/uploads/nova.png' });
+  });
+
   test('upload que falha depois de Cancelar nao avisa erro na tela', async () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     let falharUpload;

@@ -59,6 +59,8 @@ export default function InfoPopup() {
   
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  // Salvar no meio do envio gravaria a ficha sem a imagem escolhida
+  const [isUploading, setIsUploading] = useState(false);
   const [formData, setFormData] = useState(() => toForm({}));
   const [newEndpoint, setNewEndpoint] = useState('');
   const dialogRef = useRef(null);
@@ -81,6 +83,7 @@ export default function InfoPopup() {
       setFormData(toForm(selectedObject));
       setNewEndpoint('');
       setIsEditing(false);
+      setIsUploading(false);
     }
   }, [selectedObject]);
 
@@ -131,6 +134,7 @@ export default function InfoPopup() {
     if (!file) return;
     editSession.current += 1;
     const session = editSession.current;
+    setIsUploading(true);
     try {
       const result = await uploadImage(file);
       if (session !== editSession.current) return;
@@ -141,6 +145,8 @@ export default function InfoPopup() {
       toast.success('Imagem enviada com sucesso!');
     } catch (error) {
       if (session === editSession.current) toast.error('Erro ao enviar imagem');
+    } finally {
+      if (session === editSession.current) setIsUploading(false);
     }
   };
 
@@ -149,6 +155,7 @@ export default function InfoPopup() {
     setFormData(toForm(selectedObject));
     setNewEndpoint('');
     setIsEditing(false);
+    setIsUploading(false);
   };
 
   const handleSave = async () => {
@@ -219,7 +226,7 @@ export default function InfoPopup() {
                 variant="ghost" 
                 size="icon"
                 onClick={handleSave}
-                disabled={isSaving}
+                disabled={isSaving || isUploading}
                 className="control-btn w-8 h-8"
                 aria-label="Salvar alterações"
               >
@@ -462,9 +469,9 @@ export default function InfoPopup() {
             <Button 
               className="flex-1"
               onClick={handleSave}
-              disabled={isSaving}
+              disabled={isSaving || isUploading}
             >
-              {isSaving ? 'Salvando...' : 'Salvar Alterações'}
+              {isUploading ? 'Enviando imagem...' : isSaving ? 'Salvando...' : 'Salvar Alterações'}
             </Button>
           </div>
         )}
