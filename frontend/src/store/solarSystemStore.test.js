@@ -15,4 +15,10 @@ describe('findBySceneKey', () => {
     expect(findBySceneKey(lista, 'Venus')).toBe(venus);
     expect(findBySceneKey([venus], 'Earth')).toBeUndefined();
   });
+
+  test('registro renomeado antes de existir sceneKey volta a ser achado quando recupera o nome da cena', () => {
+    // Earth virou Terra numa versao sem sceneKey; ao voltar para Earth, o backend guardou "Terra" como chave.
+    const earthRestaurada = { id: 'd', name: 'Earth', sceneKey: 'Terra' };
+    expect(findBySceneKey([venus, earthRestaurada], 'Earth')).toBe(earthRestaurada);
+  });
 });
