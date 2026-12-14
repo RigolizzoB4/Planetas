@@ -4,6 +4,8 @@ Tests: Health check, Objects CRUD, Scene endpoints, Textures serving
 """
 import sys
 from datetime import datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 import requests
@@ -249,6 +251,17 @@ class TestSceneAPI:
 
 class TestTexturesAPI:
     """Texture serving endpoint tests"""
+
+    def test_serves_file_from_backend_textures(self, base_url):
+        root = Path(__file__).resolve().parents[2]
+        image = (root / "frontend" / "public" / "logo-b4-branco.png").read_bytes()
+        with TemporaryDirectory(dir=root / "backend" / "textures") as folder:
+            sample = Path(folder) / "sample.png"
+            sample.write_bytes(image)
+            response = requests.get(f"{base_url}/api/textures/{sample.parent.name}/{sample.name}")
+            assert response.status_code == 200
+            assert response.headers["content-type"] == "image/png"
+            assert response.content == image
 
     @pytest.mark.usefixtures("backend_textures")
     def test_sun_texture_served(self, base_url):
