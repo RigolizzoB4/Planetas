@@ -1,4 +1,6 @@
-"""Executa os testes da API em loopback com um banco em memória por sessão."""
+"""Executa os testes da API em loopback com um banco em memória vazio por caso."""
+import asyncio
+import os
 import socket
 import threading
 import time
@@ -11,15 +13,19 @@ import uvicorn
 from mongomock_motor import AsyncMongoMockClient
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+DB_NAME = "planetas_test"
 
 
 @pytest.fixture(scope="session")
-def base_url():
+def local_api():
+    mongo = AsyncMongoMockClient()
     with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("MONGO_URL", "mongodb://127.0.0.1")
-        patch.setenv("DB_NAME", "planetas_test")
+        # Um cliente real que chegue a ler esta configuração falha antes de conectar.
+        patch.setenv("MONGO_URL", "disabled://pytest")
+        patch.setenv("DB_NAME", DB_NAME)
         patch.setenv("no_proxy", "127.0.0.1")
-        patch.setattr(motor.motor_asyncio, "AsyncIOMotorClient", AsyncMongoMockClient)
+        patch.setenv("NETRC", os.devnull)
+        patch.setattr(motor.motor_asyncio, "AsyncIOMotorClient", lambda *args, **kwargs: mongo)
         app = run_path(str(BACKEND_DIR / "server.py"))["app"]
 
         with socket.socket() as sock:
@@ -33,10 +39,17 @@ def base_url():
                     if not thread.is_alive() or time.monotonic() > deadline:
                         raise RuntimeError("servidor de teste não subiu")
                     time.sleep(0.05)
-                yield f"http://127.0.0.1:{sock.getsockname()[1]}"
+                yield f"http://127.0.0.1:{sock.getsockname()[1]}", mongo
             finally:
                 api.should_exit = True
                 thread.join(timeout=10)
+
+
+@pytest.fixture
+def base_url(local_api):
+    url, mongo = local_api
+    asyncio.run(mongo.drop_database(DB_NAME))
+    return url
 
 
 @pytest.fixture
