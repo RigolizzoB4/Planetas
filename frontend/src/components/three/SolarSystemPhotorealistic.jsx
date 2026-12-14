@@ -2132,8 +2132,11 @@ export default function SolarSystemPhotorealistic() {
     const isMount = !R.initialZoomDone;
     R.initialZoomDone = true;
     if (isMount && cameraPresetRequest === 0 && viewMode === '3D') return undefined;
-    // No 2D a rotação fica presa à vista de cima (TEST_PLAN, TC-6.3); no 3D gira livre
-    R.controls.maxPolarAngle = viewMode === '2D' ? 0.1 : Math.PI;
+    // No 2D a rotação fica presa à vista de cima (TEST_PLAN, TC-6.3); no 3D gira livre. O limite só entra quando
+    // a animação termina ou é cancelada: valendo desde o início, ela viraria um corte seco para a vista de cima
+    const { controls } = R;
+    const polarLimit = viewMode === '2D' ? 0.1 : Math.PI;
+    controls.maxPolarAngle = Math.PI;
     const presets = {
       'Overview': { pos: [0, 50, 120], target: [0, 0, 0] },
       'Sun Focus': { pos: [0, 15, 35], target: [0, 0, 0] },
@@ -2157,12 +2160,16 @@ export default function SolarSystemPhotorealistic() {
       const t = Math.min((performance.now() - startTime) / 1000, 1);
       const e = 1 - Math.pow(1 - t, 3);
       R.camera.position.lerpVectors(startPos, endPos, e);
-      R.controls.target.set(...preset.target);
-      R.controls.update();
+      controls.target.set(...preset.target);
+      controls.update();
       if (t < 1) frame = requestAnimationFrame(anim);
+      else controls.maxPolarAngle = polarLimit;
     };
     anim();
-    R.cancelPresetAnim = () => cancelAnimationFrame(frame);
+    R.cancelPresetAnim = () => {
+      cancelAnimationFrame(frame);
+      controls.maxPolarAngle = polarLimit;
+    };
     return R.cancelPresetAnim;
   }, [cameraPreset, cameraPresetRequest, viewMode]);
 
