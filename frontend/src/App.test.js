@@ -33,6 +33,14 @@ afterEach(() => {
 
 const porTestId = (id) => container.querySelector(`[data-testid="${id}"]`);
 const clicar = (elemento) => act(() => elemento.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+const objeto = {
+  id: 'obj-1', name: 'Earth', type: 'planet', description: 'antes', imageUrl: null, version: 1,
+  customFields: { moduleName: null, endpoints: ['/a'], apiType: 'REST', status: 'active', extra: { dono: 'B4' } },
+};
+const abrirEmEdicao = () => {
+  act(() => useSolarSystemStore.getState().setSelectedObject(objeto));
+  clicar(container.querySelector('svg.lucide-pen-line').closest('button'));
+};
 
 describe('main', () => {
   test('reserva o espaco da barra lateral aberta e ocupa tudo quando ela fecha', () => {
@@ -68,20 +76,52 @@ describe('ControlsPanel', () => {
   });
 });
 
+describe('acessibilidade', () => {
+  // Botao sem aria-label, aria-labelledby, texto ou title nao tem nome para o leitor de tela (regra button-name do axe).
+  const semNome = () => [...container.querySelectorAll('button')]
+    .filter((b) => !(b.getAttribute('aria-label') || b.getAttribute('aria-labelledby') || b.textContent.trim() || b.getAttribute('title')))
+    .map((b) => b.dataset.testid || b.outerHTML.slice(0, 60));
+
+  test('todo botao tem nome na tela inicial, com a ficha aberta e na edicao da ficha', () => {
+    expect(semNome()).toEqual([]);
+    act(() => useSolarSystemStore.getState().setSelectedObject(objeto));
+    expect(semNome()).toEqual([]);
+    clicar(container.querySelector('svg.lucide-pen-line').closest('button'));
+    expect(semNome()).toEqual([]);
+  });
+
+  test('abrir a ficha leva o foco para ela e fechar devolve o foco a quem a abriu', () => {
+    act(() => useSolarSystemStore.getState().setObjects([objeto]));
+    const item = porTestId('sidebar-item-Earth');
+    item.focus();
+    clicar(item);
+
+    const ficha = container.querySelector('[role="dialog"]');
+    expect(ficha?.getAttribute('aria-label')).toBe('Earth');
+    expect(document.activeElement).toBe(ficha);
+
+    clicar(ficha.querySelector('svg.lucide-x').closest('button'));
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(item);
+  });
+
+  test('o conteudo da ficha recebe foco pelo teclado para poder rolar', () => {
+    act(() => useSolarSystemStore.getState().setSelectedObject(objeto));
+    expect(container.querySelector('[role="dialog"] [data-radix-scroll-area-viewport]').tabIndex).toBe(0);
+  });
+
+  test('a pagina declara o idioma pt-BR', () => {
+    const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    expect(html).toContain('<html lang="pt-BR">');
+  });
+});
+
 describe('InfoPopup', () => {
-  const objeto = {
-    id: 'obj-1', name: 'Earth', type: 'planet', description: 'antes', imageUrl: null, version: 1,
-    customFields: { moduleName: null, endpoints: ['/a'], apiType: 'REST', status: 'active', extra: { dono: 'B4' } },
-  };
   const botao = (texto) => [...container.querySelectorAll('button')].find((b) => b.textContent === texto);
   const digitar = (campo, valor) => act(() => {
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(campo), 'value').set.call(campo, valor);
     campo.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  const abrirEmEdicao = () => {
-    act(() => useSolarSystemStore.getState().setSelectedObject(objeto));
-    clicar(container.querySelector('svg.lucide-pen-line').closest('button'));
-  };
 
   test('salvar so a descricao envia apenas a descricao', async () => {
     global.fetch = jest.fn((url, opcoes = {}) => Promise.resolve({

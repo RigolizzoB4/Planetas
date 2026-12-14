@@ -13,7 +13,7 @@ const getJson = async (path) => {
 };
 
 export default function Header({ isFullscreen, toggleFullscreen }) {
-  const { toggleSidebar } = useSolarSystemStore();
+  const { toggleSidebar, sidebarOpen } = useSolarSystemStore();
 
   const handleExport = async () => {
     try {
@@ -52,6 +52,7 @@ export default function Header({ isFullscreen, toggleFullscreen }) {
             onClick={toggleSidebar}
             className="control-btn"
             data-testid="sidebar-toggle"
+            aria-label={sidebarOpen ? 'Fechar barra lateral' : 'Abrir barra lateral'}
           >
             <Menu className="w-5 h-5" />
           </Button>

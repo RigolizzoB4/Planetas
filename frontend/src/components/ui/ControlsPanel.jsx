@@ -35,7 +35,7 @@ export default function ControlsPanel() {
           <div className="flex items-center gap-2 pr-4 border-r border-border/30">
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" onClick={() => setTimeSpeed(Math.max(0.1, timeSpeed - 0.5))} className="control-btn w-8 h-8" data-testid="speed-down">
+                <Button variant="ghost" size="icon" onClick={() => setTimeSpeed(Math.max(0.1, timeSpeed - 0.5))} className="control-btn w-8 h-8" data-testid="speed-down" aria-label="Diminuir Velocidade">
                   <SkipBack className="w-4 h-4" />
                 </Button>
               </TooltipTrigger>
@@ -44,7 +44,7 @@ export default function ControlsPanel() {
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" onClick={togglePause} className={cn("control-btn w-10 h-10", isPaused && "active")} data-testid="play-pause">
+                <Button variant="ghost" size="icon" onClick={togglePause} className={cn("control-btn w-10 h-10", isPaused && "active")} data-testid="play-pause" aria-label={isPaused ? 'Reproduzir' : 'Pausar'}>
                   {isPaused ? <Play className="w-5 h-5" /> : <Pause className="w-5 h-5" />}
                 </Button>
               </TooltipTrigger>
@@ -53,7 +53,7 @@ export default function ControlsPanel() {
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" onClick={() => setTimeSpeed(Math.min(5, timeSpeed + 0.5))} className="control-btn w-8 h-8" data-testid="speed-up">
+                <Button variant="ghost" size="icon" onClick={() => setTimeSpeed(Math.min(5, timeSpeed + 0.5))} className="control-btn w-8 h-8" data-testid="speed-up" aria-label="Aumentar Velocidade">
                   <SkipForward className="w-4 h-4" />
                 </Button>
               </TooltipTrigger>
@@ -70,7 +70,7 @@ export default function ControlsPanel() {
           <div className="flex items-center gap-2 pr-4 border-r border-border/30">
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" onClick={() => setViewMode(viewMode === '3D' ? '2D' : '3D')} className={cn("control-btn w-8 h-8", viewMode === '2D' && "active")} data-testid="view-mode">
+                <Button variant="ghost" size="icon" onClick={() => setViewMode(viewMode === '3D' ? '2D' : '3D')} className={cn("control-btn w-8 h-8", viewMode === '2D' && "active")} data-testid="view-mode" aria-label={`Modo ${viewMode === '3D' ? '2D' : '3D'}`}>
                   {viewMode === '3D' ? <Box className="w-4 h-4" /> : <Grid3X3 className="w-4 h-4" />}
                 </Button>
               </TooltipTrigger>
@@ -79,7 +79,7 @@ export default function ControlsPanel() {
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" onClick={toggleOrbits} className={cn("control-btn w-8 h-8", showOrbits && "active")} data-testid="toggle-orbits">
+                <Button variant="ghost" size="icon" onClick={toggleOrbits} className={cn("control-btn w-8 h-8", showOrbits && "active")} data-testid="toggle-orbits" aria-label={`${showOrbits ? 'Ocultar' : 'Mostrar'} Órbitas`}>
                   <RotateCcw className="w-4 h-4" />
                 </Button>
               </TooltipTrigger>
@@ -88,7 +88,7 @@ export default function ControlsPanel() {
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" onClick={toggleLabels} className={cn("control-btn w-8 h-8", showLabels && "active")} data-testid="toggle-labels">
+                <Button variant="ghost" size="icon" onClick={toggleLabels} className={cn("control-btn w-8 h-8", showLabels && "active")} data-testid="toggle-labels" aria-label={`${showLabels ? 'Ocultar' : 'Mostrar'} Labels`}>
                   {showLabels ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
                 </Button>
               </TooltipTrigger>
@@ -97,7 +97,7 @@ export default function ControlsPanel() {
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" onClick={toggleCrossSectionSun} className={cn("control-btn w-8 h-8", showCrossSectionSun && "active")} data-testid="cross-section">
+                <Button variant="ghost" size="icon" onClick={toggleCrossSectionSun} className={cn("control-btn w-8 h-8", showCrossSectionSun && "active")} data-testid="cross-section" aria-label="Corte Transversal do Sol">
                   <Layers className="w-4 h-4" />
                 </Button>
               </TooltipTrigger>
@@ -117,6 +117,7 @@ export default function ControlsPanel() {
                       size="icon"
                       onClick={() => setCameraPreset(preset)}
                       data-testid={`preset-${preset.toLowerCase().replace(/\s/g, '-')}`}
+                      aria-label={preset}
                       className={cn(
                         "w-8 h-8 rounded-lg transition-all",
                         cameraPreset === preset

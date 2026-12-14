@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, 
   Save, 
@@ -57,6 +57,17 @@ export default function InfoPopup() {
   const [isSaving, setIsSaving] = useState(false);
   const [formData, setFormData] = useState(() => toForm({}));
   const [newEndpoint, setNewEndpoint] = useState('');
+  const dialogRef = useRef(null);
+
+  // Ao abrir, o foco vai para a ficha; ao fechar, volta para quem a abriu.
+  useEffect(() => {
+    if (!infoPopupOpen) return undefined;
+    const trigger = document.activeElement;
+    dialogRef.current?.focus();
+    return () => {
+      if (trigger instanceof HTMLElement && trigger !== document.body && trigger.isConnected) trigger.focus();
+    };
+  }, [infoPopupOpen]);
 
   useEffect(() => {
     if (selectedObject) {
@@ -160,7 +171,13 @@ export default function InfoPopup() {
     : (planetImages[selectedObject.name] || null);
 
   return (
-    <div className="fixed right-4 top-20 bottom-20 w-96 z-50 animate-slide-in">
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-label={selectedObject.name}
+      tabIndex={-1}
+      className="fixed right-4 top-20 bottom-20 w-96 z-50 animate-slide-in"
+    >
       <div className="glass-panel h-full flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-border/30">
@@ -193,6 +210,7 @@ export default function InfoPopup() {
                 onClick={handleSave}
                 disabled={isSaving}
                 className="control-btn w-8 h-8"
+                aria-label="Salvar alterações"
               >
                 {isSaving ? (
                   <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
@@ -206,6 +224,7 @@ export default function InfoPopup() {
                 size="icon"
                 onClick={() => setIsEditing(true)}
                 className="control-btn w-8 h-8"
+                aria-label="Editar ficha"
               >
                 <Edit3 className="w-4 h-4" />
               </Button>
@@ -215,6 +234,7 @@ export default function InfoPopup() {
               size="icon"
               onClick={closeInfoPopup}
               className="control-btn w-8 h-8"
+              aria-label="Fechar ficha"
             >
               <X className="w-4 h-4" />
             </Button>
@@ -222,7 +242,7 @@ export default function InfoPopup() {
         </div>
         
         {/* Content */}
-        <ScrollArea className="flex-1 custom-scrollbar">
+        <ScrollArea className="flex-1 custom-scrollbar" viewportProps={{ tabIndex: 0 }}>
           <div className="p-4 space-y-4">
             {/* Image */}
             <div className="relative aspect-video rounded-lg overflow-hidden bg-muted/30">
@@ -357,6 +377,7 @@ export default function InfoPopup() {
                         <button 
                           onClick={() => handleRemoveEndpoint(index)}
                           className="text-destructive hover:text-destructive/80"
+                          aria-label={`Remover ${endpoint}`}
                         >
                           <X className="w-3 h-3" />
                         </button>
