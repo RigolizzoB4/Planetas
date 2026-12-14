@@ -1651,6 +1651,10 @@ export default function SolarSystemPhotorealistic() {
     createAsteroids(solarGroup, R);
     createNaturalMoons(R, loader);
     createParkerSolarProbe(solarGroup, R);
+    // Fora do bloco da Aurora para a desmontagem encerrar os workers do Draco
+    let disposed = false;
+    const a7DracoLoader = new DRACOLoader();
+    a7DracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
     // ===== AURORA 7 — visual final (sem marcadores de debug) =====
     {
       const earthMesh = R.planets['Earth'];
@@ -1696,8 +1700,6 @@ export default function SolarSystemPhotorealistic() {
       R.moons.push({ mesh: a7Group, angle: a7Angle, orbitRadius: a7Orbit, yOffset: a7YOffset, bobAmp: 0.08, speed: 0.25 });
 
       // Carrega modelo GLB da Aurora (visual original)
-      const a7DracoLoader = new DRACOLoader();
-      a7DracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
       const a7Loader = new GLTFLoader();
       a7Loader.setDRACOLoader(a7DracoLoader);
       
@@ -1713,6 +1715,8 @@ export default function SolarSystemPhotorealistic() {
         a7Loader.load(
           urls[index],
           (gltf) => {
+            // Carga que terminou depois da desmontagem: workers criados depois do dispose também saem
+            if (disposed) { a7DracoLoader.dispose(); return; }
             const model = gltf.scene;
             let meshCount = 0;
             model.traverse(n => { if (n.isMesh) meshCount++; });
@@ -1758,6 +1762,7 @@ export default function SolarSystemPhotorealistic() {
           },
           undefined,
           (err) => {
+            if (disposed) { a7DracoLoader.dispose(); return; }
             console.warn(`[Aurora 7] Falha ao carregar de ${urls[index]}:`, err.message || err);
             loadAurora7(urls, index + 1);
           }
@@ -1967,6 +1972,7 @@ export default function SolarSystemPhotorealistic() {
     animate();
 
     return () => {
+      disposed = true;
       resizeObserver.disconnect();
       window.removeEventListener('keydown', onKeyDown);
       controls.removeEventListener('start', onControlStart);
@@ -1999,8 +2005,12 @@ export default function SolarSystemPhotorealistic() {
         });
       }
       controls.dispose();
+      composer.passes.forEach((pass) => pass.dispose());
       composer.dispose();
+      a7DracoLoader.dispose();
       renderer.dispose();
+      // Libera o que o dispose do three.js não apaga (texturas internas, programas do PMREM)
+      renderer.forceContextLoss();
       if (container.contains(renderer.domElement)) container.removeChild(renderer.domElement);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- init once on mount
