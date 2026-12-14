@@ -826,6 +826,7 @@ function createLabel(text) {
   );
   sprite.scale.set(2, 1, 1);
   sprite.position.y = 1.2;
+  sprite.userData.isLabel = true;
   return sprite;
 }
 
@@ -1004,10 +1005,12 @@ function createPlanet(scene, loader, name, cfg, R) {
     const a = (i / 128) * Math.PI * 2;
     orbitPts.push(new THREE.Vector3(Math.cos(a) * cfg.orbit, 0, Math.sin(a) * cfg.orbit));
   }
-  scene.add(new THREE.Line(
+  const orbitLine = new THREE.Line(
     new THREE.BufferGeometry().setFromPoints(orbitPts),
     new THREE.LineBasicMaterial({ color: '#818181', transparent: true, opacity: 0.2 })
-  ));
+  );
+  orbitLine.userData.isOrbit = true;
+  scene.add(orbitLine);
 
   const envIntensity = cfg.envMapIntensity ?? 0.3;
   const emissIntensity = cfg.emissiveIntensity ?? 0.04;
@@ -1310,6 +1313,7 @@ function createSatellites(scene, loader, R, satelliteModel = null) {
   });
   const orbitLine = new THREE.Line(orbitGeo, orbitMat);
   orbitLine.computeLineDistances();
+  orbitLine.userData.isOrbit = true;
   scene.add(orbitLine);
 
   const dotPts = [];
@@ -1325,7 +1329,9 @@ function createSatellites(scene, loader, R, satelliteModel = null) {
     transparent: true,
     opacity: 0.9
   });
-  scene.add(new THREE.Points(dotGeo, dotMat));
+  const orbitDots = new THREE.Points(dotGeo, dotMat);
+  orbitDots.userData.isOrbit = true;
+  scene.add(orbitDots);
 
   // Create each satellite with scientific geometry + PBR
   SATELLITES.forEach((cfg, i) => {
@@ -1452,7 +1458,7 @@ export default function SolarSystemPhotorealistic() {
     auroraEngineGlow: null, auroraEngineHalo: null, auroraTrail: [], auroraFallbackBody: null
   });
 
-  const { objects, setSelectedObject, setAuroraPanelOpen, setSceneReady, timeSpeed, isPaused, viewMode, showCrossSectionSun, cameraPreset } = useSolarSystemStore();
+  const { objects, setSelectedObject, setAuroraPanelOpen, setSceneReady, timeSpeed, isPaused, viewMode, showOrbits, showLabels, showCrossSectionSun, cameraPreset } = useSolarSystemStore();
   refs.current.latestObjects = objects;
   refs.current.latestSetSelectedObject = setSelectedObject;
   refs.current.latestSetAuroraPanelOpen = setAuroraPanelOpen;
@@ -2094,6 +2100,16 @@ export default function SolarSystemPhotorealistic() {
       if (L.coreGroup) L.coreGroup.visible = false;
     }
   }, [showCrossSectionSun]);
+
+  // ===== ÓRBITAS E RÓTULOS =====
+  useEffect(() => {
+    const R = refs.current;
+    if (!R.scene) return;
+    R.scene.traverse((object) => {
+      if (object.userData.isOrbit) object.visible = showOrbits;
+      if (object.userData.isLabel) object.visible = showLabels;
+    });
+  }, [showOrbits, showLabels]);
 
   // ===== CAMERA PRESETS =====
   useEffect(() => {
