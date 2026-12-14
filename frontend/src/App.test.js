@@ -153,6 +153,20 @@ describe('InfoPopup', () => {
     ]);
   });
 
+  test('mudar um metadado envia o bloco de metadados salvo inteiro, porque um backend antigo regrava o bloco todo', async () => {
+    global.fetch = jest.fn((url, opcoes = {}) => Promise.resolve({
+      ok: true, json: () => Promise.resolve({ ...objeto, ...JSON.parse(opcoes.body) }),
+    }));
+    abrirEmEdicao();
+
+    digitar(container.querySelector('input[placeholder="Ex: User Interface"]'), 'Modulo novo');
+    await act(async () => botao('Salvar Alterações').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({
+      customFields: { moduleName: 'Modulo novo', endpoints: ['/a'], apiType: 'REST', status: 'active', extra: { dono: 'B4' } },
+    });
+  });
+
   test('cancelar descarta o rascunho: a ficha volta ao salvo e o rascunho nao vai no proximo PUT', async () => {
     const endpoints = () => [...container.querySelectorAll('div.fixed.right-4 span.truncate')];
     abrirEmEdicao();

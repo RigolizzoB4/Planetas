@@ -39,9 +39,13 @@ const pickChanged = (before, after) => Object.fromEntries(
 );
 
 // Só o que o usuário alterou, para o PUT não regravar campos que ele não tocou.
-const changedFields = (before, after) => {
+// Metadado alterado vai com o bloco salvo inteiro: um backend antigo regrava o bloco todo e apagaria o resto.
+const changedFields = (saved, after) => {
+  const before = toForm(saved);
   const { customFields, ...rest } = pickChanged(before, after);
-  return customFields ? { ...rest, customFields: pickChanged(before.customFields, after.customFields) } : rest;
+  return customFields
+    ? { ...rest, customFields: { ...saved.customFields, ...pickChanged(before.customFields, customFields) } }
+    : rest;
 };
 
 export default function InfoPopup() {
@@ -150,7 +154,7 @@ export default function InfoPopup() {
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      await updateObject(selectedObject.id, changedFields(toForm(selectedObject), formData));
+      await updateObject(selectedObject.id, changedFields(selectedObject, formData));
       toast.success('Objeto atualizado com sucesso!');
       setIsEditing(false);
     } catch (error) {
