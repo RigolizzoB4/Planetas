@@ -54,8 +54,8 @@ Em `SolarSystemPhotorealistic.jsx`:
 ## 4. Texturas e fundo estelar
 
 - **Via Láctea:** ordem de carregamento em `SolarSystemPhotorealistic.jsx`: 1) `${API}/api/textures/2k_stars_milky_way.jpg`, 2) `/textures/2k_stars_milky_way.jpg` (public), 3) Solar System Scope (pode falhar por CORS no Produção).
-- **Planetas:** texturas do Solar System Scope (e NASA quando aplicável); fallback em `public/textures/` para evitar CORS no Produção.
-- **CORS:** se as texturas não carregam, os planetas usam cores sólidas de fallback.
+- **Sol, planetas e luas:** GLB feitos no Blender em `public/models/corpos/` (fotos do Solar System Scope e mapas da NASA já dentro de cada arquivo); ver `tools/blender/README.md`.
+- **Sem o GLB:** o corpo fica como esfera lisa na cor do planeta.
 
 ---
 

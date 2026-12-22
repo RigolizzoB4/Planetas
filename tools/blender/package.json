@@ -1,0 +1,13 @@
+{
+  "name": "planetas-blender-tools",
+  "private": true,
+  "description": "Otimização dos GLB exportados do Blender (Meshopt + WebP)",
+  "type": "module",
+  "dependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6"
+  }
+}

@@ -12,24 +12,32 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader';
 import { useSolarSystemStore, findBySceneKey } from '../../store/solarSystemStore';
+import { GLB_DO_CORPO, carregarGlb, vestirCorpo, novaMalha, trocarPorModelo } from './corpos3d';
 
 // ==================== GLSL SHADERS ====================
 const VERT = `
   #include <common>
   #include <logdepthbuf_pars_vertex>
   varying vec2 vUv;
-  varying vec3 vNormal;
+  varying vec3 vObjDir;      // direção do ponto a partir do centro do corpo
+  varying vec3 vNormal;      // normal no espaço da câmera
+  varying vec3 vViewDir;     // do ponto para a câmera, no espaço da câmera
+  varying vec3 vWorldNormal;
   varying vec3 vWorldPos;
   void main() {
     vUv = uv;
+    vObjDir = normalize(position);
     vNormal = normalize(normalMatrix * normal);
-    vec4 wp = modelMatrix * vec4(position, 1.0);
-    vWorldPos = wp.xyz;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vWorldNormal = normalize(mat3(modelMatrix) * normal);
+    vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vViewDir = -mv.xyz;
+    gl_Position = projectionMatrix * mv;
     #include <logdepthbuf_vertex>
   }
 `;
 
+// Fotosfera: a foto do Sol (GLB do Blender) fervendo devagar, com granulação e borda mais fria
 const SUN_FRAG = `
   #include <common>
   #include <logdepthbuf_pars_fragment>
@@ -38,189 +46,82 @@ const SUN_FRAG = `
   uniform float uHasTex;
   uniform float uEmission;
   varying vec2 vUv;
+  varying vec3 vObjDir;
   varying vec3 vNormal;
-  varying vec3 vWorldPos;
+  varying vec3 vViewDir;
 
-  // --- Noise primitives ---
-  float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  vec2 hash2(vec2 p){
-    return fract(sin(vec2(dot(p,vec2(127.1,311.7)), dot(p,vec2(269.5,183.3)))) * 43758.5453);
-  }
-  float n2d(vec2 p){
-    vec2 i = floor(p), f = fract(p);
+  // Ruído 3D na direção do ponto: não deixa costura na volta da esfera
+  float hash3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+  float n3d(vec3 p){
+    vec3 i = floor(p), f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i+vec2(1,0)), f.x),
-               mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
+    return mix(
+      mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+      mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y),
+      f.z);
   }
-  float fbm(vec2 p, int oct){
+  float fbm3(vec3 p){
     float v = 0.0, a = 0.5;
-    for(int i = 0; i < 8; i++){
-      if(i >= oct) break;
-      v += a * n2d(p); p *= 2.01; a *= 0.48;
-    }
+    for(int i = 0; i < 5; i++){ v += a * n3d(p); p = p * 2.02 + vec3(1.7); a *= 0.5; }
     return v;
   }
 
-  // --- Voronoi for convective granulation ---
-  float voronoi(vec2 p){
-    vec2 n = floor(p), f = fract(p);
-    float md = 8.0;
-    for(int j = -1; j <= 1; j++)
-    for(int i = -1; i <= 1; i++){
-      vec2 g = vec2(float(i), float(j));
-      vec2 o = hash2(n + g);
-      o = 0.5 + 0.5 * sin(uTime * 0.12 + 6.2831 * o);
-      float d = length(g + o - f);
-      md = min(md, d);
-    }
-    return md;
-  }
-
-  // --- Sunspot function ---
-  float sunspots(vec2 p){
-    float n1 = fbm(p * 2.5 + uTime * 0.008, 5);
-    float n2 = fbm(p * 1.8 - uTime * 0.005 + 40.0, 4);
-    float spot = smoothstep(0.58, 0.62, n1) * smoothstep(0.55, 0.60, n2);
-    return spot * 0.7;
+  // Rampa de temperatura: do laranja fundo das manchas ao branco quente das fáculas
+  vec3 corSolar(float t){
+    vec3 c = mix(vec3(0.42, 0.06, 0.01), vec3(1.00, 0.33, 0.03), smoothstep(0.08, 0.46, t));
+    c = mix(c, vec3(1.00, 0.62, 0.12), smoothstep(0.42, 0.76, t));
+    return mix(c, vec3(1.00, 0.90, 0.62), smoothstep(0.78, 1.0, t));
   }
 
   void main() {
-    vec2 uv = vUv;
+    vec3 d = normalize(vObjDir);
+    // A esfera é a do three.js e a foto vem do GLB, que não inverte o V
+    vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
 
-    // Convective granulation cells
-    float gran = voronoi(uv * 14.0 + uTime * 0.015);
-    gran = smoothstep(0.0, 0.35, gran);
+    // Fluxo lento do plasma: a foto se deforma aos poucos
+    vec2 fluxo = vec2(fbm3(d * 3.0 + vec3(0.0, uTime * 0.020, 0.0)),
+                      fbm3(d * 3.0 + vec3(5.2, -uTime * 0.017, 1.3))) - 0.5;
+    float brilho = dot(texture2D(uTex, uv + fluxo * 0.022).rgb, vec3(0.30, 0.59, 0.11));
+    if(uHasTex < 0.5) brilho = 0.30 + 0.45 * fbm3(d * 2.2);
 
-    // Slow fractal plasma motion (multi-scale FBM)
-    float plasma1 = fbm(uv * 6.0 + uTime * 0.02, 6);
-    float plasma2 = fbm(uv * 12.0 - uTime * 0.015 + 30.0, 5);
-    float plasma = plasma1 * 0.65 + plasma2 * 0.35;
+    // Células de convecção que fervem + granulação fina
+    float celulas = fbm3(d * 9.0 + vec3(0.0, 0.0, uTime * 0.05));
+    float graos = fbm3(d * 42.0 + vec3(uTime * 0.11));
+    vec3 c = corSolar(clamp(brilho * 0.70 + celulas * 0.34 + (graos - 0.5) * 0.20 - 0.16, 0.0, 1.0));
 
-    // Combine granulation + plasma
-    float pattern = gran * 0.4 + plasma * 0.6;
+    // Escurecimento do limbo: a borda do disco é mais fria e mais vermelha
+    float mu = clamp(dot(normalize(vNormal), normalize(vViewDir)), 0.0, 1.0);
+    c *= mix(vec3(0.82, 0.44, 0.20), vec3(1.0), pow(mu, 0.5)) * (0.36 + 0.64 * pow(mu, 0.55));
 
-    // Color ramp: deep orange -> warm gold -> bright white-yellow
-    vec3 deep   = vec3(0.72, 0.28, 0.04);
-    vec3 warm   = vec3(0.96, 0.62, 0.12);
-    vec3 bright = vec3(1.0, 0.88, 0.56);
-    vec3 hot    = vec3(1.0, 0.97, 0.86);
-
-    vec3 c;
-    if(pattern > 0.65) c = mix(bright, hot, (pattern - 0.65) / 0.35);
-    else if(pattern > 0.35) c = mix(warm, bright, (pattern - 0.35) / 0.30);
-    else c = mix(deep, warm, pattern / 0.35);
-
-    // Blend diffuse texture if available
-    if(uHasTex > 0.5){
-      vec3 texCol = texture2D(uTex, uv).rgb;
-      c = c * 0.55 + texCol * 0.45;
-    }
-
-    // Sunspots: darken localized regions
-    float spots = sunspots(uv * 8.0);
-    c = mix(c, deep * 0.3, spots);
-
-    // Limb darkening (natural solar edge falloff)
-    float NdotV = max(dot(vNormal, normalize(cameraPosition - vWorldPos)), 0.0);
-    float limb = pow(NdotV, 0.35);
-    c *= mix(0.22, 1.0, limb);
-
-    // HDR emission control
     gl_FragColor = vec4(c * uEmission, 1.0);
     #include <logdepthbuf_fragment>
   }
 `;
 
-const CORONA_FRAG = `
-  #include <common>
-  #include <logdepthbuf_pars_fragment>
-  uniform float uTime;
-  varying vec2 vUv;
-  varying vec3 vNormal;
-  varying vec3 vWorldPos;
-
-  float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
-  float n2d(vec2 p){
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i+vec2(1,0)), f.x),
-               mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
-  }
-  float fbm3(vec2 p){
-    float v = 0.0, a = 0.5;
-    for(int i = 0; i < 4; i++){ v += a * n2d(p); p *= 2.0; a *= 0.5; }
-    return v;
-  }
-
-  void main() {
-    vec3 viewDir = normalize(cameraPosition - vWorldPos);
-    float NdotV = max(dot(vNormal, viewDir), 0.0);
-    float rim = 1.0 - NdotV;
-
-    // Volumetric radial scattering: noise-modulated radial falloff
-    vec2 radialUV = vUv * 4.0 + uTime * 0.02;
-    float scatter = fbm3(radialUV) * 0.3 + 0.7;
-    float radial = pow(rim, 2.5) * scatter;
-
-    // Slow breathing, not pulsing
-    float breath = 1.0 + sin(uTime * 0.2) * 0.04;
-
-    // Warm amber tones ONLY — no neon, no saturated orange/red
-    vec3 innerGlow = vec3(1.0, 0.92, 0.65);  // pale warm yellow
-    vec3 outerGlow = vec3(0.95, 0.72, 0.32); // golden amber
-    vec3 c = mix(innerGlow, outerGlow, pow(rim, 1.8)) * breath;
-
-    // Soft intensity — deliberately restrained
-    float alpha = radial * 0.45;
-    alpha *= smoothstep(0.0, 0.15, rim); // fade near center
-
-    gl_FragColor = vec4(c * 1.2, alpha);
-    #include <logdepthbuf_fragment>
-  }
-`;
-
+// Atmosfera: casca por fora do planeta, vista pelo lado de dentro. Mais forte rente ao limbo,
+// some na borda de fora e acende só do lado do Sol (que fica na origem do mundo).
 const ATMO_FRAG = `
   #include <common>
   #include <logdepthbuf_pars_fragment>
+  uniform vec3 uAtmoColor;
+  uniform float uLimbo;
   varying vec3 vNormal;
+  varying vec3 vViewDir;
+  varying vec3 vWorldNormal;
   varying vec3 vWorldPos;
   void main() {
-    float f = 1.0 - max(dot(vNormal, normalize(cameraPosition-vWorldPos)), 0.0);
-    f = pow(f, 3.5);
-    gl_FragColor = vec4(vec3(.3,.6,1)*1.5, f*.75);
+    float d = -dot(normalize(vNormal), normalize(vViewDir));
+    float halo = pow(clamp(d / uLimbo, 0.0, 1.0), 2.4);
+    float sol = smoothstep(-0.30, 0.45, dot(normalize(vWorldNormal), normalize(-vWorldPos)));
+    gl_FragColor = vec4(uAtmoColor * (0.15 + 1.35 * sol), halo * (0.12 + 0.88 * sol));
     #include <logdepthbuf_fragment>
   }
 `;
 
-// ==================== TEXTURE URLS (NASA 3D Resources + Solar System Scope) ====================
-// Prioridade: NASA para Terra, Júpiter, Saturno (estilo Eyes); fallback Solar System Scope 8K/2K.
+// ==================== MODELOS ====================
+// Sol, planetas e luas vêm dos GLB feitos no Blender (./corpos3d). Da NASA ficam os modelos reserva das sondas.
 const API = process.env.REACT_APP_BACKEND_URL || '';
 const NASA_3D_BASE = 'https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master';
-const SOLAR_SCOPE_8K = 'https://www.solarsystemscope.com/textures/download/';
-// Texturas NASA (fotorrealistas) quando existem no repo; Mercury e Uranus só têm fallback SSS
-const TEX_NASA = {
-  Earth: `${NASA_3D_BASE}/Images%20and%20Textures/Earth%20(A)/Earth%20(A).jpg`,
-  Venus: `${NASA_3D_BASE}/Images%20and%20Textures/Venus/Venus.jpg`,
-  Mars: `${NASA_3D_BASE}/Images%20and%20Textures/Mars/Mars.jpg`,
-  Jupiter: `${NASA_3D_BASE}/Images%20and%20Textures/Jupiter/Jupiter.jpg`,
-  Saturn: `${NASA_3D_BASE}/Images%20and%20Textures/Saturn/Saturn.jpg`,
-  Neptune: `${NASA_3D_BASE}/Images%20and%20Textures/Neptune/Neptune.jpg`,
-  Pluto: `${NASA_3D_BASE}/Images%20and%20Textures/Pluto/Pluto.jpg`
-};
-const TEX = {
-  Sun: `${SOLAR_SCOPE_8K}8k_sun.jpg`,
-  Mercury: `${SOLAR_SCOPE_8K}8k_mercury.jpg`,
-  Venus: `${SOLAR_SCOPE_8K}8k_venus_surface.jpg`,
-  Earth: `${SOLAR_SCOPE_8K}8k_earth_daymap.jpg`,
-  EarthClouds: `${SOLAR_SCOPE_8K}8k_earth_clouds.jpg`,
-  Mars: `${SOLAR_SCOPE_8K}8k_mars.jpg`,
-  Jupiter: `${SOLAR_SCOPE_8K}8k_jupiter.jpg`,
-  Saturn: `${SOLAR_SCOPE_8K}8k_saturn.jpg`,
-  SaturnRing: `${SOLAR_SCOPE_8K}8k_saturn_ring_alpha.png`,
-  Uranus: `${SOLAR_SCOPE_8K}8k_uranus.jpg`,
-  Neptune: `${SOLAR_SCOPE_8K}8k_neptune.jpg`,
-  Pluto: `${SOLAR_SCOPE_8K}2k_pluto.jpg`
-};
 const PARKER_SOLAR_PROBE_GLB = `${NASA_3D_BASE}/3D%20Models/Parker%20Solar%20Probe/Parker%20Solar%20Probe.glb`;
 const ATLAS_7_AURORA_7_GLB = `${NASA_3D_BASE}/3D%20Models/Atlas%207%20(Aurora%207)/Atlas%207%20(Aurora%207).glb`;
 // Base URL para assets: no Produção e localmente. PUBLIC_URL é definido no build (ex: '' ou '/Planetas').
@@ -236,19 +137,6 @@ const STARMAP_8K_PNG = `${getBaseUrl()}/textures/starmap_8k.png`;
 const STARMAP_FALLBACK = `${getBaseUrl()}/textures/galaxy_hd_bg.jpg`;
 const NEBULA_OVERLAY = `${getBaseUrl()}/textures/nebula_overlay.png`;
 const MILKY_WAY_BAND = `${getBaseUrl()}/textures/milky_way_band.png`;
-
-// No Produção o Solar System Scope bloqueia por CORS. Se as texturas estiverem em public/textures/, o site usa elas (mesma origem = sem CORS).
-function getLocalTexUrl(sssUrl) {
-  if (typeof window === 'undefined') return null;
-  const filename = sssUrl.split('/').pop();
-  return `${getBaseUrl()}/textures/${filename}`;
-}
-// Fallback: mesma textura com extensão .png (para imagens PNG salvas com outro nome)
-function getLocalTexUrlPng(sssUrl) {
-  if (typeof window === 'undefined') return null;
-  const filename = sssUrl.split('/').pop().replace(/\.(jpg|jpeg)$/i, '.png');
-  return `${getBaseUrl()}/textures/${filename}`;
-}
 
 const SUN_RADIUS = 5.5;
 const GLOBAL_ROTATION_SPEED = 0.008;
@@ -280,16 +168,16 @@ function buildRealisticEnvMap() {
 
 // ==================== PLANET CONFIG (PBR) — preset NASA Eyes + órbitas 2x mais distantes ====================
 const PLANETS = {
-  // PBR realista estilo NASA Eyes — normal maps fortes, roughness variado, anéis nos gigantes
-  Mercury: { size: 0.38, orbit: 20,  speed: 0.048, rot: 0.005, color: 0x8C7E6D, rough: 0.88, metal: 0.06, nStr: 4.0, envMapIntensity: 0.20, emissiveIntensity: 0.02 },
-  Venus:   { size: 0.95, orbit: 28,  speed: 0.035, rot: -0.002, color: 0xC4A35A, rough: 0.70, metal: 0.04, nStr: 2.0, envMapIntensity: 0.18, emissiveIntensity: 0.02, atmo: true, atmoColor: 0xddaa44 },
-  Earth:   { size: 1.0,  orbit: 36,  speed: 0.029, rot: 0.02,  color: 0x2E6B9E, rough: 0.55, metal: 0.15, nStr: 3.0, envMapIntensity: 0.35, emissiveIntensity: 0.015, atmo: true, clouds: true },
-  Mars:    { size: 0.53, orbit: 48,  speed: 0.024, rot: 0.018, color: 0xA0522D, rough: 0.90, metal: 0.03, nStr: 5.0, envMapIntensity: 0.15, emissiveIntensity: 0.02 },
-  Jupiter: { size: 2.8,  orbit: 84,  speed: 0.013, rot: 0.045, color: 0xC4A45A, rough: 0.50, metal: 0.02, nStr: 1.5, envMapIntensity: 0.40, emissiveIntensity: 0.02, rings: true, ringStyle: 'jupiter' },
-  Saturn:  { size: 2.3,  orbit: 116, speed: 0.0097, rot: 0.038, color: 0xD4C07A, rough: 0.48, metal: 0.02, nStr: 1.2, envMapIntensity: 0.45, emissiveIntensity: 0.02, rings: true },
-  Uranus:  { size: 1.6,  orbit: 148, speed: 0.0068, rot: -0.03, color: 0x7EC8C8, rough: 0.42, metal: 0.03, nStr: 0.8, envMapIntensity: 0.50, emissiveIntensity: 0.03, rings: true, ringStyle: 'uranus' },
-  Neptune: { size: 1.5,  orbit: 180, speed: 0.0054, rot: 0.032, color: 0x3366BB, rough: 0.40, metal: 0.03, nStr: 0.8, envMapIntensity: 0.55, emissiveIntensity: 0.03, rings: true, ringStyle: 'neptune' },
-  Pluto:   { size: 0.18, orbit: 200, speed: 0.004, rot: 0.008, color: 0x9E8E7E, rough: 0.90, metal: 0.02, nStr: 3.0, envMapIntensity: 0.12, emissiveIntensity: 0.05 }
+  // Tamanho, órbita e movimento de cada planeta; cor, rough e metal valem para a esfera de espera
+  Mercury: { size: 0.38, orbit: 20,  speed: 0.048, rot: 0.005, color: 0x8C7E6D, rough: 0.88, metal: 0.06, envMapIntensity: 0.20 },
+  Venus:   { size: 0.95, orbit: 28,  speed: 0.035, rot: -0.002, color: 0xC4A35A, rough: 0.70, metal: 0.04, envMapIntensity: 0.18, atmo: true, atmoColor: 0xddaa44 },
+  Earth:   { size: 1.0,  orbit: 36,  speed: 0.029, rot: 0.02,  color: 0x2E6B9E, rough: 0.55, metal: 0.15, envMapIntensity: 0.35, atmo: true, clouds: true },
+  Mars:    { size: 0.53, orbit: 48,  speed: 0.024, rot: 0.018, color: 0xA0522D, rough: 0.90, metal: 0.03, envMapIntensity: 0.15 },
+  Jupiter: { size: 2.8,  orbit: 84,  speed: 0.013, rot: 0.045, color: 0xC4A45A, rough: 0.50, metal: 0.02, envMapIntensity: 0.40, rings: true, ringStyle: 'jupiter' },
+  Saturn:  { size: 2.3,  orbit: 116, speed: 0.0097, rot: 0.038, color: 0xD4C07A, rough: 0.48, metal: 0.02, envMapIntensity: 0.45, rings: true },
+  Uranus:  { size: 1.6,  orbit: 148, speed: 0.0068, rot: -0.03, color: 0x7EC8C8, rough: 0.42, metal: 0.03, envMapIntensity: 0.50, rings: true, ringStyle: 'uranus' },
+  Neptune: { size: 1.5,  orbit: 180, speed: 0.0054, rot: 0.032, color: 0x3366BB, rough: 0.40, metal: 0.03, envMapIntensity: 0.55, rings: true, ringStyle: 'neptune' },
+  Pluto:   { size: 0.18, orbit: 200, speed: 0.004, rot: 0.008, color: 0x9E8E7E, rough: 0.90, metal: 0.02, envMapIntensity: 0.12 }
 };
 
 const NATURAL_MOONS = {
@@ -342,63 +230,6 @@ const SATELLITES = [
   { name: 'Moon',      module: 'Config Server',        color: 0xA0A0A0, size: 0.27, rough: 0.90, metal: 0.05, irregular: false },
   { name: 'Jason-2',   module: 'Altímetro oceânico',   color: 0x1e88e5, size: 0.18, rough: 0.6, metal: 0.4, irregular: false, style: 'jason2' }
 ];
-
-// ==================== PBR MAP GENERATORS ====================
-function genNormalMap(img, str) {
-  const canvas = document.createElement('canvas');
-  const w = Math.min(img.width, 4096), h = Math.min(img.height, 2048);
-  canvas.width = w; canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(img, 0, 0, w, h);
-  let src;
-  try { src = ctx.getImageData(0, 0, w, h).data; } catch (e) { return null; }
-  const heights = new Float32Array(w * h);
-  for (let i = 0; i < w * h; i++) heights[i] = (src[i * 4] * 0.299 + src[i * 4 + 1] * 0.587 + src[i * 4 + 2] * 0.114) / 255;
-  const out = new Uint8Array(w * h * 4);
-  const gH = (x, y) => heights[((y % h + h) % h) * w + ((x % w + w) % w)];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const dx = (gH(x + 1, y - 1) + 2 * gH(x + 1, y) + gH(x + 1, y + 1)) - (gH(x - 1, y - 1) + 2 * gH(x - 1, y) + gH(x - 1, y + 1));
-    const dy = (gH(x - 1, y + 1) + 2 * gH(x, y + 1) + gH(x + 1, y + 1)) - (gH(x - 1, y - 1) + 2 * gH(x, y - 1) + gH(x + 1, y - 1));
-    let nx = -dx * str, ny = dy * str, nz = 1.0;
-    const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
-    const idx = (y * w + x) * 4;
-    out[idx] = ((nx / len) * 0.5 + 0.5) * 255;
-    out[idx + 1] = ((ny / len) * 0.5 + 0.5) * 255;
-    out[idx + 2] = ((nz / len) * 0.5 + 0.5) * 255;
-    out[idx + 3] = 255;
-  }
-  const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat);
-  t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-
-function genRoughnessMap(img, base, vary) {
-  const canvas = document.createElement('canvas');
-  const w = Math.min(img.width, 2048), h = Math.min(img.height, 1024);
-  canvas.width = w; canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(img, 0, 0, w, h);
-  let src;
-  try { src = ctx.getImageData(0, 0, w, h).data; } catch (e) { return null; }
-  const out = new Uint8Array(w * h * 4);
-  for (let i = 0; i < w * h; i++) {
-    const g = (src[i * 4] * 0.299 + src[i * 4 + 1] * 0.587 + src[i * 4 + 2] * 0.114) / 255;
-    const r = Math.max(0, Math.min(1, base - g * vary));
-    const b = Math.floor(r * 255);
-    out[i * 4] = b; out[i * 4 + 1] = b; out[i * 4 + 2] = b; out[i * 4 + 3] = 255;
-  }
-  const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat);
-  t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-
-function constMap(val) {
-  const b = Math.floor(val * 255);
-  const d = new Uint8Array([b, b, b, 255]);
-  const t = new THREE.DataTexture(d, 1, 1, THREE.RGBAFormat);
-  t.needsUpdate = true;
-  return t;
-}
 
 // Textura redonda para estrelas (glow suave, nunca quadrado)
 function createStarPointTexture(size = 128) {
@@ -648,28 +479,78 @@ function createSkyboxLayers(scene, loader) {
 
 // Programação completa do Sol com logo (spec): fotosfera → core + camadas internas + logo B4 + ERD-FX → glow.
 // Logo visível através do Sol: depthTest false, renderOrder 999; breathing 0.85 + 0.15*sin(elapsed*0.8).
+// Halo do Sol: brilho radial num sprite que fica sempre atrás do disco (o Sol e o corte passam na frente)
+const HALO_DISCO = 0.3; // raio do disco do Sol, em fração da metade da textura
+function criarTexturaHalo(tamanho = 512) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = tamanho;
+  const ctx = canvas.getContext('2d');
+  const meio = tamanho / 2;
+  const grad = ctx.createRadialGradient(meio, meio, meio * HALO_DISCO * 0.9, meio, meio, meio);
+  grad.addColorStop(0.0, 'rgba(255, 176, 84, 0.9)');
+  grad.addColorStop(0.07, 'rgba(255, 150, 56, 0.5)');
+  grad.addColorStop(0.2, 'rgba(255, 120, 34, 0.13)');
+  grad.addColorStop(0.45, 'rgba(255, 96, 20, 0.03)');
+  grad.addColorStop(1.0, 'rgba(255, 80, 10, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, tamanho, tamanho);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Sombra escura rente às letras: o logo e o ERD-FX ficam legíveis em cima do Sol sem uma placa tapando o disco
+const SOMBRA_MARGEM = 48;
+function comSombra(largura, altura, desenhar) {
+  const canvas = document.createElement('canvas');
+  canvas.width = largura + SOMBRA_MARGEM * 2;
+  canvas.height = altura + SOMBRA_MARGEM * 2;
+  const ctx = canvas.getContext('2d');
+  ctx.translate(SOMBRA_MARGEM, SOMBRA_MARGEM);
+  ctx.shadowColor = 'rgb(10, 3, 0)';
+  // uma sombra larga e suave e outra curta e forte; cada passada escurece mais
+  [[SOMBRA_MARGEM * 0.7, 3], [SOMBRA_MARGEM * 0.2, 6]].forEach(([desfoque, passadas]) => {
+    ctx.shadowBlur = desfoque;
+    for (let i = 0; i < passadas; i++) desenhar(ctx);
+  });
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// O halo fica logo atrás do Sol, visto da câmera, e respira devagar
+function posicionarHalo(R, camera) {
+  const halo = R.sunLayers.glow;
+  if (!halo) return;
+  halo.position.copy(camera.position).normalize().multiplyScalar(-SUN_RADIUS * 1.05);
+  R.solarGroup.worldToLocal(halo.position);
+  halo.material.opacity = 0.92 + 0.08 * Math.sin(R.elapsed * 0.5);
+}
+
 function createSun(scene, loader, R) {
   const group = new THREE.Group();
   group.name = 'SunGroup';
 
-  // 1. FOTOSFERA — camada externa brilhante (shader turbulento, gradiente laranja→amarelo, emissão)
+  // 1. FOTOSFERA — foto do Sol (GLB do Blender) animada no shader; emissão acima de 1 para o bloom pegar
   const sunMat = new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
       uTex: { value: null },
       uHasTex: { value: 0 },
-      uEmission: { value: 2.0 }
+      uEmission: { value: 1.6 }
     },
     vertexShader: VERT,
     fragmentShader: SUN_FRAG
   });
   R.sunMat = sunMat;
-  const applySunTex = (t) => { t.colorSpace = THREE.SRGBColorSpace; sunMat.uniforms.uTex.value = t; sunMat.uniforms.uHasTex.value = 1; };
-  const sunFallback2k = TEX.Sun.replace(/8k_/g, '2k_');
-  const trySunSSS = () => loader.load(TEX.Sun, applySunTex, undefined, () => loader.load(sunFallback2k, applySunTex));
-  const trySunLocal2k = () => loader.load(getLocalTexUrl(sunFallback2k) || sunFallback2k, applySunTex, undefined, trySunSSS);
-  const trySunLocalPng = () => { const url = getLocalTexUrlPng(TEX.Sun); if (url) loader.load(url, applySunTex, undefined, trySunLocal2k); else trySunLocal2k(); };
-  loader.load(getLocalTexUrl(TEX.Sun) || TEX.Sun, applySunTex, undefined, trySunLocalPng);
+  carregarGlb('sol')
+    .then((cena) => {
+      const foto = cena.getObjectByName('Sol')?.material?.emissiveMap;
+      if (!foto) return;
+      sunMat.uniforms.uTex.value = foto;
+      sunMat.uniforms.uHasTex.value = 1;
+    })
+    .catch(() => {}); // sem a foto, o shader segue com o plasma procedural
 
   const photo = new THREE.Mesh(new THREE.SphereGeometry(SUN_RADIUS, 64, 64), sunMat);
   photo.name = 'Sun';
@@ -679,99 +560,53 @@ function createSun(scene, loader, R) {
   R.sunLayers.photosphere = photo;
   R.planets['Sun'] = photo;
 
-  // 2. CORE — esfera escura interior (depthTest:false → visível através da fotosfera)
-  const coreGeo = new THREE.SphereGeometry(SUN_RADIUS * 0.72, 48, 48);
-  const coreMat = new THREE.MeshBasicMaterial({
-    color: 0x1a0a00,
-    transparent: true,
-    opacity: 0.7,
-    depthTest: false,
-    depthWrite: false
-  });
-  const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-  coreMesh.renderOrder = 998;
-
-  // 3. LOGO B4 — sprite à frente do núcleo do Sol; fallback = texto branco "B4" (sempre visível)
-  const logoPlaceholder = () => {
-    const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 68;
-    const ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, 128, 68);
-    ctx.fillStyle = 'rgba(255,255,255,0.95)';
-    ctx.font = 'bold 48px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('B4', 64, 34);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  };
-  const logoTex = logoPlaceholder();
+  // 2. LOGO B4 — sprite à frente do núcleo do Sol; enquanto a imagem não chega, o texto "B4"
+  const LOGO_LARGURA = 688, LOGO_ALTURA = 363; // proporção do logo-b4-branco.png
   const logoSprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: logoTex,
+    map: comSombra(LOGO_LARGURA, LOGO_ALTURA, (ctx) => {
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.font = 'bold 260px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('B4', LOGO_LARGURA / 2, LOGO_ALTURA / 2);
+    }),
     transparent: true,
     depthTest: false,
     depthWrite: false,
     opacity: 1
   }));
-  if (API) {
-    loader.load(`${API}/api/textures/logo_b4.png`, (t) => { t.colorSpace = THREE.SRGBColorSpace; logoSprite.material.map = t; logoSprite.material.needsUpdate = true; });
-  } else {
-    loader.load(`${getBaseUrl()}/logo-b4-branco.png`, (t) => { t.colorSpace = THREE.SRGBColorSpace; logoSprite.material.map = t; logoSprite.material.needsUpdate = true; }, undefined, () => { logoSprite.material.map = logoPlaceholder(); });
-  }
-  logoSprite.scale.set(5, 5 * 0.527, 1);
+  loader.load(API ? `${API}/api/textures/logo_b4.png` : `${getBaseUrl()}/logo-b4-branco.png`, (t) => {
+    logoSprite.material.map.dispose();
+    logoSprite.material.map = comSombra(LOGO_LARGURA, LOGO_ALTURA, (ctx) => ctx.drawImage(t.image, 0, 0, LOGO_LARGURA, LOGO_ALTURA));
+    logoSprite.material.needsUpdate = true;
+    t.dispose();
+  });
+  const escalaLogo = 5 / LOGO_LARGURA;
+  logoSprite.scale.set((LOGO_LARGURA + SOMBRA_MARGEM * 2) * escalaLogo, (LOGO_ALTURA + SOMBRA_MARGEM * 2) * escalaLogo, 1);
   logoSprite.position.set(0, 0.3, 0.9);
   logoSprite.renderOrder = 999;
 
-  // 4. ERD-FX — sprite texto canvas (dourado/saffron)
-  const fxCanvas = document.createElement('canvas');
-  fxCanvas.width = 512;
-  fxCanvas.height = 128;
-  const fxCtx = fxCanvas.getContext('2d');
-  fxCtx.fillStyle = '#F3AE3E';
-  fxCtx.font = 'bold 72px monospace';
-  fxCtx.textAlign = 'center';
-  fxCtx.textBaseline = 'middle';
-  fxCtx.fillText('ERD-FX', 256, 90);
-  const fxTex = new THREE.CanvasTexture(fxCanvas);
-  fxTex.needsUpdate = true;
+  // 3. ERD-FX — texto dourado
+  const FX_LARGURA = 512, FX_ALTURA = 128;
   const fxSprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: fxTex,
+    map: comSombra(FX_LARGURA, FX_ALTURA, (ctx) => {
+      ctx.fillStyle = '#F3AE3E';
+      ctx.font = 'bold 72px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('ERD-FX', 256, 90);
+    }),
     transparent: true,
     depthTest: false,
     depthWrite: false
   }));
-  fxSprite.scale.set(4.2, 1.8, 1);
+  fxSprite.scale.set(4.2 * (FX_LARGURA + SOMBRA_MARGEM * 2) / FX_LARGURA, 1.8 * (FX_ALTURA + SOMBRA_MARGEM * 2) / FX_ALTURA, 1);
   fxSprite.position.set(0, -2.1, 0.4);
   fxSprite.renderOrder = 999;
 
-  // 5. CORE GROUP — core escuro + camadas internas + logo + ERD-FX (spec: montagem completa do Sol)
+  // 4. CORE GROUP — logo + ERD-FX, por cima do Sol enquanto o corte está ligado
   const coreGroup = new THREE.Group();
   coreGroup.name = 'SolarCore';
-  coreGroup.add(coreMesh);
-  // 6. CAMADAS INTERNAS (cross-section) — zona radiativa, convectiva, núcleo; dentro do coreGroup, renderOrder 997
-  const internalLayers = [
-    { key: 'radiative', r: SUN_RADIUS * 0.52, color: 0xff6600, opacity: 0.4 },
-    { key: 'convective', r: SUN_RADIUS * 0.32, color: 0xff9900, opacity: 0.5 },
-    { key: 'core', r: SUN_RADIUS * 0.15, color: 0xffcc00, opacity: 0.6 }
-  ];
-  internalLayers.forEach((l) => {
-    const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(l.r, 32, 32),
-      new THREE.MeshBasicMaterial({
-        color: l.color,
-        transparent: true,
-        opacity: l.opacity,
-        depthTest: false,
-        depthWrite: false
-      })
-    );
-    mesh.renderOrder = 997;
-    mesh.visible = false; // visíveis em cross-section quando ativado
-    coreGroup.add(mesh);
-    R.sunLayers[l.key] = mesh;
-  });
   coreGroup.add(logoSprite);
   coreGroup.add(fxSprite);
   coreGroup.visible = true;
@@ -780,32 +615,34 @@ function createSun(scene, loader, R) {
   R.sunLayers.logoPlane = logoSprite;
   R.sunLayers.fxSprite = fxSprite;
 
-  // 7. GLOW — halo externo (rim laranja, AdditiveBlending)
-  const GLOW_FRAG = `
-    #include <common>
-    #include <logdepthbuf_pars_fragment>
-    varying vec3 vNormal;
-    varying vec3 vWorldPos;
-    void main() {
-      vec3 viewDir = normalize(cameraPosition - vWorldPos);
-      float rim = 1.0 - max(dot(vNormal, viewDir), 0.0);
-      rim = pow(rim, 3.5);
-      vec3 orange = vec3(1.0, 0.5, 0.1);
-      gl_FragColor = vec4(orange, rim * 0.7);
-      #include <logdepthbuf_fragment>
-    }
-  `;
-  const glowMat = new THREE.ShaderMaterial({
-    vertexShader: VERT,
-    fragmentShader: GLOW_FRAG,
+  // 5. INTERIOR EM CORTE — faces com núcleo, zona radiativa e zona convectiva nas proporções reais,
+  // mais o núcleo em relevo, modelados no Blender. Filho da fotosfera: gira junto com o corte.
+  const interior = new THREE.Group();
+  interior.name = 'SolarInterior';
+  interior.scale.setScalar(SUN_RADIUS);
+  interior.visible = false;
+  photo.add(interior);
+  R.sunLayers.interior = interior;
+  carregarGlb('sol_corte')
+    .then((cena) => {
+      const modelo = cena.clone(true);
+      modelo.traverse((no) => {
+        if (no.isMesh) no.userData = { clickable: true, name: 'Sun' };
+      });
+      interior.add(modelo);
+    })
+    .catch((erro) => console.warn('[Sol] corte não carregou:', erro?.message || erro));
+
+  // 6. HALO — brilho em volta do disco
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: criarTexturaHalo(),
     transparent: true,
-    side: THREE.BackSide,
     depthWrite: false,
     blending: THREE.AdditiveBlending
-  });
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(SUN_RADIUS * 1.18, 48, 48), glowMat);
-  group.add(glow);
-  R.sunLayers.glow = glow;
+  }));
+  halo.scale.setScalar((SUN_RADIUS * 2) / HALO_DISCO);
+  group.add(halo);
+  R.sunLayers.glow = halo;
 
   scene.add(group);
   R.sunLayers.group = group;
@@ -997,7 +834,29 @@ function createSatelliteModel(cfg) {
   return group;
 }
 
-function createPlanet(scene, loader, name, cfg, R) {
+// Luzes das cidades (emissão) só no lado sem Sol. O Sol fica na origem do mundo.
+function luzesSoDeNoite(material) {
+  material.emissiveIntensity = 1.5;
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      vec3 paraSol = normalize((viewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz + vViewPosition);
+      totalEmissiveRadiance *= 1.0 - smoothstep(-0.20, 0.12, dot(normalize(vNormal), paraSol));`
+    );
+  };
+}
+
+// Inclinação dos anéis de Saturno em relação ao plano da órbita (a mesma de antes: 18°)
+const SATURN_RING_TILT = -Math.PI / 10;
+// Anéis discretos dos outros gigantes
+const FAINT_RINGS = {
+  jupiter: { innerMul: 1.15, outerMul: 1.5, color: 0x8B7355, opacity: 0.15, tilt: Math.PI / 2.1 },
+  uranus: { innerMul: 1.4, outerMul: 2.2, color: 0x88AACC, opacity: 0.25, tilt: 0.3 }, // Urano gira quase deitado
+  neptune: { innerMul: 1.3, outerMul: 1.8, color: 0x5566AA, opacity: 0.12, tilt: Math.PI / 2.1 }
+};
+
+function createPlanet(scene, name, cfg, R) {
   if (!R.auroraMats) R.auroraMats = [];
   // Orbit ring
   const orbitPts = [];
@@ -1012,63 +871,12 @@ function createPlanet(scene, loader, name, cfg, R) {
   orbitLine.userData.isOrbit = true;
   scene.add(orbitLine);
 
+  // Esfera de espera na cor do planeta; o corpo feito no Blender entra por cima quando o GLB chega
   const envIntensity = cfg.envMapIntensity ?? 0.3;
-  const emissIntensity = cfg.emissiveIntensity ?? 0.04;
-  const mat = new THREE.MeshStandardMaterial({
-    color: cfg.color,
-    roughness: cfg.rough,
-    metalness: cfg.metal,
-    envMapIntensity: envIntensity,
-    emissive: new THREE.Color(cfg.color),
-    emissiveIntensity: emissIntensity
-  });
-  mat.metalnessMap = constMap(cfg.metal);
-
-  const ensureColor = () => {
-    mat.map = null;
-    mat.normalMap = null;
-    mat.roughnessMap = null;
-    mat.color.setHex(cfg.color);
-    mat.emissive.copy(new THREE.Color(cfg.color));
-    mat.emissiveIntensity = emissIntensity;
-    mat.needsUpdate = true;
-  };
-
-  if (TEX[name]) {
-    const fallback2k = TEX[name].replace(/8k_/g, '2k_');
-    const applyTex = (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-      mat.map = tex;
-      mat.color.setHex(cfg.color);
-      mat.emissive.copy(new THREE.Color(cfg.color));
-      mat.emissiveMap = null;
-      mat.emissiveIntensity = emissIntensity;
-      const nMap = genNormalMap(tex.image, cfg.nStr);
-      if (nMap) { mat.normalMap = nMap; mat.normalScale.set(cfg.nStr * 1.0, cfg.nStr * 1.0); }
-      const rMap = genRoughnessMap(tex.image, cfg.rough, 0.4);
-      if (rMap) mat.roughnessMap = rMap;
-      mat.needsUpdate = true;
-    };
-    const primaryUrl = TEX_NASA[name] || TEX[name];
-    const tryFallbackSSS = () => {
-      loader.load(TEX[name], applyTex, undefined, () => {
-        ensureColor();
-        if (fallback2k !== TEX[name]) loader.load(fallback2k, applyTex, undefined, ensureColor);
-        else ensureColor();
-      });
-    };
-    const tryPrimary = () => loader.load(primaryUrl, applyTex, undefined, () => { ensureColor(); tryFallbackSSS(); });
-    const local8k = getLocalTexUrl(TEX[name]);
-    const local8kPng = getLocalTexUrlPng(TEX[name]);
-    const local2k = getLocalTexUrl(fallback2k);
-    // Sempre tenta local primeiro (Produção = sem CORS); aceita .jpg ou .png
-    const tryLocalPng = () => (local8kPng && local8kPng !== local8k) ? loader.load(local8kPng, applyTex, undefined, () => { if (local2k && local2k !== local8k) loader.load(local2k, applyTex, undefined, tryPrimary); else tryPrimary(); }) : (local2k && local2k !== local8k) ? loader.load(local2k, applyTex, undefined, tryPrimary) : tryPrimary();
-    if (local8k) {
-      loader.load(local8k, applyTex, undefined, tryLocalPng);
-    } else tryPrimary();
-  }
-
-  const planet = new THREE.Mesh(new THREE.SphereGeometry(cfg.size, 64, 64), mat);
+  const planet = new THREE.Mesh(
+    new THREE.SphereGeometry(cfg.size, 64, 64),
+    new THREE.MeshStandardMaterial({ color: cfg.color, roughness: cfg.rough, metalness: cfg.metal, envMapIntensity: envIntensity })
+  );
   planet.name = name; planet.userData = { clickable: true, name };
   planet.castShadow = true; planet.receiveShadow = true;
 
@@ -1086,115 +894,63 @@ function createPlanet(scene, loader, name, cfg, R) {
   label.position.y = cfg.size + 1.2;
   planet.add(label);
 
-  // Planetary rings (Saturn, Jupiter, Uranus, Neptune)
-  if (cfg.rings) {
-    const style = cfg.ringStyle || 'saturn';
-    let innerMul, outerMul, ringColor, ringOpacity, ringTilt;
-    if (style === 'jupiter') {
-      innerMul = 1.15; outerMul = 1.5; ringColor = 0x8B7355; ringOpacity = 0.15; ringTilt = Math.PI / 2.1;
-    } else if (style === 'uranus') {
-      innerMul = 1.4; outerMul = 2.2; ringColor = 0x88AACC; ringOpacity = 0.25; ringTilt = Math.PI / 2.0;
-    } else if (style === 'neptune') {
-      innerMul = 1.3; outerMul = 1.8; ringColor = 0x5566AA; ringOpacity = 0.12; ringTilt = Math.PI / 2.1;
-    } else {
-      // Saturn Rings — Optimized for visibility and texture detail
-      innerMul = 1.3; outerMul = 2.5; ringColor = 0xFFFFFF; ringOpacity = 1.0; ringTilt = Math.PI / 2.5;
-    }
-    const ringGeo = new THREE.RingGeometry(cfg.size * innerMul, cfg.size * outerMul, 128);
-    const ringMat = new THREE.MeshStandardMaterial({
-      color: ringColor, 
-      side: THREE.DoubleSide, 
-      transparent: true, 
-      opacity: ringOpacity, 
-      roughness: 0.6, 
-      metalness: 0.0,
-      alphaTest: 0.05 // Ajuda a manter a nitidez da textura de transparência
-    });
-    if (style === 'saturn') {
-      const applyRing = (t) => { 
-        t.colorSpace = THREE.SRGBColorSpace; 
-        ringMat.map = t; 
-        ringMat.alphaMap = t; 
-        ringMat.color.setHex(0xffffff);
-        ringMat.needsUpdate = true; 
-      };
+  // O anel fica filho do planeta, que gira no próprio eixo: a ordem YXZ deixa a animação desfazer esse giro
+  // e a inclinação do anel fica parada no espaço
+  const prenderAnel = (anel, inclinacao) => {
+    anel.rotation.order = 'YXZ';
+    anel.rotation.x = inclinacao;
+    anel.receiveShadow = true;
+    planet.add(anel);
+    R.rings.push({ anel, planeta: planet });
+  };
 
-      // Fallback Procedural: Gera anéis via código se a imagem falhar
-      const generateProceduralRings = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 1024; canvas.height = 64;
-        const ctx = canvas.getContext('2d');
-        const grad = ctx.createLinearGradient(0, 0, 1024, 0);
-        // Cores de Saturno: tons de bege, marrom e cinza com transparências variadas
-        grad.addColorStop(0.0, 'rgba(0,0,0,0)');
-        grad.addColorStop(0.1, 'rgba(201,184,150,0.7)');
-        grad.addColorStop(0.3, 'rgba(180,160,130,0.9)');
-        grad.addColorStop(0.45, 'rgba(0,0,0,0)'); // Divisão de Cassini
-        grad.addColorStop(0.55, 'rgba(160,140,110,0.8)');
-        grad.addColorStop(0.8, 'rgba(140,120,100,0.6)');
-        grad.addColorStop(1.0, 'rgba(0,0,0,0)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, 1024, 64);
-        const tex = new THREE.CanvasTexture(canvas);
-        applyRing(tex);
-      };
-
-      const ring2k = TEX.SaturnRing.replace(/8k_/g, '2k_');
-      const tryRingRemote = () => loader.load(TEX.SaturnRing, applyRing, undefined, () => loader.load(ring2k, applyRing, undefined, generateProceduralRings));
-      const tryRingLocal2k = () => loader.load(getLocalTexUrl(ring2k) || ring2k, applyRing, undefined, tryRingRemote);
-      const tryRingLocalPng = () => { const url = getLocalTexUrlPng(TEX.SaturnRing); if (url) loader.load(url, applyRing, undefined, tryRingLocal2k); else tryRingLocal2k(); };
-      
-      // Inicia com procedural para garantir visibilidade imediata, depois tenta carregar as texturas reais
-      generateProceduralRings();
-      loader.load(getLocalTexUrl(TEX.SaturnRing) || TEX.SaturnRing, applyRing, undefined, tryRingLocalPng);
-    } else {
-      // Para outros planetas com anéis (Júpiter, Urano, Netuno), não usar o fallback de Saturno
-      ringMat.map = null;
-      ringMat.alphaMap = null;
+  vestirCorpo(planet, GLB_DO_CORPO[name], cfg.size, (material, cena) => {
+    material.envMapIntensity = envIntensity;
+    if (name === 'Earth') {
+      luzesSoDeNoite(material);
+      const nuvens = novaMalha(cena.getObjectByName('Terra_Nuvens'), cfg.size);
+      nuvens.material.depthWrite = false;
+      planet.add(nuvens);
+      R.planets['EarthClouds'] = nuvens;
     }
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.rotation.x = ringTilt; ring.receiveShadow = true;
-    planet.add(ring);
-    // Uranus has nearly vertical tilt (98°)
-    if (style === 'uranus') ring.rotation.x = 0.3;
+    if (name === 'Saturn') {
+      // Anéis nas proporções reais (do anel D ao anel A), com a faixa radial de transparência
+      const anel = novaMalha(cena.getObjectByName('Saturno_Anel'), cfg.size);
+      anel.material.depthWrite = false;
+      prenderAnel(anel, SATURN_RING_TILT);
+    }
+  });
+
+  // Anéis discretos de Júpiter, Urano e Netuno (os de Saturno vêm do GLB)
+  const faint = cfg.rings && FAINT_RINGS[cfg.ringStyle];
+  if (faint) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(cfg.size * faint.innerMul, cfg.size * faint.outerMul, 128),
+      new THREE.MeshStandardMaterial({
+        color: faint.color,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: faint.opacity,
+        roughness: 0.6,
+        metalness: 0.0,
+        alphaTest: 0.05
+      })
+    );
+    prenderAnel(ring, faint.tilt);
   }
 
-  // Earth clouds
-  if (cfg.clouds) {
-    const cloudMat = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.35, depthWrite: false, roughness: 1.0, metalness: 0.0 });
-    const applyCloud = (t) => { t.colorSpace = THREE.SRGBColorSpace; cloudMat.map = t; cloudMat.alphaMap = t; cloudMat.needsUpdate = true; };
-    const cloud2k = TEX.EarthClouds.replace(/8k_/g, '2k_');
-    const tryCloudRemote = () => loader.load(TEX.EarthClouds, applyCloud, undefined, () => loader.load(cloud2k, applyCloud));
-    const tryCloudLocal2k = () => loader.load(getLocalTexUrl(cloud2k) || cloud2k, applyCloud, undefined, tryCloudRemote);
-    const tryCloudLocalPng = () => { const url = getLocalTexUrlPng(TEX.EarthClouds); if (url) loader.load(url, applyCloud, undefined, tryCloudLocal2k); else tryCloudLocal2k(); };
-    loader.load(getLocalTexUrl(TEX.EarthClouds) || TEX.EarthClouds, applyCloud, undefined, tryCloudLocalPng);
-    const clouds = new THREE.Mesh(new THREE.SphereGeometry(cfg.size * 1.02, 64, 64), cloudMat);
-    planet.add(clouds);
-    R.planets['EarthClouds'] = clouds;
-  }
-
-  // Atmosphere (Fresnel glow) — Earth blue, Venus amber
+  // Atmosfera: halo fino rente ao limbo, aceso do lado do Sol — Terra azul, Vênus âmbar
   if (cfg.atmo) {
-    const atmoCol = cfg.atmoColor ? new THREE.Color(cfg.atmoColor) : new THREE.Color(0.3, 0.6, 1.0);
+    const atmoScale = name === 'Venus' ? 1.06 : 1.08;
     const atmoMat = new THREE.ShaderMaterial({
-      uniforms: { uAtmoColor: { value: atmoCol } },
+      uniforms: {
+        uAtmoColor: { value: cfg.atmoColor ? new THREE.Color(cfg.atmoColor) : new THREE.Color(0.3, 0.6, 1.0) },
+        uLimbo: { value: Math.sqrt(1 - 1 / (atmoScale * atmoScale)) }
+      },
       vertexShader: VERT,
-      fragmentShader: `
-        #include <common>
-        #include <logdepthbuf_pars_fragment>
-        uniform vec3 uAtmoColor;
-        varying vec3 vNormal;
-        varying vec3 vWorldPos;
-        void main() {
-          float f = 1.0 - max(dot(vNormal, normalize(cameraPosition-vWorldPos)), 0.0);
-          f = pow(f, 3.5);
-          gl_FragColor = vec4(uAtmoColor * 1.5, f * 0.75);
-          #include <logdepthbuf_fragment>
-        }
-      `,
-      transparent: true, side: THREE.BackSide, depthWrite: false
+      fragmentShader: ATMO_FRAG,
+      transparent: true, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending
     });
-    const atmoScale = name === 'Venus' ? 1.08 : 1.15;
     const atmo = new THREE.Mesh(new THREE.SphereGeometry(cfg.size * atmoScale, 64, 64), atmoMat);
     atmo.castShadow = false; atmo.receiveShadow = false;
     planet.add(atmo);
@@ -1217,7 +973,7 @@ function createPlanet(scene, loader, name, cfg, R) {
   scene.add(group);
 }
 
-function createNaturalMoons(R, loader) {
+function createNaturalMoons(R) {
   if (!R.moons) R.moons = [];
 
   Object.entries(NATURAL_MOONS).forEach(([planetName, moons]) => {
@@ -1225,49 +981,15 @@ function createNaturalMoons(R, loader) {
     if (!parentPlanet) return;
 
     moons.forEach((moonCfg, i) => {
-      const mat = new THREE.MeshStandardMaterial({
-        color: 0xffffff, // Base white to let texture dominate
-        roughness: moonCfg.rough || 0.8,
-        metalness: 0.05,
-        emissive: new THREE.Color(0x111111),
-        emissiveIntensity: 0.02
-      });
-
-      // Photorealistic Moon Textures (NASA/SSS)
-      const moonTexMap = {
-        'Lua': '8k_moon.jpg',
-        'Io': '2k_jupiter_io.jpg',
-        'Europa': '2k_jupiter_europa.jpg',
-        'Ganymede': '2k_jupiter_ganymede.jpg',
-        'Callisto': '2k_jupiter_callisto.jpg',
-        'Titan': '2k_saturn_titan.jpg',
-        'Enceladus': '2k_saturn_enceladus.jpg',
-        'Mimas': '2k_saturn_mimas.jpg',
-        'Rhea': '2k_saturn_rhea.jpg'
-      };
-
-      if (moonTexMap[moonCfg.name]) {
-        const moonTexUrl = `${SOLAR_SCOPE_8K}${moonTexMap[moonCfg.name]}`;
-        const applyMoon = (t) => { 
-          t.colorSpace = THREE.SRGBColorSpace; 
-          mat.map = t; 
-          mat.color.setHex(0xffffff); // Ensure white base for texture
-          mat.needsUpdate = true; 
-        };
-        loader.load(getLocalTexUrl(moonTexUrl) || moonTexUrl, applyMoon, undefined, () => loader.load(moonTexUrl, applyMoon));
-      } else {
-        // Fallback color for other moons if no specific texture
-        mat.color.setHex(moonCfg.color);
-      }
-
+      // Esfera de espera na cor da lua; as que têm GLB (texturas NASA) são vestidas quando ele chega
       const moonMesh = new THREE.Mesh(
         new THREE.SphereGeometry(moonCfg.size, 32, 32),
-        mat
+        new THREE.MeshStandardMaterial({ color: moonCfg.color, roughness: moonCfg.rough || 0.8, metalness: 0.05 })
       );
       moonMesh.name = moonCfg.name;
       moonMesh.userData = { clickable: true, name: moonCfg.name };
-      moonMesh.castShadow = true;
-      moonMesh.receiveShadow = true;
+      moonMesh.receiveShadow = true; // entra na sombra do planeta, mas não projeta: lua pequena vira bloco no mapa de sombras
+      if (GLB_DO_CORPO[moonCfg.name]) vestirCorpo(moonMesh, GLB_DO_CORPO[moonCfg.name], moonCfg.size);
 
       const label = createLabel(moonCfg.name);
       label.position.y = moonCfg.size + 0.4;
@@ -1294,7 +1016,7 @@ function createNaturalMoons(R, loader) {
   });
 }
 
-function createSatellites(scene, loader, R, satelliteModel = null) {
+function createSatellites(scene, R) {
   const satOrbit = (PLANETS.Earth.orbit + ASTEROID_BELT_INNER) * 0.5;
 
   // Dotted orbit ring (white)
@@ -1324,53 +1046,52 @@ function createSatellites(scene, loader, R, satelliteModel = null) {
   const dotGeo = new THREE.BufferGeometry().setFromPoints(dotPts);
   const dotMat = new THREE.PointsMaterial({
     color: '#FFFFFF',
+    map: STAR_POINT_TEX, // ponto redondo: de perto o ponto sem textura é um quadrado
     size: 0.18,
     sizeAttenuation: true,
     transparent: true,
+    depthWrite: false,
     opacity: 0.9
   });
   const orbitDots = new THREE.Points(dotGeo, dotMat);
   orbitDots.userData.isOrbit = true;
   scene.add(orbitDots);
 
-  // Create each satellite with scientific geometry + PBR
+  // Satélite com nome de lua aparece como a própria lua (GLB do Blender); o Jason-2, como o modelo da NASA
   SATELLITES.forEach((cfg, i) => {
     const a = (i / SATELLITES.length) * Math.PI * 2;
+    const clique = { clickable: true, name: cfg.name, moduleName: cfg.module };
+    const arquivo = GLB_DO_CORPO[cfg.name];
+    const raio = (0.6 + cfg.size) * SATELLITE_SCALE_FACTOR * 0.62; // ocupa o mesmo espaço do satélite de antes
 
-    const sat = satelliteModel ? satelliteModel.clone(true) : createSatelliteModel(cfg);
-    if (satelliteModel) {
-      const baseScale = PLANETS.Mars.size * 0.15;
-      sat.scale.setScalar(baseScale * SATELLITE_SCALE_FACTOR); // 1/3 do tamanho
+    let sat;
+    if (arquivo) {
+      sat = new THREE.Mesh(
+        new THREE.SphereGeometry(raio, 32, 32),
+        new THREE.MeshStandardMaterial({ color: cfg.color, roughness: cfg.rough, metalness: cfg.metal })
+      );
+      sat.receiveShadow = true;
+      vestirCorpo(sat, arquivo, raio);
+    } else {
+      sat = createSatelliteModel(cfg); // peças de espera até o modelo chegar
+      if (cfg.style === 'jason2') {
+        trocarPorModelo(sat, 'jason2', 1.5, clique)
+          .then((modelo) => modelo.traverse((no) => {
+            if (no.isMesh) no.material.envMapIntensity = 1.4;
+          }))
+          .catch((erro) => console.warn('[Jason-2] modelo não carregou:', erro?.message || erro));
+      }
     }
     sat.name = cfg.name;
     sat.position.set(Math.cos(a) * satOrbit, 0, Math.sin(a) * satOrbit);
     sat.rotation.y = Math.random() * Math.PI * 2;
-
-    sat.traverse(child => {
-      if (child.isMesh) {
-        if (!child.geometry.boundingSphere) child.geometry.computeBoundingSphere();
-        child.userData = { clickable: true, name: cfg.name, moduleName: cfg.module };
-        child.castShadow = true;
-        child.receiveShadow = true;
-        const materials = Array.isArray(child.material) ? child.material : [child.material];
-        materials.forEach(mat => {
-          if (mat && (mat.isMeshStandardMaterial || mat.isMeshPhysicalMaterial)) {
-            mat.emissive = new THREE.Color(0xffffff);
-            mat.emissiveIntensity = 0.9;
-            mat.envMapIntensity = 1.4;
-            mat.side = THREE.DoubleSide;
-            mat.needsUpdate = true;
-          }
-        });
-      }
+    sat.traverse((child) => {
+      if (child.isMesh) child.userData = { ...clique };
     });
-
-    const satLight = new THREE.PointLight(0xffffff, 2.0, 14, 2);
-    sat.add(satLight);
 
     // Label above satellite — shows module/API name
     const label = createLabel(cfg.module);
-    label.position.y = satelliteModel ? 1.2 : 0.5 + cfg.size * 2.5;
+    label.position.y = arquivo ? raio + 0.5 : 0.5 + cfg.size * 2.5;
     sat.add(label);
 
     scene.add(sat);
@@ -1391,7 +1112,7 @@ function createAsteroids(scene, R) {
     }),
     count
   );
-  mesh.name = 'AsteroidBelt'; mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.name = 'AsteroidBelt'; mesh.receiveShadow = true; // sem sombra projetada: no mapa de sombras cada pedra virava um bloco escuro nos planetas de fora
   const dummy = new THREE.Object3D(), color = new THREE.Color();
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2;
@@ -1424,12 +1145,11 @@ function createParkerSolarProbe(solarGroup, R) {
   group.position.x = Math.cos(R.parkerAngle) * PARKER_ORBIT_RADIUS;
   group.position.z = Math.sin(R.parkerAngle) * PARKER_ORBIT_RADIUS;
 
-  const gltfLoader = new GLTFLoader();
-  gltfLoader.load(PARKER_SOLAR_PROBE_GLB, (gltf) => {
-    const model = gltf.scene;
+  const montar = (model) => {
     model.traverse((c) => {
       if (c.isMesh) {
-        c.castShadow = true; c.receiveShadow = true;
+        // Sem sombra projetada: colada no Sol, a sombra da sonda abria até cobrir a Terra inteira
+        c.receiveShadow = true;
         c.userData = { clickable: true, name: 'Parker Solar Probe' };
       }
     });
@@ -1439,7 +1159,11 @@ function createParkerSolarProbe(solarGroup, R) {
     const scale = 0.25 / maxDim;
     model.scale.setScalar(scale);
     group.add(model);
-  }, undefined, () => { /* fallback: optional placeholder mesh */ });
+  };
+  // Cópia local otimizada do modelo da NASA; se faltar, busca o original no repositório da NASA
+  carregarGlb('parker')
+    .then((cena) => montar(cena.clone(true)))
+    .catch(() => new GLTFLoader().load(PARKER_SOLAR_PROBE_GLB, (gltf) => montar(gltf.scene), undefined, () => {}));
 
   solarGroup.add(group);
   R.parkerGroup = group;
@@ -1451,7 +1175,7 @@ export default function SolarSystemPhotorealistic() {
   const refs = useRef({
     scene: null, renderer: null, camera: null, controls: null, composer: null,
     clock: new THREE.Clock(), planets: {}, satellites: [], moons: [], sunLayers: {},
-    angles: {}, frameId: null, sunMat: null, coronaMat: null, elapsed: 0,
+    angles: {}, frameId: null, sunMat: null, rings: [], elapsed: 0,
     auroras: [], focusTweens: null, isAnimatingFocus: false, solarGroup: null, outlinePass: null,
     userInteracting: false, initialZoomDone: false, focusTarget: null, hoverMesh: null,
     auroraPanelShown: false, aurora7: null,
@@ -1469,7 +1193,7 @@ export default function SolarSystemPhotorealistic() {
     if (!containerRef.current) return;
     const R = refs.current;
     // Reset mutable refs for re-init
-    R.planets = {}; R.satellites = []; R.moons = []; R.sunLayers = {}; R.angles = {}; R.elapsed = 0; R.auroras = [];
+    R.planets = {}; R.satellites = []; R.moons = []; R.rings = []; R.sunLayers = {}; R.angles = {}; R.elapsed = 0; R.auroras = [];
     R.focusTweens = null; R.isAnimatingFocus = false; R.solarGroup = null; R.dustLayer = null; R.outlinePass = null; R.userInteracting = false; R.initialZoomDone = false;
     R.parkerGroup = null; R.parkerAngle = 0;
     R.aurora7 = null; R.auroraPanelShown = false;
@@ -1515,8 +1239,8 @@ export default function SolarSystemPhotorealistic() {
     container.appendChild(renderer.domElement);
     R.renderer = renderer;
 
-    // Luz principal do Sol — preset NASA Eyes (decay suave)
-    const sunLight = new THREE.PointLight(0xFFF4E0, 2500, 0, 1.5); // Reduzir intensidade da luz do Sol
+    // Luz do Sol sem queda com a distância: Mercúrio não estoura e Netuno não some, como numa foto bem exposta de cada um
+    const sunLight = new THREE.PointLight(0xFFF4E0, 4.5, 0, 0);
     sunLight.position.set(0, 0, 0);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(2048, 2048);
@@ -1552,7 +1276,7 @@ export default function SolarSystemPhotorealistic() {
     composer.addPass(outlinePass);
     // Bloom — preset NASA Eyes: só o Sol brilha (threshold alto)
     // Bloom — Reduzido para não ofuscar planetas, threshold alto para focar no Sol
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.15, 0.4, 0.95);
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.28, 0.5, 0.88);
     composer.addPass(bloomPass);
     composer.addPass(new SMAAPass(w * pr, h * pr));
 
@@ -1648,10 +1372,10 @@ export default function SolarSystemPhotorealistic() {
 
     // Build scene — satellites FIRST, then planets
     createSun(solarGroup, loader, R);
-    createSatellites(solarGroup, loader, R);
-    Object.entries(PLANETS).forEach(([name, cfg]) => createPlanet(solarGroup, loader, name, cfg, R));
+    createSatellites(solarGroup, R);
+    Object.entries(PLANETS).forEach(([name, cfg]) => createPlanet(solarGroup, name, cfg, R));
     createAsteroids(solarGroup, R);
-    createNaturalMoons(R, loader);
+    createNaturalMoons(R);
     createParkerSolarProbe(solarGroup, R);
     // Fora do bloco da Aurora para a desmontagem encerrar os workers do Draco
     let disposed = false;
@@ -1944,7 +1668,7 @@ export default function SolarSystemPhotorealistic() {
         R.dustLayer.rotation.x += delta * 0.0006;
       }
       if (R.sunMat) R.sunMat.uniforms.uTime.value = R.elapsed;
-      if (R.coronaMat) R.coronaMat.uniforms.uTime.value = R.elapsed;
+      posicionarHalo(R, camera);
       if (R.auroras?.length) {
         updateAuroras(R.auroras, delta);
         // Aurora boreal na Terra: visível 60s a cada 7 minutos (420s)
@@ -2038,6 +1762,8 @@ export default function SolarSystemPhotorealistic() {
           p.rotation.y += cfg.rot * timeSpeed * dt;
         }
       });
+      // Anel não gira com o planeta: a inclinação fica parada no espaço
+      R.rings.forEach(({ anel, planeta }) => { anel.rotation.y = -planeta.rotation.y; });
       if (R.moons && R.moons.length) {
         R.moons.forEach(m => {
           m.angle += m.speed * timeSpeed * dt;
@@ -2089,28 +1815,16 @@ export default function SolarSystemPhotorealistic() {
     return () => cancelAnimationFrame(animId);
   }, [isPaused, timeSpeed]);
 
-  // ===== CROSS-SECTION SUN ===== (camadas internas: núcleo 0.15, convectiva 0.32, radiativa 0.52)
+  // ===== CROSS-SECTION SUN ===== a fotosfera perde um quarto e mostra o interior feito no Blender
   useEffect(() => {
     const L = refs.current.sunLayers;
     if (!L.photosphere) return;
-    if (showCrossSectionSun) {
-      L.photosphere.geometry.dispose();
-      L.photosphere.geometry = new THREE.SphereGeometry(SUN_RADIUS, 64, 64, 0, Math.PI * 1.5);
-      ['core', 'radiative', 'convective'].forEach(k => {
-        if (L[k]) {
-          L[k].visible = true;
-          L[k].geometry.dispose();
-          const r = k === 'core' ? SUN_RADIUS * 0.15 : k === 'radiative' ? SUN_RADIUS * 0.52 : SUN_RADIUS * 0.32;
-          L[k].geometry = new THREE.SphereGeometry(r, 48, 48, 0, Math.PI * 1.5);
-        }
-      });
-      if (L.coreGroup) L.coreGroup.visible = true;
-    } else {
-      L.photosphere.geometry.dispose();
-      L.photosphere.geometry = new THREE.SphereGeometry(SUN_RADIUS, 64, 64);
-      ['core', 'radiative', 'convective'].forEach(k => { if (L[k]) L[k].visible = false; });
-      if (L.coreGroup) L.coreGroup.visible = false;
-    }
+    L.photosphere.geometry.dispose();
+    L.photosphere.geometry = showCrossSectionSun
+      ? new THREE.SphereGeometry(SUN_RADIUS, 64, 64, 0, Math.PI * 1.5)
+      : new THREE.SphereGeometry(SUN_RADIUS, 64, 64);
+    if (L.interior) L.interior.visible = showCrossSectionSun;
+    if (L.coreGroup) L.coreGroup.visible = showCrossSectionSun;
   }, [showCrossSectionSun]);
 
   // ===== ÓRBITAS E RÓTULOS =====

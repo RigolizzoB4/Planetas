@@ -183,8 +183,9 @@ npm test -- --watchAll=false
 
 ## 📜 Atribuição
 
-- Texturas planetas (Terra, Júpiter, Saturno) e modelo 3D Parker Solar Probe: [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources) (domínio público / NASA Media Guidelines).
-- Demais texturas e Via Láctea: [Solar System Scope](https://www.solarsystemscope.com) - CC BY 4.0.
+- Mapas das luas e de Plutão e modelos 3D das sondas (Parker Solar Probe, Jason-2, Aurora 7): [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources) (domínio público / NASA Media Guidelines).
+- Fotos do Sol, dos planetas, da Lua, do anel de Saturno e da Via Láctea: [Solar System Scope](https://www.solarsystemscope.com) - CC BY 4.0.
+- Sol, planetas e luas são montados no Blender e exportados em GLB leve: veja [`tools/blender/README.md`](tools/blender/README.md).
 - Inspiração visual: [NASA Eyes](https://science.nasa.gov/eyes/).
 
 ## 📄 Licença

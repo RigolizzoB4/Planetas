@@ -1,0 +1,105 @@
+// Corpos feitos no Blender (tools/blender) e exportados em GLB leve: Meshopt na malha, WebP nas texturas.
+// Cada GLB sai com raio 1; o tamanho na cena continua vindo da configuração de cada corpo.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+
+const PASTA = `${process.env.PUBLIC_URL || ''}/models/corpos`;
+
+// Nome do corpo na cena -> arquivo GLB
+export const GLB_DO_CORPO = {
+  Mercury: 'mercurio', Venus: 'venus', Earth: 'terra', Mars: 'marte', Jupiter: 'jupiter',
+  Saturn: 'saturno', Uranus: 'urano', Neptune: 'netuno', Pluto: 'plutao',
+  Lua: 'lua', Moon: 'lua', Phobos: 'fobos', Deimos: 'deimos', Io: 'io', Europa: 'europa',
+  Ganymede: 'ganimedes', Callisto: 'calisto', Titan: 'tita', Enceladus: 'encelado', Mimas: 'mimas',
+  Rhea: 'reia', Titania: 'titania', Oberon: 'oberon', Miranda: 'miranda', Triton: 'tritao', Charon: 'caronte'
+};
+
+let loader = null;
+const emCarga = new Map();
+
+// Um pedido por arquivo: a mesma lua aparece em volta do planeta e no anel de satélites
+export function carregarGlb(arquivo) {
+  if (!loader) {
+    loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+  }
+  if (!emCarga.has(arquivo)) {
+    const carga = loader.loadAsync(`${PASTA}/${arquivo}.glb`).then((gltf) => {
+      gltf.scene.updateMatrixWorld(true);
+      return gltf.scene;
+    });
+    // Falha de rede não fica guardada: a próxima montagem da cena tenta de novo
+    carga.catch(() => emCarga.delete(arquivo));
+    emCarga.set(arquivo, carga);
+  }
+  return emCarga.get(arquivo);
+}
+
+// A malha comprimida guarda a posição em inteiros, com a escala real no nó: aqui ela volta a ser
+// uma geometria comum, já no raio pedido
+function geometriaNoRaio(malha, raio) {
+  const geometria = malha.geometry.clone();
+  const origem = geometria.getAttribute('position');
+  const posicao = new Float32Array(origem.count * 3);
+  const matriz = new THREE.Matrix4().makeScale(raio, raio, raio).multiply(malha.matrixWorld);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < origem.count; i++) {
+    v.fromBufferAttribute(origem, i).applyMatrix4(matriz).toArray(posicao, i * 3);
+  }
+  geometria.setAttribute('position', new THREE.BufferAttribute(posicao, 3));
+  geometria.computeBoundingBox();
+  geometria.computeBoundingSphere();
+  return geometria;
+}
+
+// Troca a esfera lisa de espera pela malha e pelo material do GLB, na mesma Mesh:
+// nome, clique, rótulo e filhos continuam os mesmos
+function vestirMalha(alvo, fonte, raio) {
+  const materialDeEspera = alvo.material;
+  alvo.geometry.dispose();
+  alvo.geometry = geometriaNoRaio(fonte, raio);
+  alvo.material = fonte.material.clone();
+  materialDeEspera.dispose();
+  return alvo.material;
+}
+
+// Malha nova a partir de uma peça do GLB (nuvens da Terra, anel de Saturno)
+export function novaMalha(fonte, raio) {
+  return new THREE.Mesh(geometriaNoRaio(fonte, raio), fonte.material.clone());
+}
+
+// A peça principal de cada GLB leva o nome do arquivo com inicial maiúscula (terra.glb -> Terra)
+const malhaPrincipal = (cena, arquivo) => cena.getObjectByName(arquivo[0].toUpperCase() + arquivo.slice(1));
+
+// Veste a esfera de espera com o corpo do Blender. Sem o GLB, ela continua na cor lisa.
+export function vestirCorpo(alvo, arquivo, raio, depois) {
+  carregarGlb(arquivo)
+    .then((cena) => {
+      const material = vestirMalha(alvo, malhaPrincipal(cena, arquivo), raio);
+      depois?.(material, cena);
+    })
+    .catch((erro) => console.warn(`[corpos] ${arquivo}.glb não carregou:`, erro?.message || erro));
+}
+
+// Troca as peças de espera de um grupo por um modelo pronto (sondas da NASA), ajustado ao tamanho pedido
+export function trocarPorModelo(grupo, arquivo, tamanho, dadosDeClique) {
+  return carregarGlb(arquivo).then((cena) => {
+    const modelo = cena.clone(true);
+    const caixa = new THREE.Box3().setFromObject(modelo);
+    const fator = tamanho / (Math.max(...caixa.getSize(new THREE.Vector3()).toArray()) || 1);
+    modelo.scale.setScalar(fator);
+    modelo.position.copy(caixa.getCenter(new THREE.Vector3()).multiplyScalar(-fator));
+    modelo.traverse((no) => {
+      if (!no.isMesh) return;
+      no.userData = { ...dadosDeClique };
+      no.receiveShadow = true; // sem sombra projetada: com a luz saindo de um ponto, a sombra de uma sonda cresce até cobrir planetas
+    });
+    grupo.children.filter((filho) => filho.isMesh).forEach((espera) => {
+      grupo.remove(espera);
+      espera.geometry.dispose();
+    });
+    grupo.add(modelo);
+    return modelo;
+  });
+}
