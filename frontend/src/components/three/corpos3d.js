@@ -64,19 +64,20 @@ function vestirMalha(alvo, fonte, raio) {
   return alvo.material;
 }
 
-// Malha nova a partir de uma peça do GLB (nuvens da Terra, anel de Saturno)
+// Malha nova a partir de uma peça do GLB (nuvens da Terra, anéis dos gigantes)
 export function novaMalha(fonte, raio) {
   return new THREE.Mesh(geometriaNoRaio(fonte, raio), fonte.material.clone());
 }
 
-// A peça principal de cada GLB leva o nome do arquivo com inicial maiúscula (terra.glb -> Terra)
-const malhaPrincipal = (cena, arquivo) => cena.getObjectByName(arquivo[0].toUpperCase() + arquivo.slice(1));
+// A peça principal de cada GLB leva o nome do arquivo com inicial maiúscula (terra.glb -> Terra);
+// as outras, o mesmo nome com um sufixo (Terra_Nuvens, Saturno_Anel)
+export const pecaDoGlb = (cena, arquivo, sufixo = '') => cena.getObjectByName(arquivo[0].toUpperCase() + arquivo.slice(1) + sufixo);
 
 // Veste a esfera de espera com o corpo do Blender. Sem o GLB, ela continua na cor lisa.
 export function vestirCorpo(alvo, arquivo, raio, depois) {
   carregarGlb(arquivo)
     .then((cena) => {
-      const material = vestirMalha(alvo, malhaPrincipal(cena, arquivo), raio);
+      const material = vestirMalha(alvo, pecaDoGlb(cena, arquivo), raio);
       depois?.(material, cena);
     })
     .catch((erro) => console.warn(`[corpos] ${arquivo}.glb não carregou:`, erro?.message || erro));

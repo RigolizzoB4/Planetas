@@ -1,7 +1,6 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
-import { gsap } from 'gsap';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass';
@@ -12,7 +11,10 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader';
 import { useSolarSystemStore, findBySceneKey } from '../../store/solarSystemStore';
-import { GLB_DO_CORPO, carregarGlb, vestirCorpo, novaMalha, trocarPorModelo } from './corpos3d';
+import { NOME_PT } from '../../lib/rotulos';
+import { semAnimacao } from '../../lib/tela';
+import { GLB_DO_CORPO, carregarGlb, vestirCorpo, novaMalha, pecaDoGlb, trocarPorModelo } from './corpos3d';
+import { criarFoco, fracaoDaAlturaOcupada } from './foco';
 
 // ==================== GLSL SHADERS ====================
 const VERT = `
@@ -139,6 +141,11 @@ const NEBULA_OVERLAY = `${getBaseUrl()}/textures/nebula_overlay.png`;
 const MILKY_WAY_BAND = `${getBaseUrl()}/textures/milky_way_band.png`;
 
 const SUN_RADIUS = 5.5;
+// Limites do zoom da câmera, em unidades da cena
+const DISTANCIA_MINIMA = 5;
+const DISTANCIA_MAXIMA = 260;
+// Tela em pé (celular) enxerga uma faixa estreita: a câmera recua na mesma proporção, até o limite do zoom
+const recuoParaTelaEmPe = (aspecto, distancia) => Math.min(1 / Math.min(1, aspecto), DISTANCIA_MAXIMA / distancia);
 const GLOBAL_ROTATION_SPEED = 0.008;
 
 // Environment map estilo NASA Eyes (reflexos PBR); Sol no topo, espaço embaixo
@@ -173,10 +180,10 @@ const PLANETS = {
   Venus:   { size: 0.95, orbit: 28,  speed: 0.035, rot: -0.002, color: 0xC4A35A, rough: 0.70, metal: 0.04, envMapIntensity: 0.18, atmo: true, atmoColor: 0xddaa44 },
   Earth:   { size: 1.0,  orbit: 36,  speed: 0.029, rot: 0.02,  color: 0x2E6B9E, rough: 0.55, metal: 0.15, envMapIntensity: 0.35, atmo: true, clouds: true },
   Mars:    { size: 0.53, orbit: 48,  speed: 0.024, rot: 0.018, color: 0xA0522D, rough: 0.90, metal: 0.03, envMapIntensity: 0.15 },
-  Jupiter: { size: 2.8,  orbit: 84,  speed: 0.013, rot: 0.045, color: 0xC4A45A, rough: 0.50, metal: 0.02, envMapIntensity: 0.40, rings: true, ringStyle: 'jupiter' },
-  Saturn:  { size: 2.3,  orbit: 116, speed: 0.0097, rot: 0.038, color: 0xD4C07A, rough: 0.48, metal: 0.02, envMapIntensity: 0.45, rings: true },
-  Uranus:  { size: 1.6,  orbit: 148, speed: 0.0068, rot: -0.03, color: 0x7EC8C8, rough: 0.42, metal: 0.03, envMapIntensity: 0.50, rings: true, ringStyle: 'uranus' },
-  Neptune: { size: 1.5,  orbit: 180, speed: 0.0054, rot: 0.032, color: 0x3366BB, rough: 0.40, metal: 0.03, envMapIntensity: 0.55, rings: true, ringStyle: 'neptune' },
+  Jupiter: { size: 2.8,  orbit: 84,  speed: 0.013, rot: 0.045, color: 0xC4A45A, rough: 0.50, metal: 0.02, envMapIntensity: 0.40 },
+  Saturn:  { size: 2.3,  orbit: 116, speed: 0.0097, rot: 0.038, color: 0xD4C07A, rough: 0.48, metal: 0.02, envMapIntensity: 0.45 },
+  Uranus:  { size: 1.6,  orbit: 148, speed: 0.0068, rot: -0.03, color: 0x7EC8C8, rough: 0.42, metal: 0.03, envMapIntensity: 0.50 },
+  Neptune: { size: 1.5,  orbit: 180, speed: 0.0054, rot: 0.032, color: 0x3366BB, rough: 0.40, metal: 0.03, envMapIntensity: 0.55 },
   Pluto:   { size: 0.18, orbit: 200, speed: 0.004, rot: 0.008, color: 0x9E8E7E, rough: 0.90, metal: 0.02, envMapIntensity: 0.12 }
 };
 
@@ -218,17 +225,18 @@ const SYSTEM_LIMIT_RADIUS = PLANETS.Jupiter.orbit + 20;
 const ASTEROID_BELT_INNER = 60;  // 30 * 2
 const ASTEROID_BELT_OUTER = 76;  // 38 * 2
 
-// ==================== SATELLITE CONFIG (luas + Aurora 7 + Jason-2) ====================
+// ==================== SATELLITE CONFIG (luas + Jason-2) ====================
+// O módulo que cada satélite representa (o texto do rótulo) vem da ficha do corpo, em public/dados/corpos.json
 const SATELLITES = [
-  { name: 'Phobos',    module: 'Auth API',             color: 0x8B7355, size: 0.10, rough: 0.95, metal: 0.05, irregular: true },
-  { name: 'Deimos',    module: 'Payment Gateway',      color: 0x7A6B5A, size: 0.07, rough: 0.95, metal: 0.05, irregular: true },
-  { name: 'Europa',    module: 'Notification Service', color: 0xC4BCA0, size: 0.18, rough: 0.25, metal: 0.05, irregular: false },
-  { name: 'Ganymede',  module: 'Search Engine',        color: 0x9A8B7A, size: 0.22, rough: 0.70, metal: 0.10, irregular: false },
-  { name: 'Callisto',  module: 'Cache Layer',          color: 0x6B5E4F, size: 0.20, rough: 0.85, metal: 0.05, irregular: false },
-  { name: 'Titan',     module: 'Message Queue',        color: 0xE0A848, size: 0.22, rough: 0.45, metal: 0.00, irregular: false },
-  { name: 'Enceladus', module: 'Log Aggregator',       color: 0xDEDEDE, size: 0.10, rough: 0.15, metal: 0.10, irregular: false },
-  { name: 'Moon',      module: 'Config Server',        color: 0xA0A0A0, size: 0.27, rough: 0.90, metal: 0.05, irregular: false },
-  { name: 'Jason-2',   module: 'Altímetro oceânico',   color: 0x1e88e5, size: 0.18, rough: 0.6, metal: 0.4, irregular: false, style: 'jason2' }
+  { name: 'Phobos',    color: 0x8B7355, size: 0.10, rough: 0.95, metal: 0.05, irregular: true },
+  { name: 'Deimos',    color: 0x7A6B5A, size: 0.07, rough: 0.95, metal: 0.05, irregular: true },
+  { name: 'Europa',    color: 0xC4BCA0, size: 0.18, rough: 0.25, metal: 0.05, irregular: false },
+  { name: 'Ganymede',  color: 0x9A8B7A, size: 0.22, rough: 0.70, metal: 0.10, irregular: false },
+  { name: 'Callisto',  color: 0x6B5E4F, size: 0.20, rough: 0.85, metal: 0.05, irregular: false },
+  { name: 'Titan',     color: 0xE0A848, size: 0.22, rough: 0.45, metal: 0.00, irregular: false },
+  { name: 'Enceladus', color: 0xDEDEDE, size: 0.10, rough: 0.15, metal: 0.10, irregular: false },
+  { name: 'Moon',      color: 0xA0A0A0, size: 0.27, rough: 0.90, metal: 0.05, irregular: false },
+  { name: 'Jason-2',   color: 0x1e88e5, size: 0.18, rough: 0.6, metal: 0.4, irregular: false, style: 'jason2' }
 ];
 
 // Textura redonda para estrelas (glow suave, nunca quadrado)
@@ -648,15 +656,13 @@ function createSun(scene, loader, R) {
   R.sunLayers.group = group;
 }
 
-function createLabel(text) {
+// Rótulo de um corpo. Com `ficha`, o texto acompanha a ficha do corpo (o nome ou, nos satélites, o módulo);
+// sem ela, fica o nome em português.
+function createLabel(text, ficha) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   canvas.width = 512;
   canvas.height = 256;
-  ctx.fillStyle = 'white';
-  ctx.font = '60px Arial';
-  ctx.textAlign = 'center';
-  ctx.fillText(text, 256, 140);
   const texture = new THREE.CanvasTexture(canvas);
   const sprite = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false })
@@ -664,7 +670,29 @@ function createLabel(text) {
   sprite.scale.set(2, 1, 1);
   sprite.position.y = 1.2;
   sprite.userData.isLabel = true;
+  sprite.userData.ficha = ficha;
+  sprite.userData.escrever = (texto) => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = 'white';
+    ctx.font = '60px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(texto, 256, 140, 500); // texto comprido encolhe para caber, em vez de cortar nas pontas
+    texture.needsUpdate = true;
+  };
+  sprite.userData.escrever(NOME_PT[text] || text);
   return sprite;
+}
+
+function escreverRotulos(scene, objects) {
+  scene.traverse((no) => {
+    const { ficha, escrever } = no.userData;
+    if (!ficha) return;
+    const registro = findBySceneKey(objects, ficha.chave);
+    const modulo = registro?.customFields?.moduleName;
+    // Módulo que ainda é do modelo inicial aparece na cena com a mesma marca da ficha
+    const texto = ficha.modulo ? modulo && `${modulo}${registro.customFields.exemplo ? ' (exemplo)' : ''}` : registro?.name;
+    escrever(texto || NOME_PT[ficha.chave] || ficha.chave);
+  });
 }
 
 function createStaticConstellations(scene) {
@@ -847,13 +875,13 @@ function luzesSoDeNoite(material) {
   };
 }
 
-// Inclinação dos anéis de Saturno em relação ao plano da órbita (a mesma de antes: 18°)
-const SATURN_RING_TILT = -Math.PI / 10;
-// Anéis discretos dos outros gigantes
-const FAINT_RINGS = {
-  jupiter: { innerMul: 1.15, outerMul: 1.5, color: 0x8B7355, opacity: 0.15, tilt: Math.PI / 2.1 },
-  uranus: { innerMul: 1.4, outerMul: 2.2, color: 0x88AACC, opacity: 0.25, tilt: 0.3 }, // Urano gira quase deitado
-  neptune: { innerMul: 1.3, outerMul: 1.8, color: 0x5566AA, opacity: 0.12, tilt: Math.PI / 2.1 }
+// Inclinação do plano dos anéis em relação ao plano da órbita, em radianos (as mesmas de antes).
+// Os anéis vêm do GLB de cada planeta, feitos no Blender com os raios reais (tools/blender).
+const RING_TILT = {
+  Saturn: -Math.PI / 10, // 18°
+  Jupiter: Math.PI / 2.1 - Math.PI / 2, // 4°
+  Neptune: Math.PI / 2.1 - Math.PI / 2,
+  Uranus: 0.3 - Math.PI / 2 // Urano gira quase deitado: os anéis ficam em pé
 };
 
 function createPlanet(scene, name, cfg, R) {
@@ -890,7 +918,7 @@ function createPlanet(scene, name, cfg, R) {
   R.planets[name] = planet;
 
   // Label above planet
-  const label = createLabel(name);
+  const label = createLabel(name, { chave: name });
   label.position.y = cfg.size + 1.2;
   planet.add(label);
 
@@ -900,7 +928,9 @@ function createPlanet(scene, name, cfg, R) {
     anel.rotation.order = 'YXZ';
     anel.rotation.x = inclinacao;
     anel.receiveShadow = true;
+    anel.material.depthWrite = false;
     planet.add(anel);
+    planet.userData.extensao = anel.geometry.boundingSphere.radius; // até onde o anel vai: a câmera de foco afasta para ele caber
     R.rings.push({ anel, planeta: planet });
   };
 
@@ -913,31 +943,11 @@ function createPlanet(scene, name, cfg, R) {
       planet.add(nuvens);
       R.planets['EarthClouds'] = nuvens;
     }
-    if (name === 'Saturn') {
-      // Anéis nas proporções reais (do anel D ao anel A), com a faixa radial de transparência
-      const anel = novaMalha(cena.getObjectByName('Saturno_Anel'), cfg.size);
-      anel.material.depthWrite = false;
-      prenderAnel(anel, SATURN_RING_TILT);
-    }
+    // Anéis nas proporções reais, com a faixa radial de transparência: Saturno (do anel D ao A) e os anéis
+    // finos de Júpiter, Urano e Netuno
+    const pecaDoAnel = pecaDoGlb(cena, GLB_DO_CORPO[name], '_Anel');
+    if (pecaDoAnel) prenderAnel(novaMalha(pecaDoAnel, cfg.size), RING_TILT[name]);
   });
-
-  // Anéis discretos de Júpiter, Urano e Netuno (os de Saturno vêm do GLB)
-  const faint = cfg.rings && FAINT_RINGS[cfg.ringStyle];
-  if (faint) {
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(cfg.size * faint.innerMul, cfg.size * faint.outerMul, 128),
-      new THREE.MeshStandardMaterial({
-        color: faint.color,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: faint.opacity,
-        roughness: 0.6,
-        metalness: 0.0,
-        alphaTest: 0.05
-      })
-    );
-    prenderAnel(ring, faint.tilt);
-  }
 
   // Atmosfera: halo fino rente ao limbo, aceso do lado do Sol — Terra azul, Vênus âmbar
   if (cfg.atmo) {
@@ -1060,7 +1070,7 @@ function createSatellites(scene, R) {
   // Satélite com nome de lua aparece como a própria lua (GLB do Blender); o Jason-2, como o modelo da NASA
   SATELLITES.forEach((cfg, i) => {
     const a = (i / SATELLITES.length) * Math.PI * 2;
-    const clique = { clickable: true, name: cfg.name, moduleName: cfg.module };
+    const clique = { clickable: true, name: cfg.name };
     const arquivo = GLB_DO_CORPO[cfg.name];
     const raio = (0.6 + cfg.size) * SATELLITE_SCALE_FACTOR * 0.62; // ocupa o mesmo espaço do satélite de antes
 
@@ -1089,13 +1099,13 @@ function createSatellites(scene, R) {
       if (child.isMesh) child.userData = { ...clique };
     });
 
-    // Label above satellite — shows module/API name
-    const label = createLabel(cfg.module);
+    // O rótulo do satélite mostra o módulo que ele representa
+    const label = createLabel(cfg.name, { chave: cfg.name, modulo: true });
     label.position.y = arquivo ? raio + 0.5 : 0.5 + cfg.size * 2.5;
     sat.add(label);
 
     scene.add(sat);
-    R.satellites.push({ mesh: sat, angle: a, orbitRadius: satOrbit });
+    R.satellites.push({ mesh: sat, angle: a, orbitRadius: satOrbit, raio: arquivo ? raio : 0.75 }); // o Jason-2 mede 1,5
   });
 }
 
@@ -1176,13 +1186,16 @@ export default function SolarSystemPhotorealistic() {
     scene: null, renderer: null, camera: null, controls: null, composer: null,
     clock: new THREE.Clock(), planets: {}, satellites: [], moons: [], sunLayers: {},
     angles: {}, frameId: null, sunMat: null, rings: [], elapsed: 0,
-    auroras: [], focusTweens: null, isAnimatingFocus: false, solarGroup: null, outlinePass: null,
-    userInteracting: false, initialZoomDone: false, focusTarget: null, hoverMesh: null,
+    auroras: [], foco: null, solarGroup: null, outlinePass: null,
+    userInteracting: false, initialZoomDone: false,
     auroraPanelShown: false, aurora7: null,
     auroraEngineGlow: null, auroraEngineHalo: null, auroraTrail: [], auroraFallbackBody: null
   });
 
-  const { objects, setSelectedObject, setAuroraPanelOpen, setSceneReady, timeSpeed, isPaused, viewMode, showOrbits, showLabels, showCrossSectionSun, cameraPreset, cameraPresetRequest } = useSolarSystemStore();
+  const { objects, setSelectedObject, setAuroraPanelOpen, setSceneReady, timeSpeed, isPaused, viewMode, showOrbits, showLabels, showCrossSectionSun, cameraPreset, cameraPresetRequest, focoPedido, infoPopupOpen } = useSolarSystemStore();
+  // Pedido de foco já atendido: a cena é montada de novo quando os dados são recarregados e não repete o último
+  const focoAtendido = useRef(focoPedido?.n || 0);
+  const [semWebGL, setSemWebGL] = useState(false);
   refs.current.latestObjects = objects;
   refs.current.latestSetSelectedObject = setSelectedObject;
   refs.current.latestSetAuroraPanelOpen = setAuroraPanelOpen;
@@ -1194,9 +1207,9 @@ export default function SolarSystemPhotorealistic() {
     const R = refs.current;
     // Reset mutable refs for re-init
     R.planets = {}; R.satellites = []; R.moons = []; R.rings = []; R.sunLayers = {}; R.angles = {}; R.elapsed = 0; R.auroras = [];
-    R.focusTweens = null; R.isAnimatingFocus = false; R.solarGroup = null; R.dustLayer = null; R.outlinePass = null; R.userInteracting = false; R.initialZoomDone = false;
+    R.foco = null; R.solarGroup = null; R.dustLayer = null; R.outlinePass = null; R.userInteracting = false; R.initialZoomDone = false;
     R.parkerGroup = null; R.parkerAngle = 0;
-    R.aurora7 = null; R.auroraPanelShown = false;
+    R.aurora7 = null; R.aurora7Pivo = null; R.auroraPanelShown = false;
     R.auroraEngineGlow = null; R.auroraEngineHalo = null; R.auroraTrail = []; R.auroraFallbackBody = null;
     R.comets = null;
     const container = containerRef.current;
@@ -1214,15 +1227,25 @@ export default function SolarSystemPhotorealistic() {
 
     // Camera — lente mais "cinematográfica": FOV menor, profundidade mais comprimida
     const camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 2000);
-    camera.position.set(0, 60, 140);
+    camera.position.set(0, 60, 140).multiplyScalar(recuoParaTelaEmPe(camera.aspect, 152));
     R.camera = camera;
 
     // Renderer - NASA-grade constraints; alpha: false = fundo opaco preto (evita branco no Produção)
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true, powerPreference: 'high-performance',
-      logarithmicDepthBuffer: true, stencil: false,
-      alpha: false
-    });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true, powerPreference: 'high-performance',
+        logarithmicDepthBuffer: true, stencil: false,
+        alpha: false
+      });
+    } catch (erro) {
+      // Sem WebGL (navegador antigo, aceleração desligada): o erro derrubava a página inteira.
+      // Fica o aviso no lugar da cena; a lista e as fichas continuam funcionando.
+      R.scene = null; R.camera = null;
+      setSemWebGL(true);
+      setSceneReady(true);
+      return undefined;
+    }
     renderer.setSize(w, h);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setClearColor(0x000000, 1);
@@ -1334,8 +1357,8 @@ export default function SolarSystemPhotorealistic() {
     controls.target.set(0, 0, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.18;
-    controls.minDistance = 5;
-    controls.maxDistance = 260;
+    controls.minDistance = DISTANCIA_MINIMA;
+    controls.maxDistance = DISTANCIA_MAXIMA;
     controls.enablePan = true;
     controls.screenSpacePanning = true;
     controls.maxPolarAngle = Math.PI;
@@ -1348,16 +1371,10 @@ export default function SolarSystemPhotorealistic() {
       R.userInteracting = true;
       // O gesto do usuário vence a animação de preset em curso
       R.cancelPresetAnim?.();
-      if (R.focusTweens?.length) {
-        R.focusTweens.forEach(t => t.kill());
-      }
-      R.focusTarget = null;
-      R.isAnimatingFocus = false;
-      R.hoverMesh = null;
+      R.foco?.gestoDoUsuario(); // a aproximação para; o corpo em foco continua sendo acompanhado
     };
     const onControlEnd = () => {
       R.userInteracting = false;
-      R.focusTarget = null;
     };
     controls.addEventListener('start', onControlStart);
     controls.addEventListener('end', onControlEnd);
@@ -1380,7 +1397,7 @@ export default function SolarSystemPhotorealistic() {
     // Fora do bloco da Aurora para a desmontagem encerrar os workers do Draco
     let disposed = false;
     const a7DracoLoader = new DRACOLoader();
-    a7DracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+    a7DracoLoader.setDecoderPath(`${process.env.PUBLIC_URL || ''}/draco/`); // cópia local do decodificador que vem com o three
     // ===== AURORA 7 — visual final (sem marcadores de debug) =====
     {
       const earthMesh = R.planets['Earth'];
@@ -1456,6 +1473,14 @@ export default function SolarSystemPhotorealistic() {
             const md = Math.max(...b.getSize(new THREE.Vector3()).toArray()) || 1;
             model.position.sub(b.getCenter(new THREE.Vector3()));
             model.scale.setScalar(1.0 / md);
+            // A centralização acima vem antes da escala, então a cápsula é desenhada fora do centro do grupo
+            // (uns 4,9 abaixo do rótulo). A posição na cena fica como sempre foi; o pivô marca onde a cápsula
+            // está de fato, que é para onde a câmera de foco olha.
+            const pivo = new THREE.Group();
+            pivo.position.copy(b.getCenter(new THREE.Vector3())).multiplyScalar(1 / md - 1);
+            model.position.sub(pivo.position);
+            pivo.add(model);
+            R.aurora7Pivo = pivo;
 
             model.traverse(n => {
               if (!n.isMesh) return;
@@ -1482,7 +1507,7 @@ export default function SolarSystemPhotorealistic() {
               });
             });
 
-            a7Group.add(model);
+            a7Group.add(pivo);
             if (R.auroraFallbackBody) R.auroraFallbackBody.visible = false;
             console.log(`[Aurora 7] ✓ Carregada com sucesso de: ${urls[index]}`);
           },
@@ -1507,7 +1532,7 @@ export default function SolarSystemPhotorealistic() {
       loadAurora7(aurora7Urls);
     }
 
-    // Raycaster — hover: só outline + pointer (não move câmera); clique: popup + approachObject
+    // Raycaster — hover: só outline + pointer (não move câmera); clique: ficha + foco da câmera
     const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 
     const getCollisionBodies = () => {
@@ -1536,89 +1561,76 @@ export default function SolarSystemPhotorealistic() {
       }
     };
 
-    const approachObject = (object) => {
-      if (!object) return;
-      const box = new THREE.Box3().setFromObject(object);
-      const center = box.getCenter(new THREE.Vector3());
-      const size = box.getSize(new THREE.Vector3()).length();
-      const distance = Math.max(size * 2.5, 6);
-      const dir = camera.position.clone().sub(center).normalize();
-      let camEnd = center.clone().add(dir.multiplyScalar(distance));
-      const minY = center.y + size * 0.3;
-      if (camEnd.y < minY) camEnd.y = minY;
-      const bodies = getCollisionBodies();
-      for (const { center: c, radius } of bodies) {
-        if (c.distanceTo(center) < 0.1) continue;
-        const toCam = camEnd.clone().sub(c).normalize();
-        const d = camEnd.distanceTo(c);
-        if (d < radius) {
-          camEnd.copy(c).add(toCam.multiplyScalar(radius));
-        }
-      }
+    // ===== FOCO: a câmera vai até o corpo e passa a acompanhá-lo (Esc, clique no vazio ou um preset soltam) =====
+    let recuo = 1; // quanto mais longe a câmera de foco fica para o corpo caber na parte livre da tela (ver enquadrar)
+    const foco = criarFoco({
+      camera, controls, distanciaMinimaPadrao: DISTANCIA_MINIMA, obstaculos: getCollisionBodies, semAnimacao, recuo: () => recuo
+    });
+    R.foco = foco;
+    const agora = () => performance.now() / 1000;
 
-      if (R.focusTweens?.length) {
-        R.focusTweens.forEach(t => t.kill());
+    // Corpo da cena para cada chave das fichas: é para onde vão os itens da lista e os presets de foco
+    const alvoPorChave = (chave) => {
+      if (chave === 'Sun') return R.sunLayers.photosphere ? { objeto: R.sunLayers.photosphere, raio: SUN_RADIUS } : null;
+      if (PLANETS[chave] && R.planets[chave]) {
+        return { objeto: R.planets[chave], raio: PLANETS[chave].size, extensao: R.planets[chave].userData.extensao };
       }
-      R.isAnimatingFocus = true;
-      R.hoverMesh = null;
-
-      const camTween = gsap.to(camera.position, {
-        x: camEnd.x,
-        y: camEnd.y,
-        z: camEnd.z,
-        duration: 1.8,
-        ease: 'power2.out',
-        onComplete: () => {
-          R.isAnimatingFocus = false;
-          R.hoverMesh = null;
-          R.focusTweens = null;
-        }
-      });
-      const targetTween = gsap.to(controls.target, {
-        x: center.x,
-        y: center.y,
-        z: center.z,
-        duration: 1.8,
-        ease: 'power2.out'
-      });
-      R.focusTweens = [camTween, targetTween];
+      const satelite = R.satellites.find((sat) => sat.mesh.name === chave);
+      if (satelite) return { objeto: satelite.mesh, raio: satelite.raio };
+      if (chave === 'Aurora 7' && R.aurora7) return { objeto: R.aurora7Pivo || R.aurora7, raio: 0.5 };
+      if (chave === 'Parker Solar Probe' && R.parkerGroup) return { objeto: R.parkerGroup, raio: 0.125 };
+      return null;
     };
-
-    const clearFocus = () => {
-      if (R.focusTweens?.length) {
-        R.focusTweens.forEach(t => t.kill());
+    // Peça clicada na cena: o corpo registrado a que ela pertence ou, para as luas em volta dos planetas, a própria malha
+    const alvoDaMalha = (malha) => {
+      const registrado = alvoPorChave(malha.userData.name);
+      for (let no = malha; registrado && no; no = no.parent) {
+        if (no === registrado.objeto) return registrado;
       }
-      R.focusTarget = null;
-      R.isAnimatingFocus = false;
-      R.hoverMesh = null;
-      R.focusTweens = null;
+      if (!malha.geometry.boundingSphere) malha.geometry.computeBoundingSphere();
+      return { objeto: malha, raio: malha.geometry.boundingSphere.radius * malha.getWorldScale(new THREE.Vector3()).x };
+    };
+    const focar = (alvo) => {
+      if (!alvo) return;
+      R.cancelPresetAnim?.();
+      foco.focar(alvo.objeto, alvo, agora());
+    };
+    R.focarPorChave = (chave) => {
+      const alvo = alvoPorChave(chave);
+      if (!alvo) console.warn(`[foco] a cena não tem corpo com a chave "${chave}" (confira o sceneKey em dados/corpos.json)`);
+      focar(alvo);
+    };
+    // Anel de satélites: um satélite por vez, de longe o bastante para aparecerem o rótulo com o módulo e o anel
+    R.focarSatelite = (vez) => {
+      const satelite = R.satellites[(vez + R.satellites.length - 1) % R.satellites.length]; // o primeiro clique vale 1
+      focar({ objeto: satelite.mesh, raio: satelite.raio, distancia: 10 });
     };
 
     let intersected = null;
-
-    const onClick = (e) => {
-      if (!intersected) {
-        clearFocus();
-        return;
-      }
-      const obj = findBySceneKey(R.latestObjects || [], intersected.userData.name);
-      if (obj && R.latestSetSelectedObject) R.latestSetSelectedObject(obj);
-      approachObject(intersected);
-    };
-    const onMove = (e) => {
+    const apontar = (e) => {
       const rect = renderer.domElement.getBoundingClientRect();
       mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       ray.setFromCamera(mouse, camera);
-      intersected = null;
-      for (const hit of ray.intersectObjects(scene.children, true)) {
-        if (hit.object.userData?.clickable) {
-          intersected = hit.object;
-          R.hoverMesh = intersected;
-          break;
-        }
+      intersected = ray.intersectObjects(scene.children, true).find((hit) => hit.object.userData?.clickable)?.object || null;
+    };
+
+    // Soltar o botão depois de girar a cena também dispara "click": só conta o clique que não arrastou
+    let apertouEm = null;
+    const onPointerDown = (e) => { apertouEm = { x: e.clientX, y: e.clientY }; };
+    const onClick = (e) => {
+      if (apertouEm && Math.hypot(e.clientX - apertouEm.x, e.clientY - apertouEm.y) > 6) return;
+      apontar(e); // no toque não há movimento do mouse antes do clique
+      if (!intersected) {
+        foco.soltar();
+        return;
       }
-      if (!intersected) R.hoverMesh = null;
+      const obj = findBySceneKey(R.latestObjects || [], intersected.userData.name);
+      if (obj && R.latestSetSelectedObject) R.latestSetSelectedObject(obj);
+      focar(alvoDaMalha(intersected));
+    };
+    const onMove = (e) => {
+      apontar(e);
       if (R.outlinePass) {
         R.outlinePass.selectedObjects = intersected ? [intersected] : [];
       }
@@ -1626,9 +1638,10 @@ export default function SolarSystemPhotorealistic() {
     };
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
-        clearFocus();
+        foco.soltar();
       }
     };
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('click', onClick);
     renderer.domElement.addEventListener('mousemove', onMove);
     window.addEventListener('keydown', onKeyDown);
@@ -1644,9 +1657,42 @@ export default function SolarSystemPhotorealistic() {
       renderer.setSize(nw, nh); composer.setSize(nw, nh);
       renderer.setClearColor(0x000000, 1);
       renderer.domElement.style.backgroundColor = '#000000';
+      R.enquadrar();
     };
     const resizeObserver = new ResizeObserver(onResize);
     resizeObserver.observe(container);
+
+    // Com a ficha aberta, a imagem desliza para o meio da cena cair na parte livre: a faixa acima da ficha
+    // (celular, folha embaixo) ou a faixa à esquerda dela (computador e tablet), a que for maior.
+    // Em fração do tamanho da cena. offsetTop e offsetLeft não contam a animação de entrada da ficha.
+    const desvio = new THREE.Vector2(), desviado = new THREE.Vector2();
+    R.enquadrar = () => {
+      desvio.set(0, 0);
+      const cena = container.getBoundingClientRect();
+      if (!cena.width || !cena.height) return; // cena ainda sem tamanho: as contas abaixo não teriam resultado
+      const livre = { largura: cena.width, altura: cena.height };
+      const ficha = document.querySelector('[data-ficha]');
+      if (ficha) {
+        const acima = Math.max(0, ficha.offsetTop - cena.top);
+        const aEsquerda = Math.max(0, ficha.offsetLeft - cena.left);
+        if (acima * cena.width > aEsquerda * cena.height) livre.altura = acima;
+        else livre.largura = aEsquerda;
+        desvio.set((cena.width - livre.largura) / 2 / cena.width, (cena.height - livre.altura) / 2 / cena.height);
+      }
+      // O corpo em foco cabe em 60% do lado menor da parte livre; com a ficha cobrindo quase tudo, para em 4 vezes
+      const paraCaber = fracaoDaAlturaOcupada(camera) * cena.height / (0.6 * Math.min(livre.largura, livre.altura));
+      recuo = Math.min(Math.max(paraCaber, 1), 4);
+    };
+    R.enquadrar();
+    const desviarImagem = (delta) => {
+      if (desviado.equals(desvio)) return;
+      if (semAnimacao() || desviado.distanceTo(desvio) < 0.002) desviado.copy(desvio);
+      else desviado.lerp(desvio, Math.min(1, delta * 10));
+      // setViewOffset refaz a proporção da câmera a partir da largura e da altura cheias: vão na proporção atual
+      const { aspect } = camera;
+      if (desviado.lengthSq()) camera.setViewOffset(aspect, 1, desviado.x * aspect, desviado.y, aspect, 1);
+      else camera.clearViewOffset();
+    };
 
     // Render loop
     let firstFrameFired = false;
@@ -1658,11 +1704,13 @@ export default function SolarSystemPhotorealistic() {
         firstFrameFired = true;
         setSceneReady(true);
       }
-      controls.update();
       // A rotação do grupo move os planetas na tela: para junto com a pausa
       if (R.solarGroup && !R.latestIsPaused) {
         R.solarGroup.rotation.y += delta * GLOBAL_ROTATION_SPEED;
       }
+      foco.atualizar(agora()); // depois do giro do grupo: a câmera acompanha o corpo onde ele será desenhado neste quadro
+      desviarImagem(delta);
+      controls.update();
       if (R.dustLayer) {
         R.dustLayer.rotation.y += delta * 0.002;
         R.dustLayer.rotation.x += delta * 0.0006;
@@ -1702,6 +1750,7 @@ export default function SolarSystemPhotorealistic() {
       window.removeEventListener('keydown', onKeyDown);
       controls.removeEventListener('start', onControlStart);
       controls.removeEventListener('end', onControlEnd);
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('click', onClick);
       renderer.domElement.removeEventListener('mousemove', onMove);
       cancelAnimationFrame(R.frameId);
@@ -1837,6 +1886,23 @@ export default function SolarSystemPhotorealistic() {
     });
   }, [showOrbits, showLabels]);
 
+  // Os rótulos acompanham as fichas: nome do corpo e, nos satélites, o módulo
+  useEffect(() => {
+    if (refs.current.scene) escreverRotulos(refs.current.scene, objects);
+  }, [objects]);
+
+  // Item escolhido na lista: a câmera vai até o corpo
+  useEffect(() => {
+    if (!focoPedido || focoPedido.n === focoAtendido.current) return;
+    focoAtendido.current = focoPedido.n;
+    refs.current.focarPorChave?.(focoPedido.chave);
+  }, [focoPedido]);
+
+  // A ficha abriu ou fechou: confere se ela cobre o meio da cena
+  useEffect(() => {
+    refs.current.enquadrar?.();
+  }, [infoPopupOpen]);
+
   // ===== CAMERA PRESETS =====
   useEffect(() => {
     const R = refs.current;
@@ -1851,27 +1917,37 @@ export default function SolarSystemPhotorealistic() {
     const { controls } = R;
     const polarLimit = viewMode === '2D' ? 0.1 : Math.PI;
     controls.maxPolarAngle = Math.PI;
+    // A Terra, a Aurora 7 e os satélites do anel andam: o preset vai até onde eles estão agora e passa a
+    // acompanhá-los. No anel, cada clique no botão leva ao satélite seguinte.
+    const corpoDoPreset = { 'Earth Focus': 'Earth', 'Aurora Focus': 'Aurora 7' }[cameraPreset];
+    if (viewMode === '3D' && (corpoDoPreset || cameraPreset === 'Satellite Ring')) {
+      // O cancelamento do preset anterior já rodou na limpeza do efeito; guardado, ele prenderia a câmera na
+      // vista de cima ao voltar do 2D
+      R.cancelPresetAnim = null;
+      if (corpoDoPreset) R.focarPorChave?.(corpoDoPreset);
+      else R.focarSatelite?.(cameraPresetRequest);
+      return undefined;
+    }
     const presets = {
       'Overview': { pos: [0, 50, 120], target: [0, 0, 0] },
       'Sun Focus': { pos: [0, 15, 35], target: [0, 0, 0] },
-      'Earth Focus': { pos: [25, 10, 25], target: [18, 0, 0] },
-      'Aurora Focus': { pos: [0, 10, PLANETS.Earth.orbit + 20], target: [0, 0, PLANETS.Earth.orbit + 10] },
-      'Satellite Ring': { pos: [18, 8, 18], target: [12, 0, 0] },
       // Vista de cima: mais afastada para caber o sistema inteiro (órbitas 2x)
       'Top View': { pos: [0, 260, 1], target: [0, 0, 0] },
       'Olho de Deus': { pos: [0, 180, 0.01], target: [0, 0, 0] }
     };
     const preset = viewMode === '2D' ? presets['Top View'] : (presets[cameraPreset] || presets['Overview']);
-    // Um foco em planeta ainda em curso levaria a câmera para longe do preset
-    R.focusTweens?.forEach((t) => t.kill());
-    R.focusTweens = null;
-    R.isAnimatingFocus = false;
+    // O preset solta o corpo que a câmera estava acompanhando e devolve o zoom mínimo da cena
+    R.foco?.soltar();
+    controls.minDistance = DISTANCIA_MINIMA;
     const startPos = R.camera.position.clone();
-    const endPos = new THREE.Vector3(...preset.pos);
+    const alvo = new THREE.Vector3(...preset.target);
+    const ateOAlvo = new THREE.Vector3(...preset.pos).sub(alvo);
+    const endPos = alvo.clone().addScaledVector(ateOAlvo, recuoParaTelaEmPe(R.camera.aspect, ateOAlvo.length()));
     const startTime = performance.now();
+    const duracao = semAnimacao() ? 0 : 1000;
     let frame;
     const anim = () => {
-      const t = Math.min((performance.now() - startTime) / 1000, 1);
+      const t = duracao ? Math.min((performance.now() - startTime) / duracao, 1) : 1;
       const e = 1 - Math.pow(1 - t, 3);
       R.camera.position.lerpVectors(startPos, endPos, e);
       controls.target.set(...preset.target);
@@ -1898,6 +1974,15 @@ export default function SolarSystemPhotorealistic() {
           zIndex: 0
         }}
       />
+      {semWebGL && (
+        <p
+          role="alert"
+          data-testid="aviso-sem-webgl"
+          style={{ position: 'absolute', inset: 0, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem', textAlign: 'center', color: '#B8B8B8' }}
+        >
+          Este navegador não conseguiu abrir a cena 3D (WebGL desligado ou sem suporte). A lista de corpos e as fichas continuam funcionando.
+        </p>
+      )}
       <div
         ref={containerRef}
         data-testid="solar-system-canvas"

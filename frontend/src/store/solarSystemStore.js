@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { telaPequena } from '../lib/tela';
 
 export const API_URL = process.env.REACT_APP_BACKEND_URL || '';
 
@@ -8,86 +9,16 @@ export const findBySceneKey = (objects, key) =>
   objects.find((o) => o.sceneKey === key)
   || objects.find((o) => !o.sceneKey && o.name === key);
 
-// Dados padrão quando a API não está disponível (espelha o seed do backend)
-function getDefaultObjects() {
-  const now = new Date().toISOString();
-  const base = (name, type, orbitRadius, orbitSpeed, scale, rotationSpeed, description, moduleName) => ({
-    id: `default-${name.toLowerCase()}`,
-    name,
-    type,
-    description: description || `${name} - dado padrão.`,
-    customFields: { moduleName: moduleName || name, endpoints: [], apiType: 'REST', status: 'active' },
-    orbitRadius,
-    orbitSpeed,
-    scale,
-    rotationSpeed: rotationSpeed ?? 0.01,
-    lastModified: now,
-    version: 1
-  });
-  const sun = {
-    id: 'default-sun',
-    name: 'Sun',
-    type: 'sun',
-    description: 'O centro do nosso sistema solar.',
-    customFields: { moduleName: 'ERP Core', endpoints: [], apiType: 'REST', status: 'active' },
-    position: { x: 0, y: 0, z: 0 },
-    scale: 5.0,
-    rotationSpeed: 0.001,
-    lastModified: now,
-    version: 1
-  };
-  const planets = [
-    base('Mercury', 'planet', 8, 0.02, 0.4, 0.01, 'Planeta mais próximo do Sol.', 'Fast Access'),
-    base('Venus', 'planet', 12, 0.015, 0.9, 0.008, 'Segundo planeta do Sol.', 'Processing'),
-    base('Earth', 'planet', 16, 0.01, 1.0, 0.02, 'Nosso planeta natal.', 'User Interface'),
-    base('Mars', 'planet', 22, 0.008, 0.5, 0.019, 'O planeta vermelho.', 'Analytics'),
-    base('Jupiter', 'planet', 35, 0.004, 2.5, 0.04, 'O maior planeta.', 'Data Warehouse'),
-    base('Saturn', 'planet', 50, 0.003, 2.0, 0.038, 'Planeta dos anéis.', 'Integration Hub'),
-    base('Uranus', 'planet', 65, 0.002, 1.5, 0.03, 'Planeta azul-esverdeado.', 'Backup'),
-    base('Neptune', 'planet', 80, 0.001, 1.4, 0.032, 'Planeta mais distante.', 'Archive'),
-    base('Pluto', 'planet', 100, 0.004, 0.18, 0.008, 'Planeta anão; New Horizons.', 'Archive')
-  ];
-  // Satélites com módulos alinhados ao Emergent (stack de tecnologia)
-  const satelliteModules = [
-    { name: 'Phobos', moduleName: 'Auth API' },
-    { name: 'Deimos', moduleName: 'Payment Gateway' },
-    { name: 'Europa', moduleName: 'Notification Service' },
-    { name: 'Ganymede', moduleName: 'Search Engine' },
-    { name: 'Callisto', moduleName: 'Cache Layer' },
-    { name: 'Titan', moduleName: 'Message Queue' },
-    { name: 'Enceladus', moduleName: 'Log Aggregator' },
-    { name: 'Moon', moduleName: 'Config Server' },
-    { name: 'Aurora 7', moduleName: 'Nave B4 ERD-FX' },
-    { name: 'Jason-2', moduleName: 'Altímetro oceânico' }
-  ];
-  const satellites = satelliteModules.map(({ name, moduleName }) => ({
-    id: `default-sat-${name.toLowerCase().replace(/\s/g, '-')}`,
-    name,
-    type: 'satellite',
-    description: `${name} - ${moduleName} (dado padrão).`,
-    customFields: { moduleName, endpoints: [], apiType: 'REST', status: 'active' },
-    orbitRadius: 10,
-    orbitSpeed: 0.025,
-    scale: 0.12,
-    position: { x: 0, y: 0, z: 0 },
-    lastModified: now,
-    version: 1
-  }));
-  const parker = {
-    id: 'default-parker-solar-probe',
-    name: 'Parker Solar Probe',
-    type: 'satellite',
-    description: 'Sonda da NASA que “toca” o Sol. Estuda a coroa solar e o vento solar. Lançada em 2018.',
-    customFields: { moduleName: 'Parker Solar Probe', endpoints: [], apiType: 'REST', status: 'active' },
-    orbitRadius: 6,
-    orbitSpeed: 0.04,
-    scale: 0.25,
-    position: { x: 0, y: 0, z: 0 },
-    lastModified: now,
-    version: 1
-  };
-  return [sun, ...planets, ...satellites, parker];
-}
+// Sem backend, os corpos vêm deste arquivo do próprio site. É nele que se troca nome, descrição e módulo.
+export const DADOS_URL = `${process.env.PUBLIC_URL || ''}/dados/corpos.json`;
+
+const lerArquivoDeDados = async () => {
+  const response = await fetch(DADOS_URL);
+  if (!response.ok) throw new Error(`${DADOS_URL} respondeu ${response.status}`);
+  const { corpos } = (await response.json()) || {};
+  if (!Array.isArray(corpos)) throw new Error(`${DADOS_URL} não traz a lista "corpos"`);
+  return corpos;
+};
 
 export const useSolarSystemStore = create((set, get) => ({
   // Scene objects
@@ -112,15 +43,19 @@ export const useSolarSystemStore = create((set, get) => ({
   cameraPreset: 'Overview',
   // Muda a cada clique: reaplicar o preset já destacado também move a câmera
   cameraPresetRequest: 0,
+  // Corpo que a lista pediu para a câmera ir buscar: { chave, n }. O n muda a cada clique, mesmo no mesmo item
+  focoPedido: null,
 
   // UI state
-  sidebarOpen: true,
+  sidebarOpen: !telaPequena(), // no celular a lista começa fechada: aberta, ela cobre a cena
   infoPopupOpen: false,
   auroraPanelOpen: false,
   isLoading: true,
   error: null,
-  /** true quando os dados vêm do fallback (API indisponível) */
+  /** true quando a API configurada não respondeu e a tela mostra o arquivo de dados no lugar */
   useOfflineFallback: false,
+  /** true quando os dados vieram do arquivo do site: não há backend onde gravar, a ficha não oferece edição */
+  somenteLeitura: false,
   /** true after Three.js renders its first frame */
   sceneReady: false,
   
@@ -135,6 +70,13 @@ export const useSolarSystemStore = create((set, get) => ({
     infoPopupOpen: object !== null 
   }),
   
+  // Clique na lista: abre a ficha e manda a câmera até o corpo
+  focarObjeto: (object) => set((state) => ({
+    selectedObject: object,
+    infoPopupOpen: true,
+    focoPedido: { chave: object.sceneKey || object.name, n: (state.focoPedido?.n || 0) + 1 }
+  })),
+
   setHoveredObject: (object) => set({ hoveredObject: object }),
   
   setTimeSpeed: (speed) => set({ timeSpeed: speed }),
@@ -171,34 +113,34 @@ export const useSolarSystemStore = create((set, get) => ({
   setUseOfflineFallback: (value) => set({ useOfflineFallback: value }),
   setSceneReady: (ready) => set({ sceneReady: ready }),
 
-  /** Carrega dados padrão e limpa erro (para exibir a cena sem backend). */
-  useDefaultData: () => set({
-    objects: getDefaultObjects(),
-    error: null,
-    isLoading: false,
-    useOfflineFallback: true
-  }),
-
   // API Actions
   fetchObjects: async () => {
-    set({ isLoading: true, error: null, useOfflineFallback: false });
+    // A ficha aberta fecha: o registro dela pode ter vindo do arquivo e a nova lista vir da API, com outros ids
+    set({ isLoading: true, error: null, useOfflineFallback: false, selectedObject: null, infoPopupOpen: false });
+    let apiFalhou = false;
+    if (API_URL) {
+      try {
+        const response = await fetch(`${API_URL}/api/objects`);
+        if (!response.ok) throw new Error('Failed to fetch objects');
+        set({ objects: await response.json(), isLoading: false, somenteLeitura: false });
+        return;
+      } catch (error) {
+        console.warn('API indisponível, usando o arquivo de dados:', error.message);
+        apiFalhou = true;
+      }
+    }
+    // Sem backend, ou com a API fora do ar (aí com o aviso na tela): os corpos vêm do arquivo do site
     try {
-      const response = await fetch(`${API_URL}/api/objects`);
-      if (!response.ok) throw new Error('Failed to fetch objects');
-      const data = await response.json();
-      set({ objects: data, isLoading: false });
+      set({ objects: await lerArquivoDeDados(), isLoading: false, somenteLeitura: true, useOfflineFallback: apiFalhou });
     } catch (error) {
-      console.warn('API indisponível, usando dados padrão:', error.message);
-      set({
-        objects: getDefaultObjects(),
-        error: null,
-        isLoading: false,
-        useOfflineFallback: true
-      });
+      console.error('Dados do sistema solar não carregaram:', error);
+      set({ objects: [], isLoading: false, error: 'Não foi possível carregar os dados do sistema solar.' });
     }
   },
-  
+
+  // A cena salva (manifesto) só existe no backend
   fetchScene: async () => {
+    if (!API_URL) return;
     try {
       const response = await fetch(`${API_URL}/api/scene`);
       if (!response.ok) throw new Error('Failed to fetch scene');

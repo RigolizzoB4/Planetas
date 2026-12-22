@@ -18,6 +18,7 @@ import { ScrollArea } from './scroll-area';
 import { Separator } from './separator';
 import { useSolarSystemStore } from '../../store/solarSystemStore';
 import { cn } from '../../lib/utils';
+import { TIPO_PT, STATUS_PT } from '../../lib/rotulos';
 import { toast } from 'sonner';
 
 const toForm = (obj) => ({
@@ -49,7 +50,8 @@ export default function InfoPopup() {
     infoPopupOpen, 
     closeInfoPopup,
     updateObject,
-    uploadImage
+    uploadImage,
+    somenteLeitura
   } = useSolarSystemStore();
   
   const [isEditing, setIsEditing] = useState(false);
@@ -58,6 +60,8 @@ export default function InfoPopup() {
   const [isUploading, setIsUploading] = useState(false);
   const [formData, setFormData] = useState(() => toForm({}));
   const [newEndpoint, setNewEndpoint] = useState('');
+  // Endereço da foto que não carregou: no lugar dela entra o desenho de reserva
+  const [fotoQuebrada, setFotoQuebrada] = useState(null);
   const dialogRef = useRef(null);
   // Muda a cada upload, Cancelar ou troca de objeto: só o upload mais recente da edição em curso entra na ficha.
   const editSession = useRef(0);
@@ -163,22 +167,24 @@ export default function InfoPopup() {
     }
   };
 
+  // Miniaturas do Wikimedia Commons. Ele só serve larguras fixas (330 é uma delas; 320 responde erro 400)
   const planetImages = {
-    Sun: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/The_Sun_by_the_Atmospheric_Imaging_Assembly_of_NASA%27s_Solar_Dynamics_Observatory_-_20100819.jpg/320px-The_Sun_by_the_Atmospheric_Imaging_Assembly_of_NASA%27s_Solar_Dynamics_Observatory_-_20100819.jpg',
-    Mercury: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Mercury_in_true_color.jpg/320px-Mercury_in_true_color.jpg',
-    Venus: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/Venus_from_Mariner_10.jpg/320px-Venus_from_Mariner_10.jpg',
-    Earth: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/The_Blue_Marble_%28remastered%29.jpg/320px-The_Blue_Marble_%28remastered%29.jpg',
-    Mars: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/02/OSIRIS_Mars_true_color.jpg/320px-OSIRIS_Mars_true_color.jpg',
-    Jupiter: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Jupiter_New_Horizons.jpg/320px-Jupiter_New_Horizons.jpg',
-    Saturn: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/Saturn_during_Equinox.jpg/320px-Saturn_during_Equinox.jpg',
-    Uranus: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/Uranus2.jpg/320px-Uranus2.jpg',
-    Neptune: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/Neptune_Full.jpg/320px-Neptune_Full.jpg'
+    Sun: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/The_Sun_by_the_Atmospheric_Imaging_Assembly_of_NASA%27s_Solar_Dynamics_Observatory_-_20100819.jpg/330px-The_Sun_by_the_Atmospheric_Imaging_Assembly_of_NASA%27s_Solar_Dynamics_Observatory_-_20100819.jpg',
+    Mercury: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Mercury_in_true_color.jpg/330px-Mercury_in_true_color.jpg',
+    Venus: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/Venus_from_Mariner_10.jpg/330px-Venus_from_Mariner_10.jpg',
+    Earth: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/The_Blue_Marble_%28remastered%29.jpg/330px-The_Blue_Marble_%28remastered%29.jpg',
+    Mars: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/02/OSIRIS_Mars_true_color.jpg/330px-OSIRIS_Mars_true_color.jpg',
+    Jupiter: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Jupiter_New_Horizons.jpg/330px-Jupiter_New_Horizons.jpg',
+    Saturn: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/Saturn_during_Equinox.jpg/330px-Saturn_during_Equinox.jpg',
+    Uranus: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/Uranus2.jpg/330px-Uranus2.jpg',
+    Neptune: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/Neptune_Full.jpg/330px-Neptune_Full.jpg'
   };
 
   const apiBaseUrl = process.env.REACT_APP_BACKEND_URL || '';
   const displayImage = formData.imageUrl
     ? (formData.imageUrl.startsWith('/') ? `${apiBaseUrl}${formData.imageUrl}` : formData.imageUrl)
-    : (planetImages[selectedObject.name] || null);
+    : (planetImages[selectedObject.sceneKey || selectedObject.name] || null);
+  const campos = selectedObject.customFields || {};
 
   return (
     <div
@@ -186,7 +192,9 @@ export default function InfoPopup() {
       role="dialog"
       aria-label={selectedObject.name}
       tabIndex={-1}
-      className="fixed right-4 top-20 bottom-20 w-96 z-50 animate-slide-in"
+      data-ficha
+      // No celular a ficha é uma folha na parte de baixo, acima dos controles: a cena continua visível em cima
+      className="fixed left-2 right-2 bottom-36 h-[44vh] sm:left-auto sm:right-4 sm:top-20 sm:bottom-20 sm:w-96 sm:h-auto z-50 animate-slide-in"
     >
       <div className="glass-panel h-full flex flex-col overflow-hidden">
         {/* Header */}
@@ -228,7 +236,7 @@ export default function InfoPopup() {
                   <Check className="w-4 h-4" style={{ color: '#F3AE3E' }} />
                 )}
               </Button>
-            ) : (
+            ) : !somenteLeitura && (
               <Button 
                 variant="ghost" 
                 size="icon"
@@ -255,12 +263,13 @@ export default function InfoPopup() {
         <ScrollArea className="flex-1 custom-scrollbar" viewportProps={{ tabIndex: 0 }}>
           <div className="p-4 space-y-4">
             {/* Image */}
-            <div className="relative aspect-video rounded-lg overflow-hidden bg-muted/30">
-              {displayImage ? (
+            <div className="relative aspect-[3/1] sm:aspect-video rounded-lg overflow-hidden bg-muted/30">
+              {displayImage && displayImage !== fotoQuebrada ? (
                 <img 
                   src={displayImage} 
                   alt={selectedObject.name}
                   className="w-full h-full object-cover"
+                  onError={() => setFotoQuebrada(displayImage)}
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center">
@@ -286,8 +295,8 @@ export default function InfoPopup() {
             
             {/* Type Badge */}
             <div className="flex items-center gap-2">
-              <Badge variant="outline" className="capitalize">
-                {selectedObject.type}
+              <Badge variant="outline">
+                {TIPO_PT[selectedObject.type] || selectedObject.type}
               </Badge>
               {selectedObject.customFields?.status && (
                 <Badge 
@@ -298,7 +307,7 @@ export default function InfoPopup() {
                       : 'bg-[#818181]/20 text-[#818181] border-[#818181]/30'
                   )}
                 >
-                  {selectedObject.customFields.status}
+                  {STATUS_PT[selectedObject.customFields.status] || selectedObject.customFields.status}
                 </Badge>
               )}
               {selectedObject.version && (
@@ -347,13 +356,24 @@ export default function InfoPopup() {
                     className="mt-1 h-8 bg-muted/50"
                   />
                 ) : (
-                  <p className="mt-1 text-sm font-medium">
-                    {selectedObject.customFields?.moduleName || '-'}
-                  </p>
+                  <div className="mt-1 text-sm font-medium flex items-center gap-2">
+                    {campos.moduleName || '-'}
+                    {campos.exemplo && (
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] font-normal text-muted-foreground"
+                        title="Nome ilustrativo: a lista real de módulos da B4 ainda não foi informada."
+                        data-testid="modulo-exemplo"
+                      >
+                        exemplo
+                      </Badge>
+                    )}
+                  </div>
                 )}
               </div>
               
-              {/* API Type */}
+              {/* API Type: sem valor, só aparece para quem está editando */}
+              {(isEditing || campos.apiType) && (
               <div>
                 <label className="text-xs text-muted-foreground">Tipo de API</label>
                 {isEditing ? (
@@ -365,12 +385,14 @@ export default function InfoPopup() {
                   />
                 ) : (
                   <p className="mt-1 text-sm">
-                    {selectedObject.customFields?.apiType || '-'}
+                    {campos.apiType}
                   </p>
                 )}
               </div>
+              )}
               
               {/* Endpoints */}
+              {(isEditing || formData.customFields.endpoints.length > 0) && (
               <div>
                 <label className="text-xs text-muted-foreground flex items-center gap-1">
                   <ExternalLink className="w-3 h-3" />
@@ -415,13 +437,13 @@ export default function InfoPopup() {
                   )}
                 </div>
               </div>
+              )}
             </div>
-            
-            <Separator className="bg-border/30" />
             
             {/* Orbital Parameters */}
             {selectedObject.orbitRadius && (
               <div className="space-y-2">
+                <Separator className="bg-border/30" />
                 <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   Parâmetros Orbitais
                 </h3>

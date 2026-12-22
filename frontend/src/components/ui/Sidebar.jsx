@@ -5,6 +5,8 @@ import { ScrollArea } from "./scroll-area";
 import { Badge } from "./badge";
 import { useSolarSystemStore } from "../../store/solarSystemStore";
 import { cn } from "../../lib/utils";
+import { TIPO_PT } from "../../lib/rotulos";
+import { telaPequena } from "../../lib/tela";
 
 const typeIcons = {
   sun: <Sparkles className="w-4 h-4" style={{ color: '#F3AE3E' }} />,
@@ -23,8 +25,15 @@ const typeBadgeStyle = {
 export default function Sidebar() {
   const {
     sidebarOpen, searchQuery, setSearchQuery,
-    selectedObject, setSelectedObject, objects
+    selectedObject, focarObjeto, toggleSidebar, objects
   } = useSolarSystemStore();
+
+  // Clicar num item abre a ficha e leva a câmera até o corpo; no celular a gaveta fecha para a cena aparecer
+  const escolher = (obj) => {
+    focarObjeto(obj);
+    if (telaPequena()) toggleSidebar();
+  };
+  const temModuloDeExemplo = objects.some((obj) => obj.customFields?.exemplo);
 
   const groupedObjects = React.useMemo(() => {
     const query = (searchQuery || '').toLowerCase();
@@ -46,7 +55,8 @@ export default function Sidebar() {
   return (
     <aside
       data-testid="sidebar"
-      className="fixed left-0 top-14 bottom-0 w-72 glass-panel border-r border-border/30 z-40 animate-slide-in"
+      // No celular a gaveta fica por cima da barra de controles, que senão cobriria o fim da lista
+      className="fixed left-0 top-14 bottom-0 w-72 max-w-[85vw] glass-panel border-r border-border/30 z-50 md:z-40 animate-slide-in"
     >
       <div className="flex flex-col h-full">
         <div className="p-4 border-b border-border/30">
@@ -65,18 +75,23 @@ export default function Sidebar() {
         <ScrollArea className="flex-1 custom-scrollbar">
           <div className="p-4 space-y-6">
             {groupedObjects.sun.length > 0 && (
-              <ObjectGroup title="Estrela Central" objects={groupedObjects.sun} selectedObject={selectedObject} setSelectedObject={setSelectedObject} />
+              <ObjectGroup title="Estrela Central" objects={groupedObjects.sun} selectedObject={selectedObject} escolher={escolher} />
             )}
             {groupedObjects.satellite.length > 0 && (
-              <ObjectGroup title={"Sat\u00e9lites"} objects={groupedObjects.satellite} selectedObject={selectedObject} setSelectedObject={setSelectedObject} />
+              <ObjectGroup title={"Sat\u00e9lites"} objects={groupedObjects.satellite} selectedObject={selectedObject} escolher={escolher} />
             )}
             {groupedObjects.planet.length > 0 && (
-              <ObjectGroup title="Planetas" objects={groupedObjects.planet} selectedObject={selectedObject} setSelectedObject={setSelectedObject} />
+              <ObjectGroup title="Planetas" objects={groupedObjects.planet} selectedObject={selectedObject} escolher={escolher} />
             )}
           </div>
         </ScrollArea>
 
         <div className="p-4 border-t border-border/30">
+          {temModuloDeExemplo && (
+            <p className="text-[10px] text-center mb-1" style={{ color: '#818181' }} data-testid="aviso-modulos-exemplo">
+              Nomes de módulo ilustrativos.
+            </p>
+          )}
           <p className="text-[10px] text-center" style={{ color: '#818181' }}>
             Texturas:{' '}
             <a href="https://www.solarsystemscope.com" target="_blank" rel="noopener noreferrer" style={{ color: '#F3AE3E' }} className="hover:underline">
@@ -89,7 +104,7 @@ export default function Sidebar() {
   );
 }
 
-function ObjectGroup({ title, objects, selectedObject, setSelectedObject }) {
+function ObjectGroup({ title, objects, selectedObject, escolher }) {
   return (
     <div>
       <h3 className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: '#818181' }}>
@@ -97,7 +112,7 @@ function ObjectGroup({ title, objects, selectedObject, setSelectedObject }) {
       </h3>
       <div className="space-y-1">
         {objects.map(obj => (
-          <ObjectItem key={obj.id} object={obj} isSelected={selectedObject?.id === obj.id} onClick={() => setSelectedObject(obj)} />
+          <ObjectItem key={obj.id} object={obj} isSelected={selectedObject?.id === obj.id} onClick={() => escolher(obj)} />
         ))}
       </div>
     </div>
@@ -110,7 +125,7 @@ function ObjectItem({ object, isSelected, onClick }) {
   return (
     <button
       onClick={onClick}
-      data-testid={`sidebar-item-${object.name}`}
+      data-testid={`sidebar-item-${object.sceneKey || object.name}`}
       className={cn(
         "w-full flex items-center gap-3 p-2 rounded-lg transition-all duration-200",
         "hover:bg-muted/50 group",
@@ -134,8 +149,8 @@ function ObjectItem({ object, isSelected, onClick }) {
           </span>
         )}
       </div>
-      <Badge variant="outline" className={cn("text-[10px] capitalize flex-shrink-0", typeBadgeStyle[object.type])}>
-        {object.type}
+      <Badge variant="outline" className={cn("text-[10px] flex-shrink-0", typeBadgeStyle[object.type])}>
+        {TIPO_PT[object.type] || object.type}
       </Badge>
     </button>
   );

@@ -3,6 +3,7 @@ import { useSolarSystemStore } from '../../store/solarSystemStore';
 
 export default function AuroraPanel() {
   const setAuroraPanelOpen = useSolarSystemStore((s) => s.setAuroraPanelOpen);
+  const somenteLeitura = useSolarSystemStore((s) => s.somenteLeitura);
 
   return (
     <div
@@ -10,8 +11,9 @@ export default function AuroraPanel() {
       style={{
         position: 'fixed',
         top: '120px',
-        left: '40px',
-        width: '420px',
+        left: 'max(16px, min(40px, 4vw))',
+        width: 'min(420px, calc(100vw - 32px))',
+        boxSizing: 'border-box',
         padding: '24px 26px',
         background: 'rgba(3, 5, 8, 0.88)',
         border: '1px solid rgba(243, 174, 62, 0.35)',
@@ -57,7 +59,7 @@ export default function AuroraPanel() {
       </div>
 
       <div style={{ marginTop: '12px', lineHeight: '1.6', color: '#C5C5C5' }}>
-        Inicie sua exploração livremente após a leitura. Clique em qualquer planeta, satélite ou módulo para acessar seus dados e editar seu conteúdo.
+        Inicie sua exploração livremente após a leitura. Clique em qualquer planeta, satélite ou módulo para acessar seus dados{somenteLeitura ? '.' : ' e editar seu conteúdo.'}
       </div>
 
       <button
@@ -76,7 +78,7 @@ export default function AuroraPanel() {
           cursor: 'pointer'
         }}
       >
-        CERRAR
+        FECHAR
       </button>
     </div>
   );

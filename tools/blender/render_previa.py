@@ -1,6 +1,6 @@
 """Renderiza prévias (Cycles, CPU) da vitrine do .blend para conferir os corpos antes de ir para o site.
 
-Uso: python render_previa.py <arquivo.blend> <pasta_saida> [amostras] [planetas|luas|perto|corte|todas]
+Uso: python render_previa.py <arquivo.blend> <pasta_saida> [amostras] [planetas|luas|perto|aneis|corte|todas]
 """
 import math
 import os
@@ -88,6 +88,8 @@ if visao in ("todas", "luas"):
                                    "Titania", "Oberon", "Miranda", "Tritao", "Caronte", "Fobos", "Deimos"], 2000)
 if visao in ("todas", "perto"):
     renderizar("previa_terra_saturno.jpg", ["Terra", "Marte", "Jupiter", "Saturno"], 1800, elevacao=14)
+if visao in ("todas", "aneis"):
+    renderizar("previa_aneis.jpg", ["Venus", "Jupiter", "Urano", "Netuno"], 1800, elevacao=22)
 if visao in ("todas", "corte"):
     luz.hide_render = True
     renderizar("previa_sol_corte.jpg", ["Sol_Casca_Corte"], 900, elevacao=18, giro=-150)

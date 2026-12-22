@@ -5,7 +5,7 @@ Simulação interativa 3D do Sistema Solar com metáfora ERP/APIs, construída c
 
 **Arquitetura e nomes de arquivos:** veja **[docs/ARQUITETURA_PROJETO.md](docs/ARQUITETURA_PROJETO.md)**. **Handoff para Claude/outro assistente:** **[docs/HANDOFF_CLAUDE.md](docs/HANDOFF_CLAUDE.md)**.
 
-![B4 Solar System](https://customer-assets.emergentagent.com/job_9d3cd00b-137b-4850-a3b5-a70f94e501fc/artifacts/80iqqy5v_LOGO_GRUPO_B4_SF-removebg-preview.png)
+![Grupo B4](frontend/public/logo-b4-branco.png)
 
 ## ✨ Funcionalidades
 
@@ -105,6 +105,21 @@ Copie os exemplos e ajuste se necessário:
 
 **Frontend (.env)** — `REACT_APP_BACKEND_URL=http://localhost:8001`
 
+### Sem backend: os dados vêm de um arquivo
+
+Sem `REACT_APP_BACKEND_URL` (é assim que o site está publicado na Vercel), a lista e as fichas vêm de
+[`frontend/public/dados/corpos.json`](frontend/public/dados/corpos.json) e ficam só para leitura.
+É nesse arquivo que se troca o nome, a descrição e o módulo de cada corpo:
+
+- `sceneKey` é o nome que a cena 3D usa para achar o corpo e não muda;
+- `name` e `description` aparecem na lista, na ficha e no rótulo do planeta;
+- `customFields.moduleName` é o módulo da B4 (nos satélites do anel, é o texto do rótulo);
+- `customFields.exemplo: true` marca o módulo que veio do modelo inicial e mostra o aviso "exemplo" na ficha.
+  Ao trocar pelo módulo real, apague essa linha.
+
+Com `REACT_APP_BACKEND_URL` definido, os dados vêm da API e a ficha pode ser editada; se a API não responder,
+entra o mesmo arquivo, com um aviso na tela.
+
 **Backend (.env)** — `MONGO_URL`, `DB_NAME`, `CORS_ORIGINS` (ver `backend/.env.example`). Se não definir, backend usa `mongodb://localhost:27017` e `solar_system_b4` por padrão.
 
 ### Testes
@@ -184,7 +199,10 @@ npm test -- --watchAll=false
 ## 📜 Atribuição
 
 - Mapas das luas e de Plutão e modelos 3D das sondas (Parker Solar Probe, Jason-2, Aurora 7): [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources) (domínio público / NASA Media Guidelines).
-- Fotos do Sol, dos planetas, da Lua, do anel de Saturno e da Via Láctea: [Solar System Scope](https://www.solarsystemscope.com) - CC BY 4.0.
+- Fotos do Sol, dos planetas (Vênus com a camada de nuvens), da Lua, do anel de Saturno e da Via Láctea: [Solar System Scope](https://www.solarsystemscope.com) - CC BY 4.0.
+- Anéis finos de Júpiter, Urano e Netuno: desenhados a partir dos raios medidos de cada anel, com largura e brilho exagerados para aparecerem na tela.
+- Fotos das fichas dos planetas: miniaturas do [Wikimedia Commons](https://commons.wikimedia.org), carregadas de lá.
+- Decodificador Draco em `frontend/public/draco/`: cópia do que vem com o three.js (Google Draco, Apache 2.0).
 - Sol, planetas e luas são montados no Blender e exportados em GLB leve: veja [`tools/blender/README.md`](tools/blender/README.md).
 - Inspiração visual: [NASA Eyes](https://science.nasa.gov/eyes/).
 

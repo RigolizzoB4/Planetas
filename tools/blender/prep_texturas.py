@@ -4,7 +4,9 @@ Uso: python prep_texturas.py <pasta_texturas_do_site> <pasta_NASA_3D_Resources> 
 
 Fontes reais: Solar System Scope (planetas, Sol, Lua, anel de Saturno) e NASA 3D Resources (luas, Plutão).
 Mapas derivados da própria foto: relevo (normal) dos corpos rochosos e brilho do oceano da Terra.
+Desenhado a partir de medidas: os anéis finos de Júpiter, Urano e Netuno (raios reais, largura e brilho exagerados).
 """
+import json
 import os
 import sys
 
@@ -12,6 +14,7 @@ import cv2
 import numpy as np
 
 SSS, NASA, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
+FONTES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fontes")  # material de fora, com origem em ORIGEM.md
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -73,7 +76,6 @@ salvar("sol_emissao.jpg", redim(ler(f"{SSS}/8k_sun.jpg"), 2048))
 PLANETAS = {
     # nome: (arquivo, largura da cor, força do relevo ou None)
     "mercurio": ("8k_mercury.jpg", 2048, 2.2),
-    "venus": ("8k_venus_surface.jpg", 2048, 1.4),
     "marte": ("8k_mars.jpg", 2048, 2.0),
     "jupiter": ("8k_jupiter.jpg", 2048, None),
     "saturno": ("8k_saturn.jpg", 2048, None),
@@ -86,6 +88,9 @@ for nome, (arq, larg, forca) in PLANETAS.items():
     salvar(f"{nome}_cor.jpg", cor)
     if forca:
         salvar(f"{nome}_normal.png", normal_da_foto(redim(cor, min(larg, 2048)), forca))
+
+# ---------- Vênus: do espaço se vê a camada de nuvens, não o solo (por isso sem mapa de relevo) ----------
+salvar("venus_cor.jpg", redim(ler(f"{FONTES}/2k_venus_atmosphere.jpg"), 2048))
 
 # ---------- Terra: dia 4K, noite, nuvens, relevo e brilho do oceano ----------
 dia8 = ler(f"{SSS}/8k_earth_daymap.jpg")
@@ -105,6 +110,62 @@ salvar("terra_nuvens.png", rgba)
 # ---------- Anel de Saturno: tira radial com transparência ----------
 anel = cv2.imread(f"{SSS}/8k_saturn_ring_alpha.png", cv2.IMREAD_UNCHANGED)
 salvar("saturno_anel.png", cv2.resize(anel, (2048, 32), interpolation=cv2.INTER_AREA))
+
+# ---------- Anéis finos de Júpiter, Urano e Netuno: faixa radial desenhada a partir dos raios medidos ----------
+# Os raios (km, a partir do centro do planeta) são os medidos pelas sondas Voyager e Galileo e por ocultações de
+# estrelas. Largura e brilho são exagerados de propósito: os anéis estreitos de Urano e de Netuno têm de poucos km
+# a cerca de 100 km de largura, e os largos (halo e anel principal de Júpiter, Lassell) são quase transparentes;
+# na proporção e no brilho exatos sumiriam na tela.
+ANEIS_FINOS = {
+    "jupiter": dict(
+        raio_km=71492, cor=(176, 150, 128), emissao=0.45,
+        laminas=[(92000, 122500, 0.035), (122500, 129000, 0.13)],  # halo; anel principal
+        linhas=[(128600, 0.006, 0.22)],  # a borda de fora do anel principal, a parte mais brilhante
+    ),
+    "urano": dict(
+        raio_km=25559, cor=(150, 156, 166), emissao=0.40,
+        laminas=[],
+        linhas=[  # (raio, meia-largura em raios do planeta, opacidade): 6, 5, 4, alfa, beta, eta, gama, delta, lambda, epsilon
+            (41837, 0.004, 0.22), (42234, 0.004, 0.22), (42571, 0.004, 0.22), (44718, 0.004, 0.32), (45661, 0.004, 0.32),
+            (47176, 0.004, 0.22), (47627, 0.004, 0.32), (48300, 0.004, 0.32), (50024, 0.004, 0.12), (51149, 0.009, 0.60),
+        ],
+    ),
+    "netuno": dict(
+        raio_km=24764, cor=(168, 164, 168), emissao=0.45,
+        laminas=[(53200, 57200, 0.10)],  # Lassell, a lâmina larga e tênue entre Le Verrier e Arago
+        linhas=[(41900, 0.030, 0.16), (53200, 0.006, 0.45), (57200, 0.006, 0.25), (62933, 0.008, 0.65)],  # Galle, Le Verrier, Arago, Adams
+    ),
+}
+BORDA_LAMINA, FOLGA = 0.010, 0.01  # em raios do planeta: borda suave das lâminas e sobra de malha além do último anel
+
+
+def faixa_do_anel(dados, largura=1024, altura=16):
+    """RGBA de largura x altura: da esquerda (borda de dentro da malha) para a direita (borda de fora)."""
+    km = dados["raio_km"]
+    bordas = [(a / km - BORDA_LAMINA, b / km + BORDA_LAMINA) for a, b, _ in dados["laminas"]]
+    bordas += [(centro / km - 2.5 * meia, centro / km + 2.5 * meia) for centro, meia, _ in dados["linhas"]]
+    dentro, fora = min(a for a, _ in bordas) - FOLGA, max(b for _, b in bordas) + FOLGA
+    r = np.linspace(dentro, fora, largura, dtype=np.float32)
+    transparente = np.ones_like(r)
+    for a, b, opacidade in dados["laminas"]:
+        degrau = np.clip((r - a / km) / BORDA_LAMINA + 0.5, 0, 1) * np.clip((b / km - r) / BORDA_LAMINA + 0.5, 0, 1)
+        transparente *= 1 - opacidade * degrau
+    for centro, meia, opacidade in dados["linhas"]:
+        transparente *= 1 - opacidade * np.exp(-0.5 * ((r - centro / km) / meia) ** 2)
+    alfa = ((1 - transparente) * 255 + 0.5).astype(np.uint8)
+    faixa = np.empty((altura, largura, 4), np.uint8)
+    faixa[..., :3] = dados["cor"][::-1]  # BGR para o OpenCV
+    faixa[..., 3] = alfa
+    return faixa, round(float(dentro), 3), round(float(fora), 3)
+
+
+limites = {}
+for nome, dados in ANEIS_FINOS.items():
+    faixa, dentro, fora = faixa_do_anel(dados)
+    salvar(f"{nome}_anel.png", faixa)
+    limites[nome] = dict(raio_interno=dentro, raio_externo=fora, emissao=dados["emissao"])
+with open(os.path.join(OUT, "aneis_finos.json"), "w", encoding="utf-8") as arq:
+    json.dump(limites, arq, indent=2)  # a montagem no Blender usa os mesmos raios para a malha
 
 # ---------- Luas e Plutão (NASA 3D Resources) ----------
 LUAS = {

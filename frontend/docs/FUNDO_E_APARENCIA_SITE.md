@@ -63,7 +63,6 @@ Em `SolarSystemPhotorealistic.jsx`:
 
 - **Corpo:** Space Grotesk (Google Fonts em `index.css`)
 - **Títulos:** Exo 2 (Google Fonts em `index.css`)
-- **Badge Emergent:** Inter (em `index.html`)
 
 ---
 
@@ -82,7 +81,6 @@ Em `SolarSystemPhotorealistic.jsx`:
 | **A) Cache Produção/CDN** | Deploys → Trigger deploy → **Clear cache and deploy**. No navegador: Ctrl+Shift+R. |
 | **B) Branch errada** | Produção → Site settings → Build & deploy → conferir branch de produção (ex.: main). |
 | **C) Build falhando** | Ver logs em Deploys. Build: `cd frontend && npm install --legacy-peer-deps && npm run build`. |
-| **D) Scripts Emergent** | `index.html` carrega emergent-main.js, etc.; podem alterar estilos em iframe. |
 | **E) Texturas (CORS)** | Colocar texturas em `frontend/public/textures/` ou rodar `.\copy-textures-from-backend.ps1`. |
 | **F) Variáveis de ambiente** | Produção → Environment variables: `REACT_APP_BACKEND_URL`, `REACT_APP_START_VIEW` se usadas. |
 

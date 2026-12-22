@@ -1,0 +1,234 @@
+{
+  "versao": 1,
+  "comoEditar": "sceneKey é o nome que a cena 3D usa e não muda; name e description aparecem na tela; customFields.moduleName é o módulo da B4. Onde houver \"exemplo\": true o módulo veio do modelo inicial: ao trocar pelo módulo real, apague essa linha.",
+  "corpos": [
+    {
+      "id": "sol",
+      "sceneKey": "Sun",
+      "name": "Sol",
+      "type": "sun",
+      "description": "A estrela no centro do Sistema Solar.",
+      "customFields": {
+        "moduleName": "ERP Core",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "mercurio",
+      "sceneKey": "Mercury",
+      "name": "Mercúrio",
+      "type": "planet",
+      "description": "O planeta mais próximo do Sol.",
+      "customFields": {
+        "moduleName": "Fast Access",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "venus",
+      "sceneKey": "Venus",
+      "name": "Vênus",
+      "type": "planet",
+      "description": "O segundo planeta a partir do Sol, coberto de nuvens.",
+      "customFields": {
+        "moduleName": "Processing",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "terra",
+      "sceneKey": "Earth",
+      "name": "Terra",
+      "type": "planet",
+      "description": "O nosso planeta.",
+      "customFields": {
+        "moduleName": "User Interface",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "marte",
+      "sceneKey": "Mars",
+      "name": "Marte",
+      "type": "planet",
+      "description": "O planeta vermelho.",
+      "customFields": {
+        "moduleName": "Analytics",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "jupiter",
+      "sceneKey": "Jupiter",
+      "name": "Júpiter",
+      "type": "planet",
+      "description": "O maior planeta do Sistema Solar.",
+      "customFields": {
+        "moduleName": "Data Warehouse",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "saturno",
+      "sceneKey": "Saturn",
+      "name": "Saturno",
+      "type": "planet",
+      "description": "O planeta dos anéis.",
+      "customFields": {
+        "moduleName": "Integration Hub",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "urano",
+      "sceneKey": "Uranus",
+      "name": "Urano",
+      "type": "planet",
+      "description": "Gigante de gelo azul-esverdeado, que gira quase deitado.",
+      "customFields": {
+        "moduleName": "Backup",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "netuno",
+      "sceneKey": "Neptune",
+      "name": "Netuno",
+      "type": "planet",
+      "description": "O planeta mais distante do Sol.",
+      "customFields": {
+        "moduleName": "Archive",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "plutao",
+      "sceneKey": "Pluto",
+      "name": "Plutão",
+      "type": "planet",
+      "description": "Planeta anão, visitado pela sonda New Horizons em 2015.",
+      "customFields": {
+        "moduleName": "Archive",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "fobos",
+      "sceneKey": "Phobos",
+      "name": "Fobos",
+      "type": "satellite",
+      "description": "A maior das duas luas de Marte.",
+      "customFields": {
+        "moduleName": "Auth API",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "deimos",
+      "sceneKey": "Deimos",
+      "name": "Deimos",
+      "type": "satellite",
+      "description": "A menor das duas luas de Marte.",
+      "customFields": {
+        "moduleName": "Payment Gateway",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "europa",
+      "sceneKey": "Europa",
+      "name": "Europa",
+      "type": "satellite",
+      "description": "Lua de Júpiter com um oceano sob a crosta de gelo.",
+      "customFields": {
+        "moduleName": "Notification Service",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "ganimedes",
+      "sceneKey": "Ganymede",
+      "name": "Ganimedes",
+      "type": "satellite",
+      "description": "Lua de Júpiter, a maior do Sistema Solar.",
+      "customFields": {
+        "moduleName": "Search Engine",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "calisto",
+      "sceneKey": "Callisto",
+      "name": "Calisto",
+      "type": "satellite",
+      "description": "Lua de Júpiter coberta de crateras.",
+      "customFields": {
+        "moduleName": "Cache Layer",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "tita",
+      "sceneKey": "Titan",
+      "name": "Titã",
+      "type": "satellite",
+      "description": "A maior lua de Saturno, com atmosfera densa.",
+      "customFields": {
+        "moduleName": "Message Queue",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "encelado",
+      "sceneKey": "Enceladus",
+      "name": "Encélado",
+      "type": "satellite",
+      "description": "Lua gelada de Saturno, com jatos de água no polo sul.",
+      "customFields": {
+        "moduleName": "Log Aggregator",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "lua",
+      "sceneKey": "Moon",
+      "name": "Lua",
+      "type": "satellite",
+      "description": "O satélite natural da Terra.",
+      "customFields": {
+        "moduleName": "Config Server",
+        "exemplo": true
+      }
+    },
+    {
+      "id": "aurora-7",
+      "sceneKey": "Aurora 7",
+      "name": "Aurora 7",
+      "type": "satellite",
+      "description": "Cápsula do voo Mercury-Atlas 7, de 1962. Aqui, a nave B4 ERD-FX.",
+      "customFields": {
+        "moduleName": "Nave B4 ERD-FX"
+      }
+    },
+    {
+      "id": "jason-2",
+      "sceneKey": "Jason-2",
+      "name": "Jason-2",
+      "type": "satellite",
+      "description": "Satélite de altimetria dos oceanos (OSTM/Jason-2), lançado em 2008.",
+      "customFields": {
+        "moduleName": "Altímetro oceânico"
+      }
+    },
+    {
+      "id": "parker-solar-probe",
+      "sceneKey": "Parker Solar Probe",
+      "name": "Parker Solar Probe",
+      "type": "satellite",
+      "description": "Sonda da NASA que “toca” o Sol: estuda a coroa e o vento solar. Lançada em 2018.",
+      "customFields": {
+        "moduleName": "Parker Solar Probe"
+      }
+    }
+  ]
+}

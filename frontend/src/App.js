@@ -51,13 +51,14 @@ function App() {
       <Header isFullscreen={isFullscreen} toggleFullscreen={toggleFullscreen} />
 
       {useOfflineFallback && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 px-4 py-2 rounded-lg text-sm shadow-lg" style={{ background: 'rgba(243, 174, 62, 0.15)', color: '#F3AE3E', border: '1px solid rgba(243, 174, 62, 0.4)' }}>
-          <span>Backend indisponível — exibindo dados padrão.</span>
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 w-max max-w-[calc(100vw-1rem)] flex items-center gap-3 px-4 py-2 rounded-lg text-sm shadow-lg" style={{ background: 'rgba(243, 174, 62, 0.15)', color: '#F3AE3E', border: '1px solid rgba(243, 174, 62, 0.4)' }}>
+          <span>Backend indisponível: exibindo os dados do site, sem edição.</span>
           <button onClick={() => fetchObjects()} className="px-2 py-1 rounded bg-primary/20 hover:bg-primary/30 transition-colors" style={{ color: '#F3AE3E' }}>Tentar novamente</button>
         </div>
       )}
 
-      <main className={`absolute inset-0 transition-all duration-300 pt-14 ${sidebarOpen ? 'pl-72' : 'pl-0'}`} style={{ background: '#000000' }}>
+      {/* A lateral só empurra a cena em tela larga; no celular ela abre por cima */}
+      <main className={`absolute inset-0 transition-all duration-300 pt-14 ${sidebarOpen ? 'md:pl-72' : 'pl-0'}`} style={{ background: '#000000' }}>
         <div className="w-full h-full" style={{ background: '#000000' }}>
           {!isLoading && <SolarSystemPhotorealistic />}
         </div>
@@ -70,14 +71,18 @@ function App() {
 
       <Toaster position="top-right" toastOptions={{ className: 'glass-panel border-border/50' }} />
 
-      <footer className="fixed bottom-0 left-0 right-0 py-2 text-center text-xs pointer-events-none z-10" style={{ color: '#81818180' }}>
-        <span className="px-4 py-1 rounded-full backdrop-blur-sm" style={{ background: '#05070B80' }}>
-          <a href={process.env.REACT_APP_VIEW_ONLINE_URL || (typeof window !== 'undefined' ? window.location.origin : '#')} target="_blank" rel="noopener noreferrer" className="hover:underline pointer-events-auto" style={{ color: '#F3AE3E90' }} title="Abrir a aplicação em produção (imagem online real)">Ver imagem online real</a>
-          {' '}&middot; Texturas:{' '}
+      {/* No celular ficam só os créditos das texturas e dos modelos, que a licença pede; o resto não cabe numa linha */}
+      <footer className="fixed bottom-0 left-0 right-0 py-2 text-center text-[10px] sm:text-xs whitespace-nowrap pointer-events-none z-10" style={{ color: '#81818180' }}>
+        <span className="px-3 sm:px-4 py-1 rounded-full backdrop-blur-sm" style={{ background: '#05070B80' }}>
+          <span className="hidden sm:inline">
+            <a href={process.env.REACT_APP_VIEW_ONLINE_URL || (typeof window !== 'undefined' ? window.location.origin : '#')} target="_blank" rel="noopener noreferrer" className="hover:underline pointer-events-auto" style={{ color: '#F3AE3E90' }} title="Abrir a aplicação em produção (imagem online real)">Ver imagem online real</a>
+            {' '}&middot;{' '}
+          </span>
+          Texturas:{' '}
           <a href="https://www.solarsystemscope.com" target="_blank" rel="noopener noreferrer" className="hover:underline pointer-events-auto" style={{ color: '#F3AE3E90' }}>Solar System Scope</a>
           {' '}&middot;{' '}
           <a href="https://nasa3d.arc.nasa.gov" target="_blank" rel="noopener noreferrer" className="hover:underline pointer-events-auto" style={{ color: '#F3AE3E90' }}>NASA 3D Resources</a>
-          {' '}&middot; Powered by B4 Group
+          <span className="hidden sm:inline">{' '}&middot; Powered by B4 Group</span>
         </span>
       </footer>
     </div>

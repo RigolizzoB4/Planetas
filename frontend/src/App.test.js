@@ -18,8 +18,8 @@ let container;
 let root;
 
 beforeEach(async () => {
-  // Sem backend: a API responde vazio e o app segue com a lista vazia.
-  global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve([]) }));
+  // Sem backend: os corpos vem do arquivo de dados do site; aqui ele chega vazio.
+  global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ versao: 1, corpos: [] }) }));
   container = document.body.appendChild(document.createElement('div'));
   root = createRoot(container);
   await act(async () => root.render(<App />));
@@ -38,15 +38,18 @@ const objeto = {
   customFields: { moduleName: null, endpoints: ['/a'], apiType: 'REST', status: 'active', extra: { dono: 'B4' } },
 };
 const editar = () => clicar(container.querySelector('svg.lucide-pen-line').closest('button'));
+// Editar so existe com backend: sem ele os dados vem do arquivo e a ficha e so de leitura.
+const comBackend = () => act(() => useSolarSystemStore.setState({ somenteLeitura: false }));
 const abrirEmEdicao = () => {
+  comBackend();
   act(() => useSolarSystemStore.getState().setSelectedObject(objeto));
   editar();
 };
 
 describe('main', () => {
-  test('reserva o espaco da barra lateral aberta e ocupa tudo quando ela fecha', () => {
+  test('em tela larga reserva o espaco da barra lateral aberta e ocupa tudo quando ela fecha', () => {
     const main = container.querySelector('main');
-    expect(main.className).toBe('absolute inset-0 transition-all duration-300 pt-14 pl-72');
+    expect(main.className).toBe('absolute inset-0 transition-all duration-300 pt-14 md:pl-72');
 
     clicar(porTestId('sidebar-toggle'));
     expect(main.className).toBe('absolute inset-0 transition-all duration-300 pt-14 pl-0');
@@ -76,6 +79,12 @@ describe('ControlsPanel', () => {
     expect(ativos()).toEqual(['preset-top-view']);
   });
 
+  test('os presets aparecem com nome em portugues para quem usa leitor de tela', () => {
+    expect(presets().map((botao) => botao.getAttribute('aria-label'))).toEqual([
+      'Visão geral', 'Foco no Sol', 'Foco na Terra', 'Anel de satélites', 'Vista de cima', 'Olho de Deus',
+    ]);
+  });
+
   test('clicar de novo no preset ja destacado pede a camera outra vez', () => {
     const pedido = () => useSolarSystemStore.getState().cameraPresetRequest;
     const antes = pedido();
@@ -94,6 +103,7 @@ describe('acessibilidade', () => {
 
   test('todo botao tem nome na tela inicial, com a ficha aberta e na edicao da ficha', () => {
     expect(semNome()).toEqual([]);
+    comBackend();
     act(() => useSolarSystemStore.getState().setSelectedObject(objeto));
     expect(semNome()).toEqual([]);
     editar();
@@ -123,6 +133,105 @@ describe('acessibilidade', () => {
   test('a pagina declara o idioma pt-BR', () => {
     const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'index.html'), 'utf8');
     expect(html).toContain('<html lang="pt-BR">');
+  });
+});
+
+describe('Sidebar', () => {
+  const terra = { id: 'terra', sceneKey: 'Earth', name: 'Terra', type: 'planet', customFields: { moduleName: 'User Interface', exemplo: true } };
+  const aurora = { id: 'aurora-7', sceneKey: 'Aurora 7', name: 'Aurora 7', type: 'satellite', customFields: { moduleName: 'Nave B4 ERD-FX' } };
+
+  test('clicar num item abre a ficha e manda a camera ate o corpo, pela chave da cena', () => {
+    act(() => useSolarSystemStore.getState().setObjects([terra]));
+    clicar(porTestId('sidebar-item-Earth'));
+
+    expect(useSolarSystemStore.getState()).toMatchObject({ selectedObject: terra, infoPopupOpen: true, focoPedido: { chave: 'Earth', n: 1 } });
+  });
+
+  test('o tipo de cada item aparece em portugues', () => {
+    act(() => useSolarSystemStore.getState().setObjects([terra, aurora]));
+    expect(porTestId('sidebar-item-Earth').textContent).toContain('Planeta');
+    expect(porTestId('sidebar-item-Aurora 7').textContent).toContain('Satélite');
+  });
+
+  test('avisa que os nomes de modulo sao ilustrativos so enquanto houver algum marcado como exemplo', () => {
+    act(() => useSolarSystemStore.getState().setObjects([aurora]));
+    expect(porTestId('aviso-modulos-exemplo')).toBeNull();
+
+    act(() => useSolarSystemStore.getState().setObjects([terra, aurora]));
+    expect(porTestId('aviso-modulos-exemplo')).not.toBeNull();
+  });
+
+  test('no celular, escolher um item fecha a lista para a cena aparecer', () => {
+    const largura = window.innerWidth;
+    window.innerWidth = 390;
+    try {
+      act(() => useSolarSystemStore.getState().setObjects([terra]));
+      clicar(porTestId('sidebar-item-Earth'));
+      expect(useSolarSystemStore.getState().sidebarOpen).toBe(false);
+      expect(porTestId('sidebar-item-Earth')).toBeNull();
+    } finally {
+      window.innerWidth = largura;
+    }
+  });
+});
+
+describe('aviso de backend', () => {
+  const aviso = () => container.textContent.includes('Backend indisponível');
+
+  test('sem backend configurado nao ha aviso; com a API fora do ar o aviso aparece', () => {
+    expect(aviso()).toBe(false);
+    act(() => useSolarSystemStore.setState({ useOfflineFallback: true }));
+    expect(aviso()).toBe(true);
+  });
+});
+
+describe('ficha so de leitura (dados do arquivo do site)', () => {
+  const ficha = () => container.querySelector('[role="dialog"]');
+  const abrir = (obj) => act(() => useSolarSystemStore.getState().setSelectedObject(obj));
+
+  test('nao oferece edicao, mostra tipo em portugues e marca o modulo ilustrativo', () => {
+    abrir({ id: 'terra', sceneKey: 'Earth', name: 'Terra', type: 'planet', description: 'O nosso planeta.', customFields: { moduleName: 'User Interface', exemplo: true } });
+
+    expect(ficha().getAttribute('aria-label')).toBe('Terra');
+    expect(ficha().querySelector('button[aria-label="Editar ficha"]')).toBeNull();
+    expect(ficha().textContent).toContain('Planeta');
+    expect(ficha().textContent).toContain('User Interface');
+    expect(ficha().querySelector('[data-testid="modulo-exemplo"]')).not.toBeNull();
+    // Sem valor, "Tipo de API" e "Endpoints" nao aparecem vazios
+    expect(ficha().textContent).not.toContain('Tipo de API');
+    expect(ficha().textContent).not.toContain('Endpoints');
+  });
+
+  test('modulo que nao e exemplo aparece sem a marca', () => {
+    abrir({ id: 'aurora-7', sceneKey: 'Aurora 7', name: 'Aurora 7', type: 'satellite', customFields: { moduleName: 'Nave B4 ERD-FX' } });
+    expect(ficha().textContent).toContain('Satélite');
+    expect(ficha().querySelector('[data-testid="modulo-exemplo"]')).toBeNull();
+  });
+
+  test('a foto do planeta vem pela chave da cena, mesmo com o nome em portugues', () => {
+    abrir({ id: 'terra', sceneKey: 'Earth', name: 'Terra', type: 'planet', customFields: {} });
+    expect(ficha().querySelector('img')?.getAttribute('src')).toContain('Blue_Marble');
+  });
+
+  test('foto que nao carrega da lugar ao desenho de reserva, sem icone de imagem quebrada', () => {
+    abrir({ id: 'terra', sceneKey: 'Earth', name: 'Terra', type: 'planet', customFields: {} });
+    act(() => ficha().querySelector('img').dispatchEvent(new Event('error')));
+
+    expect(ficha().querySelector('img')).toBeNull();
+    expect(ficha().querySelector('svg.lucide-globe')).not.toBeNull();
+  });
+
+  test('a marca de exemplo nao fica dentro de um paragrafo (um <div> dentro de <p> e HTML invalido)', () => {
+    abrir({ id: 'terra', sceneKey: 'Earth', name: 'Terra', type: 'planet', customFields: { moduleName: 'User Interface', exemplo: true } });
+    expect(ficha().querySelector('[data-testid="modulo-exemplo"]').closest('p')).toBeNull();
+  });
+
+  test('com backend a ficha mostra o status em portugues e oferece edicao', () => {
+    comBackend();
+    abrir(objeto);
+    expect(ficha().querySelector('button[aria-label="Editar ficha"]')).not.toBeNull();
+    expect(ficha().textContent).toContain('ativo');
+    expect(ficha().textContent).not.toContain('active');
   });
 });
 
@@ -201,7 +310,7 @@ describe('InfoPopup', () => {
   });
 
   test('cancelar descarta o rascunho: a ficha volta ao salvo e o rascunho nao vai no proximo envio', async () => {
-    const endpoints = () => [...container.querySelectorAll('div.fixed.right-4 span.truncate')];
+    const endpoints = () => [...container.querySelectorAll('[role="dialog"] span.truncate')];
     abrirEmEdicao();
     clicar(endpoints()[0].parentElement.querySelector('button'));
     expect(endpoints()).toHaveLength(0);
@@ -220,7 +329,7 @@ describe('InfoPopup', () => {
     const novoEndpoint = () => container.querySelector('input[placeholder="/api/endpoint"]');
     abrirEmEdicao();
     digitar(novoEndpoint(), '/rascunho');
-    clicar(container.querySelector('svg.lucide-x').closest('button'));
+    clicar(container.querySelector('[role="dialog"] svg.lucide-x').closest('button'));
 
     act(() => useSolarSystemStore.getState().setSelectedObject({ ...objeto, id: 'obj-2', name: 'Mars' }));
     editar();
@@ -316,11 +425,24 @@ describe('Header', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
-  test('o logotipo usa a mesma origem da API que o resto do app', () => {
-    expect(porTestId('header-logo').getAttribute('src')).toBe(`${API_URL}/api/textures/logo_b4.png`);
+  test('o logotipo e um arquivo do proprio site, nao depende do backend', () => {
+    expect(porTestId('header-logo').getAttribute('src')).toBe('/logo-b4-branco.png');
+    expect(require('fs').existsSync(require('path').join(__dirname, '..', 'public', 'logo-b4-branco.png'))).toBe(true);
   });
 
-  test('exportar baixa um JSON com a cena e os objetos da mesma origem da API', async () => {
+  test('sem backend, exportar baixa os corpos que estao na tela, sem chamar a API', async () => {
+    act(() => useSolarSystemStore.getState().setObjects([{ id: 'terra', sceneKey: 'Earth', name: 'Terra', type: 'planet' }]));
+    global.fetch = jest.fn();
+
+    await exportar();
+
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(JSON.parse(await lerTexto(baixados[0]))).toMatchObject({ objects: [{ id: 'terra', name: 'Terra' }] });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  test('com backend, exportar baixa um JSON com a cena e os objetos da mesma origem da API', async () => {
+    comBackend();
     global.fetch = responder({ '/api/scene': json({ id: 'cena' }), '/api/objects': json([{ id: 'obj-1' }]) });
 
     await exportar();
@@ -335,7 +457,8 @@ describe('Header', () => {
     ['erro HTTP', { '/api/scene': { ok: false, status: 500, json: () => Promise.resolve({ detail: 'erro' }) } }],
     ['HTML no lugar do JSON', {}],
     ['objetos fora de uma lista', { '/api/scene': json({ id: 'cena' }), '/api/objects': json({ detail: 'erro' }) }],
-  ])('exportar com %s avisa na tela e nao baixa nada', async (_, porCaminho) => {
+  ])('com backend, exportar com %s avisa na tela e nao baixa nada', async (_, porCaminho) => {
+    comBackend();
     global.fetch = responder(porCaminho);
 
     await exportar();
@@ -351,6 +474,7 @@ describe('AuroraPanel', () => {
 
     act(() => useSolarSystemStore.getState().setAuroraPanelOpen(true));
     expect(porTestId('aurora-panel').textContent).toContain('Aurora 7');
+    expect(porTestId('aurora-panel-close-button').textContent).toContain('FECHAR');
 
     clicar(porTestId('aurora-panel-close-button'));
     expect(porTestId('aurora-panel')).toBeNull();

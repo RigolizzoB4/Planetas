@@ -9,6 +9,7 @@ aplicadas, +Y Up, um GLB por corpo. A compressão (Meshopt + WebP) é feita depo
 
 O script cria tudo do zero num arquivo vazio. Não rode dentro de uma cena sua: ele começa limpando o arquivo.
 """
+import json
 import math
 import os
 import sys
@@ -216,17 +217,29 @@ bm.free()
 PLANETAS = [
     # nome, arquivo, material
     ("Mercurio", "mercurio", dict(cor="mercurio_cor.jpg", normal="mercurio_normal.png", rugosidade=0.92)),
-    ("Venus", "venus", dict(cor="venus_cor.jpg", normal="venus_normal.png", forca_normal=0.6, rugosidade=0.85)),
+    ("Venus", "venus", dict(cor="venus_cor.jpg", rugosidade=0.9)),  # a camada de nuvens vista do espaço
     ("Marte", "marte", dict(cor="marte_cor.jpg", normal="marte_normal.png", rugosidade=0.93)),
     ("Jupiter", "jupiter", dict(cor="jupiter_cor.jpg", rugosidade=0.78)),
     ("Urano", "urano", dict(cor="urano_cor.jpg", rugosidade=0.72)),
     ("Netuno", "netuno", dict(cor="netuno_cor.jpg", rugosidade=0.72)),
     ("Plutao", "plutao", dict(cor="plutao_cor.jpg", normal="plutao_normal.png", rugosidade=0.92)),
 ]
+# Anéis finos de Júpiter, Urano e Netuno: raios de dentro e de fora (em raios do planeta) gravados junto com a
+# faixa radial por prep_texturas.py, que é onde ficam os raios medidos de cada anel
+with open(os.path.join(TEX, "aneis_finos.json"), encoding="utf-8") as arq:
+    ANEIS_FINOS = json.load(arq)
 objetos = {"Sol": [sol]}
 for nome, arquivo, props in PLANETAS:
     obj = esfera(nome, col_planetas, material(nome, **props))
-    exportar(f"{arquivo}.glb", [obj])
+    pecas = [obj]
+    if arquivo in ANEIS_FINOS:
+        dados, faixa = ANEIS_FINOS[arquivo], f"{arquivo}_anel.png"
+        mat = material(f"{nome}_Anel", cor=faixa, alfa=True, rugosidade=0.9, dupla_face=True,
+                       emissao=faixa, forca_emissao=dados["emissao"])
+        pecas.append(anel(f"{nome}_Anel", col_planetas, mat, dados["raio_interno"], dados["raio_externo"]))
+    exportar(f"{arquivo}.glb", pecas)  # peças soltas no GLB, como na Terra e em Saturno
+    for peca in pecas[1:]:
+        peca.parent = obj
     objetos[nome] = [obj]
 
 # Terra: superfície (dia, relevo, oceano brilhante, luzes da noite) + camada de nuvens
@@ -287,7 +300,9 @@ x = 0.0
 for nome in ["Sol", "Mercurio", "Venus", "Terra", "Marte", "Jupiter", "Saturno", "Urano", "Netuno", "Plutao"]:
     obj = objetos[nome][0]
     raio = TAMANHO_SITE[nome]
-    largura = raio * (2.4 if nome == "Saturno" else 1.0)
+    # Quem tem anel ocupa na fileira até a borda do anel, mais uma folga (em Saturno, 2,33 + 0,07 raios)
+    ate_o_anel = [max(v.co.length for v in filho.data.vertices) + 0.07 for filho in obj.children if "Anel" in filho.name]
+    largura = raio * max([1.0] + ate_o_anel)
     x += largura
     obj.location, obj.scale = (x, 0, 0), (raio, raio, raio)
     x += largura + 0.9
