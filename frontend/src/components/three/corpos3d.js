@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { comBorda } from './perto';
+import { normaisDoRedondo } from './redondo';
 
 const PASTA = `${process.env.PUBLIC_URL || ''}/models/corpos`;
 
@@ -50,6 +52,7 @@ function geometriaNoRaio(malha, raio) {
   geometria.setAttribute('position', new THREE.BufferAttribute(posicao, 3));
   geometria.computeBoundingBox();
   geometria.computeBoundingSphere();
+  normaisDoRedondo(geometria);
   return geometria;
 }
 
@@ -79,6 +82,7 @@ export function vestirCorpo(alvo, arquivo, raio, depois) {
     .then((cena) => {
       const material = vestirMalha(alvo, pecaDoGlb(cena, arquivo), raio);
       depois?.(material, cena);
+      comBorda(material, ['jupiter', 'saturno', 'urano', 'netuno'].includes(arquivo), arquivo);
     })
     .catch((erro) => console.warn(`[corpos] ${arquivo}.glb não carregou:`, erro?.message || erro));
 }
@@ -94,7 +98,6 @@ export function trocarPorModelo(grupo, arquivo, tamanho, dadosDeClique) {
     modelo.traverse((no) => {
       if (!no.isMesh) return;
       no.userData = { ...dadosDeClique };
-      no.receiveShadow = true; // sem sombra projetada: com a luz saindo de um ponto, a sombra de uma sonda cresce até cobrir planetas
     });
     grupo.children.filter((filho) => filho.isMesh).forEach((espera) => {
       grupo.remove(espera);

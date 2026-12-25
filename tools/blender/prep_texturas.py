@@ -1,6 +1,6 @@
 """Prepara as texturas para o Blender: reduz para tamanho de site e gera os mapas auxiliares.
 
-Uso: python prep_texturas.py <pasta_texturas_do_site> <pasta_NASA_3D_Resources> <pasta_saida>
+Uso: python prep_texturas.py <pasta_das_fotos, que é fontes/> <pasta_NASA_3D_Resources> <pasta_saida>
 
 Fontes reais: Solar System Scope (planetas, Sol, Lua, anel de Saturno) e NASA 3D Resources (luas, Plutão).
 Mapas derivados da própria foto: relevo (normal) dos corpos rochosos e brilho do oceano da Terra.

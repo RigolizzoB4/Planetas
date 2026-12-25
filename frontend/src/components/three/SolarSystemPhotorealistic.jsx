@@ -8,12 +8,19 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass';
 import { OutlinePass } from 'three/examples/jsm/postprocessing/OutlinePass';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader';
 import { useSolarSystemStore, findBySceneKey } from '../../store/solarSystemStore';
-import { NOME_PT } from '../../lib/rotulos';
-import { semAnimacao } from '../../lib/tela';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils';
+import { criarViagem, horaDaImagem } from './viagem/viagem';
+import { emPausa } from './viagem/relogio';
+import { PARTIDA, NAVE, GIRO_DA_NAVE } from './viagem/voo';
+import { NOME_PT, textoDoRotulo, desenharRotulo } from '../../lib/rotulos';
+import { semAnimacao, modoLeve, pedirModoLeve } from '../../lib/tela';
 import { GLB_DO_CORPO, carregarGlb, vestirCorpo, novaMalha, pecaDoGlb, trocarPorModelo } from './corpos3d';
+import { criarPerto, cabeDePerto, forcaDoRelevo, nuvensEmCinza, sombraNoAnel, sombraDoAnel, sombraDasLuas, forcaDaSombraDasLuas, bordaDaNoite, cidadeEmAlta, SUDESTE } from './perto';
+import { criarCeuReal } from './ceuReal';
+import { criarCursos } from './cursos';
+import { criarEstudio, darAcabamento, luzPrincipal, comGrao, grao } from './acabamento';
+import { texturaRadial, degrade } from './radial';
 import { criarFoco, fracaoDaAlturaOcupada } from './foco';
 
 // ==================== GLSL SHADERS ====================
@@ -46,7 +53,7 @@ const SUN_FRAG = `
   uniform float uTime;
   uniform sampler2D uTex;
   uniform float uHasTex;
-  uniform float uEmission;
+  uniform float uEmission, uBorda; // uBorda: 1 no filme, 0 na exploração
   varying vec2 vUv;
   varying vec3 vObjDir;
   varying vec3 vNormal;
@@ -93,6 +100,10 @@ const SUN_FRAG = `
 
     // Escurecimento do limbo: a borda do disco é mais fria e mais vermelha
     float mu = clamp(dot(normalize(vNormal), normalize(vViewDir)), 0.0, 1.0);
+    if (uBorda > 0.0) { // de perto, no filme: grãos mais finos, com o contorno escuro entre eles, e a esfera mais redonda
+      float fino = n3d(d * 96.0 + vec3(uTime * 0.20)) * 0.6 + n3d(d * 190.0 - vec3(uTime * 0.16)) * 0.4;
+      c *= mix(1.0, (0.80 + 0.40 * smoothstep(0.25, 0.75, fino)) * (0.52 + 0.56 * pow(mu, 0.75)), uBorda);
+    }
     c *= mix(vec3(0.82, 0.44, 0.20), vec3(1.0), pow(mu, 0.5)) * (0.36 + 0.64 * pow(mu, 0.55));
 
     gl_FragColor = vec4(c * uEmission, 1.0);
@@ -106,41 +117,30 @@ const ATMO_FRAG = `
   #include <common>
   #include <logdepthbuf_pars_fragment>
   uniform vec3 uAtmoColor;
-  uniform float uLimbo;
+  uniform float uLimbo, uDia, uFino;
   varying vec3 vNormal;
   varying vec3 vViewDir;
   varying vec3 vWorldNormal;
   varying vec3 vWorldPos;
   void main() {
     float d = -dot(normalize(vNormal), normalize(vViewDir));
-    float halo = pow(clamp(d / uLimbo, 0.0, 1.0), 2.4);
+    float halo = pow(clamp(d / uLimbo, 0.0, 1.0), uFino);
     float sol = smoothstep(-0.30, 0.45, dot(normalize(vWorldNormal), normalize(-vWorldPos)));
-    gl_FragColor = vec4(uAtmoColor * (0.15 + 1.35 * sol), halo * (0.12 + 0.88 * sol));
+    gl_FragColor = vec4(uAtmoColor * (0.15 + 1.35 * sol), halo * (0.12 + 0.88 * sol) * uDia);
     #include <logdepthbuf_fragment>
   }
 `;
+const dia = { value: 1 }; // 0 = o Sol ainda não nasceu: só o começo do filme mexe nisto
+const ESPESSA = 2.4, FINA = 7.5, fino = { value: ESPESSA }; // quanto maior, mais rente ao limbo: no filme, vista de perto, a atmosfera é uma linha
 
-// ==================== MODELOS ====================
-// Sol, planetas e luas vêm dos GLB feitos no Blender (./corpos3d). Da NASA ficam os modelos reserva das sondas.
+// ==================== ARQUIVOS ====================
+// Sol, planetas, luas e naves vêm dos GLB desta pasta (./corpos3d): nada é buscado em outro site.
 const API = process.env.REACT_APP_BACKEND_URL || '';
-const NASA_3D_BASE = 'https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master';
-const PARKER_SOLAR_PROBE_GLB = `${NASA_3D_BASE}/3D%20Models/Parker%20Solar%20Probe/Parker%20Solar%20Probe.glb`;
-const ATLAS_7_AURORA_7_GLB = `${NASA_3D_BASE}/3D%20Models/Atlas%207%20(Aurora%207)/Atlas%207%20(Aurora%207).glb`;
 // Base URL para assets: no Produção e localmente. PUBLIC_URL é definido no build (ex: '' ou '/Planetas').
 const getBaseUrl = () => (typeof window !== 'undefined' ? window.location.origin : '') + (process.env.PUBLIC_URL || '');
-// Aurora 7 — caminhos absolutos simples (sem getBaseUrl) para máxima compatibilidade Vercel/Produção/local
-const AURORA_7_GLB_ALT = `${process.env.PUBLIC_URL || ''}/models/aurora.glb`;
-const AURORA_7_GLB_LOCAL = `${process.env.PUBLIC_URL || ''}/models/Aurora_7.glb`;
 
-// Skybox 4 camadas: 8K star map + nebulae sutis + star particles + Via Láctea leve (sem repetição, estático)
-const SKYBOX_RADIUS = 5000;
-const STARMAP_8K = `${getBaseUrl()}/textures/starmap_8k.jpg`;
-const STARMAP_8K_PNG = `${getBaseUrl()}/textures/starmap_8k.png`;
-const STARMAP_FALLBACK = `${getBaseUrl()}/textures/galaxy_hd_bg.jpg`;
-const NEBULA_OVERLAY = `${getBaseUrl()}/textures/nebula_overlay.png`;
-const MILKY_WAY_BAND = `${getBaseUrl()}/textures/milky_way_band.png`;
-
-const SUN_RADIUS = 5.5;
+const SUN_RADIUS = 5.5, BRILHO_DO_SOL = 1.6;
+const EXPOSICAO = 0.65; // reduz a exposição da cena toda, para o Sol não estourar
 // Limites do zoom da câmera, em unidades da cena
 const DISTANCIA_MINIMA = 5;
 const DISTANCIA_MAXIMA = 260;
@@ -182,7 +182,7 @@ const PLANETS = {
   Mars:    { size: 0.53, orbit: 48,  speed: 0.024, rot: 0.018, color: 0xA0522D, rough: 0.90, metal: 0.03, envMapIntensity: 0.15 },
   Jupiter: { size: 2.8,  orbit: 84,  speed: 0.013, rot: 0.045, color: 0xC4A45A, rough: 0.50, metal: 0.02, envMapIntensity: 0.40 },
   Saturn:  { size: 2.3,  orbit: 116, speed: 0.0097, rot: 0.038, color: 0xD4C07A, rough: 0.48, metal: 0.02, envMapIntensity: 0.45 },
-  Uranus:  { size: 1.6,  orbit: 148, speed: 0.0068, rot: -0.03, color: 0x7EC8C8, rough: 0.42, metal: 0.03, envMapIntensity: 0.50 },
+  Uranus:  { size: 1.6,  orbit: 148, speed: 0.0068, rot: -0.03, color: 0x7EC8C8, rough: 0.42, metal: 0.03, envMapIntensity: 0.50, atmo: true, atmoColor: 0x4fa9b8 },
   Neptune: { size: 1.5,  orbit: 180, speed: 0.0054, rot: 0.032, color: 0x3366BB, rough: 0.40, metal: 0.03, envMapIntensity: 0.55 },
   Pluto:   { size: 0.18, orbit: 200, speed: 0.004, rot: 0.008, color: 0x9E8E7E, rough: 0.90, metal: 0.02, envMapIntensity: 0.12 }
 };
@@ -221,7 +221,6 @@ const NATURAL_MOONS = {
   ]
 };
 
-const SYSTEM_LIMIT_RADIUS = PLANETS.Jupiter.orbit + 20;
 const ASTEROID_BELT_INNER = 60;  // 30 * 2
 const ASTEROID_BELT_OUTER = 76;  // 38 * 2
 
@@ -325,105 +324,10 @@ function createStarShaderMaterial(texture) {
   });
 }
 
-// Aplica configuração de textura para skybox: sRGB, sem repetição, boa filtragem
-function applySkyboxTex(t) {
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.magFilter = THREE.LinearFilter;
-  t.anisotropy = 16;
-  t.generateMipmaps = true;
-}
-
 // ==================== SCENE BUILDERS ====================
-// Skybox imersivo 7 camadas: 8K star map + nebulosa + Via Lactea + 3 camadas estrelas 3D + Olho de Deus
-function createSkyboxLayers(scene, loader) {
-  const segments = 64;
-  const skyGeo = new THREE.SphereGeometry(SKYBOX_RADIUS, segments, segments);
-
-  // ====== CAMADA 1: Mapa de estrelas 8K equirectangular ======
-  const layer1Mat = new THREE.MeshBasicMaterial({
-    map: null, side: THREE.BackSide, depthWrite: false, fog: false
-  });
-  const layer1 = new THREE.Mesh(skyGeo.clone(), layer1Mat);
-  layer1.name = 'SkyboxLayer1_StarMap';
-  layer1.renderOrder = -10;
-  scene.add(layer1);
-
-  const applyProceduralStarfield = () => {
-    const w = 2048, h = 1024;
-    const canvas = document.createElement('canvas');
-    canvas.width = w; canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#030510';
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 18000; i++) {
-      const x = Math.floor(Math.random() * w);
-      const y = Math.floor(Math.random() * h);
-      const brightness = Math.random();
-      const rad = brightness > 0.97 ? 2.0 : brightness > 0.85 ? 1.2 : brightness > 0.5 ? 0.6 : 0.3;
-      const temp = Math.random();
-      if (temp < 0.15) ctx.fillStyle = 'rgba(255,200,150,' + (0.4 + brightness * 0.6) + ')';
-      else if (temp < 0.4) ctx.fillStyle = 'rgba(255,250,220,' + (0.4 + brightness * 0.6) + ')';
-      else if (temp < 0.85) ctx.fillStyle = 'rgba(255,255,255,' + (0.3 + brightness * 0.7) + ')';
-      else ctx.fillStyle = 'rgba(180,210,255,' + (0.4 + brightness * 0.6) + ')';
-      ctx.beginPath();
-      ctx.arc(x, y, rad, 0, Math.PI * 2);
-      ctx.fill();
-      if (brightness > 0.92) {
-        const grad = ctx.createRadialGradient(x, y, 0, x, y, rad * 4);
-        grad.addColorStop(0, 'rgba(255,255,255,' + (brightness * 0.3) + ')');
-        grad.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(x, y, rad * 4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    const tex = new THREE.CanvasTexture(canvas);
-    applySkyboxTex(tex);
-    layer1Mat.map = tex;
-    layer1Mat.needsUpdate = true;
-  };
-
-  loader.load(STARMAP_8K, (t) => {
-    applySkyboxTex(t); layer1Mat.map = t; layer1Mat.needsUpdate = true;
-  }, undefined, () => {
-    loader.load(STARMAP_8K_PNG, (t) => {
-      applySkyboxTex(t); layer1Mat.map = t; layer1Mat.needsUpdate = true;
-    }, undefined, () => {
-      loader.load(STARMAP_FALLBACK, (t) => {
-        applySkyboxTex(t); layer1Mat.map = t; layer1Mat.needsUpdate = true;
-      }, undefined, () => {});
-    });
-  });
-  applyProceduralStarfield();
-
-  // ====== CAMADA 2: Nebulosa sutil ======
-  const layer2Mat = new THREE.MeshBasicMaterial({
-    map: null, side: THREE.BackSide, transparent: true, opacity: 0.22, depthWrite: false, fog: false
-  });
-  const layer2 = new THREE.Mesh(skyGeo.clone(), layer2Mat);
-  layer2.name = 'SkyboxLayer2_Nebula';
-  layer2.renderOrder = -9;
-  scene.add(layer2);
-  loader.load(NEBULA_OVERLAY, (t) => {
-    applySkyboxTex(t); layer2Mat.map = t; layer2Mat.needsUpdate = true;
-  }, undefined, () => {});
-
-  // ====== CAMADA 3: Via Lactea ======
-  const layer3Mat = new THREE.MeshBasicMaterial({
-    map: null, side: THREE.BackSide, transparent: true, opacity: 0.20, depthWrite: false, fog: false
-  });
-  const layer3 = new THREE.Mesh(skyGeo.clone(), layer3Mat);
-  layer3.name = 'SkyboxLayer3_MilkyWay';
-  layer3.renderOrder = -8;
-  scene.add(layer3);
-  loader.load(MILKY_WAY_BAND, (t) => {
-    applySkyboxTex(t); layer3Mat.map = t; layer3Mat.needsUpdate = true;
-  }, undefined, () => {});
-
-  // ====== CAMADA 4: Estrelas DISTANTES 3D (10.000) ======
+// Estrelas da exploração: três camadas de pontos, das distantes às próximas
+function createStarLayers(scene) {
+  // Distantes (10.000)
   const farStars = generateStarField(10000, 1500, 4000);
   const farGeo = new THREE.BufferGeometry();
   farGeo.setAttribute('position', new THREE.BufferAttribute(farStars.positions, 3));
@@ -434,7 +338,7 @@ function createSkyboxLayers(scene, loader) {
   farPoints.renderOrder = -7;
   scene.add(farPoints);
 
-  // ====== CAMADA 5: Estrelas MEDIAS 3D (8.000) ======
+  // Médias (8.000)
   const midStars = generateStarField(8000, 400, 1500);
   const midGeo = new THREE.BufferGeometry();
   midGeo.setAttribute('position', new THREE.BufferAttribute(midStars.positions, 3));
@@ -445,7 +349,7 @@ function createSkyboxLayers(scene, loader) {
   midPoints.renderOrder = -6;
   scene.add(midPoints);
 
-  // ====== CAMADA 6: Estrelas PROXIMAS 3D (5.000) ======
+  // Próximas (5.000)
   const nearStars = generateStarField(5000, 50, 400);
   const nearGeo = new THREE.BufferGeometry();
   nearGeo.setAttribute('position', new THREE.BufferAttribute(nearStars.positions, 3));
@@ -458,72 +362,60 @@ function createSkyboxLayers(scene, loader) {
   nearPoints.renderOrder = -5;
   scene.add(nearPoints);
 
-  // ====== CAMADA 7: Olho de Deus procedural ======
-  const eyeCanvas = document.createElement('canvas');
-  const eyeW = 512, eyeH = 256;
-  eyeCanvas.width = eyeW; eyeCanvas.height = eyeH;
-  const eyeCtx = eyeCanvas.getContext('2d');
-  const eyeGrad = eyeCtx.createRadialGradient(eyeW * 0.5, eyeH * 0.5, 0, eyeW * 0.5, eyeH * 0.5, eyeW * 0.45);
-  eyeGrad.addColorStop(0, 'rgba(180, 200, 255, 0.30)');
-  eyeGrad.addColorStop(0.4, 'rgba(120, 140, 200, 0.10)');
-  eyeGrad.addColorStop(0.7, 'rgba(80, 100, 160, 0.03)');
-  eyeGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  eyeCtx.fillStyle = eyeGrad;
-  eyeCtx.fillRect(0, 0, eyeW, eyeH);
-  const eyeTex = new THREE.CanvasTexture(eyeCanvas);
-  applySkyboxTex(eyeTex);
-  const eyeMat = new THREE.MeshBasicMaterial({
-    map: eyeTex, side: THREE.BackSide, transparent: true, opacity: 0.4, depthWrite: false, fog: false
-  });
-  const eyeMesh = new THREE.Mesh(skyGeo.clone(), eyeMat);
-  eyeMesh.name = 'SkyboxLayer_EyeOfGod';
-  eyeMesh.renderOrder = -4;
-  eyeMesh.rotation.y = Math.PI * 0.35;
-  eyeMesh.rotation.x = 0.12;
-  scene.add(eyeMesh);
-
   return nearPoints;
 }
 
-// Programação completa do Sol com logo (spec): fotosfera → core + camadas internas + logo B4 + ERD-FX → glow.
-// Logo visível através do Sol: depthTest false, renderOrder 999; breathing 0.85 + 0.15*sin(elapsed*0.8).
+// Programação completa do Sol com logo (spec): fotosfera → core + camadas internas + logo B4 + FX → glow.
+// Logo visível através do Sol: depthTest false, renderOrder 999.
 // Halo do Sol: brilho radial num sprite que fica sempre atrás do disco (o Sol e o corte passam na frente)
 const HALO_DISCO = 0.3; // raio do disco do Sol, em fração da metade da textura
-function criarTexturaHalo(tamanho = 512) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = tamanho;
-  const ctx = canvas.getContext('2d');
-  const meio = tamanho / 2;
-  const grad = ctx.createRadialGradient(meio, meio, meio * HALO_DISCO * 0.9, meio, meio, meio);
-  grad.addColorStop(0.0, 'rgba(255, 176, 84, 0.9)');
-  grad.addColorStop(0.07, 'rgba(255, 150, 56, 0.5)');
-  grad.addColorStop(0.2, 'rgba(255, 120, 34, 0.13)');
-  grad.addColorStop(0.45, 'rgba(255, 96, 20, 0.03)');
-  grad.addColorStop(1.0, 'rgba(255, 80, 10, 0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, tamanho, tamanho);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
+const CORES_DO_HALO = degrade([[0, 255, 176, 84, 0.9], [0.07, 255, 150, 56, 0.5], [0.2, 255, 120, 34, 0.13], [0.45, 255, 96, 20, 0.03], [1, 255, 80, 10, 0]]);
+const criarTexturaHalo = () => texturaRadial(256, (r) => CORES_DO_HALO((r - HALO_DISCO * 0.9) / (1 - HALO_DISCO * 0.9)));
 
-// Sombra escura rente às letras: o logo e o ERD-FX ficam legíveis em cima do Sol sem uma placa tapando o disco
-const SOMBRA_MARGEM = 48;
-function comSombra(largura, altura, desenhar) {
+// O filtro de cor da cena, igual no passe final e na marca
+const LEVANTA = new THREE.Vector3(0.02, 0.03, 0.04), FILTRO = { uLift: { value: LEVANTA.clone() }, uGamma: { value: 0.95 }, uGain: { value: new THREE.Vector3(1.08, 1.0, 0.96) } }; // ligeiro teal nas sombras, laranja nos realces
+// As cores da marca são oficiais: aqui entra a conta inversa da que o filtro e a curva de filme (ACES) vão fazer com elas
+function comCorOficial(material) {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, FILTRO, { uExposicao: { value: EXPOSICAO } });
+    shader.fragmentShader = `uniform vec3 uLift, uGain; uniform float uGamma, uExposicao;\n${shader.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 y = inverse(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602)) * diffuseColor.rgb;
+      vec3 a = 0.983729 * y - 1.0, b = 0.432951 * y - 0.0245786, c = 0.238081 * y + 0.000090537, v = (-b - sqrt(max(b * b - 4.0 * a * c, 0.0))) / (2.0 * a);
+      vec3 x = inverse(mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777)) * max(v, 0.0) / (uExposicao / 0.6);
+      diffuseColor.rgb = max(pow(max(x, 0.0) / uGain, vec3(1.0 / uGamma)) - uLift, 0.0);`);
+  };
+  return material;
+}
+// Sombra escura rente às letras: o logo e o FX ficam legíveis em cima do Sol sem uma placa tapando o disco
+const SOMBRA_MARGEM = 48, SOMBRA_DO_FILME = 150; // no filme, com o Sol mais claro, ela é larga como a penumbra de uma mancha solar
+const SOMBRAS = { [SOMBRA_MARGEM]: [[38.4, 2], [12, 3]], [SOMBRA_DO_FILME]: [[140, 5], [60, 4], [14, 3]] }; // [desfoque, passadas]: uma larga e suave, outra curta e forte
+function comSombra(largura, altura, desenhar, margem = SOMBRA_MARGEM) {
   const canvas = document.createElement('canvas');
-  canvas.width = largura + SOMBRA_MARGEM * 2;
-  canvas.height = altura + SOMBRA_MARGEM * 2;
+  canvas.width = largura + margem * 2;
+  canvas.height = altura + margem * 2;
   const ctx = canvas.getContext('2d');
-  ctx.translate(SOMBRA_MARGEM, SOMBRA_MARGEM);
+  ctx.translate(margem, margem);
   ctx.shadowColor = 'rgb(10, 3, 0)';
-  // uma sombra larga e suave e outra curta e forte; cada passada escurece mais
-  [[SOMBRA_MARGEM * 0.7, 3], [SOMBRA_MARGEM * 0.2, 6]].forEach(([desfoque, passadas]) => {
+  // cada passada escurece mais
+  SOMBRAS[margem].forEach(([desfoque, passadas]) => {
     ctx.shadowBlur = desfoque;
-    for (let i = 0; i < passadas; i++) desenhar(ctx);
+    for (let i = 0; i < passadas; i++) desenhar(ctx, margem === SOMBRA_DO_FILME);
   });
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+// A marca com a sombra da exploração ou, no filme, com a larga. As letras ficam do mesmo tamanho nas duas. tamanho: o delas, na cena
+function comDuasSombras(sprite, [largura, altura], tamanho, desenhar) {
+  let feitas = {}, qual = SOMBRA_MARGEM, desenho = desenhar;
+  const pintar = (margem) => {
+    qual = margem;
+    sprite.material.map = feitas[margem] ??= comSombra(largura, altura, desenho, margem);
+    sprite.scale.set((tamanho[0] * (largura + margem * 2)) / largura, (tamanho[1] * (altura + margem * 2)) / altura, 1);
+  };
+  sprite.userData.sombra = pintar;
+  sprite.userData.redesenhar = (novo) => { Object.values(feitas).forEach((t) => t.dispose()); feitas = {}; desenho = novo; pintar(qual); };
+  pintar(qual);
 }
 
 // O halo fica logo atrás do Sol, visto da câmera, e respira devagar
@@ -545,7 +437,7 @@ function createSun(scene, loader, R) {
       uTime: { value: 0 },
       uTex: { value: null },
       uHasTex: { value: 0 },
-      uEmission: { value: 1.6 }
+      uEmission: { value: BRILHO_DO_SOL }, uBorda: bordaDaNoite
     },
     vertexShader: VERT,
     fragmentShader: SUN_FRAG
@@ -570,49 +462,45 @@ function createSun(scene, loader, R) {
 
   // 2. LOGO B4 — sprite à frente do núcleo do Sol; enquanto a imagem não chega, o texto "B4"
   const LOGO_LARGURA = 688, LOGO_ALTURA = 363; // proporção do logo-b4-branco.png
-  const logoSprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: comSombra(LOGO_LARGURA, LOGO_ALTURA, (ctx) => {
-      ctx.fillStyle = 'rgba(255,255,255,0.95)';
-      ctx.font = 'bold 260px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('B4', LOGO_LARGURA / 2, LOGO_ALTURA / 2);
-    }),
-    transparent: true,
-    depthTest: false,
-    depthWrite: false,
-    opacity: 1
-  }));
-  loader.load(API ? `${API}/api/textures/logo_b4.png` : `${getBaseUrl()}/logo-b4-branco.png`, (t) => {
-    logoSprite.material.map.dispose();
-    logoSprite.material.map = comSombra(LOGO_LARGURA, LOGO_ALTURA, (ctx) => ctx.drawImage(t.image, 0, 0, LOGO_LARGURA, LOGO_ALTURA));
-    logoSprite.material.needsUpdate = true;
-    t.dispose();
+  const logoSprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, opacity: 1 }));
+  comDuasSombras(logoSprite, [LOGO_LARGURA, LOGO_ALTURA], [5, (5 * LOGO_ALTURA) / LOGO_LARGURA], (ctx) => {
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.font = 'bold 260px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('B4', LOGO_LARGURA / 2, LOGO_ALTURA / 2);
   });
-  const escalaLogo = 5 / LOGO_LARGURA;
-  logoSprite.scale.set((LOGO_LARGURA + SOMBRA_MARGEM * 2) * escalaLogo, (LOGO_ALTURA + SOMBRA_MARGEM * 2) * escalaLogo, 1);
+  loader.load(API ? `${API}/api/textures/logo_b4.png` : `${getBaseUrl()}/logo-b4-branco.png`, (t) => {
+    logoSprite.userData.redesenhar((ctx) => ctx.drawImage(t.image, 0, 0, LOGO_LARGURA, LOGO_ALTURA));
+    logoSprite.material.needsUpdate = true;
+  });
   logoSprite.position.set(0, 0.3, 0.9);
+  // Na viagem a marca vem para a frente do Sol, no mesmo tamanho aparente, e respeita a profundidade: a nave passa na frente dela
+  const paraFrente = (sprite) => (_, __, camera) => {
+    if (!sprite.material.depthTest) return;
+    const m = sprite.matrixWorld.elements, c = camera.position, d = Math.hypot(m[12] - c.x, m[13] - c.y, m[14] - c.z), k = Math.max(d - SUN_RADIUS * 1.4, 1) / d;
+    [c.x, c.y, c.z].forEach((x, n) => { m[12 + n] = x + (m[12 + n] - x) * k; });
+    for (const n of [0, 1, 2, 4, 5, 6]) m[n] *= k;
+  };
+  comCorOficial(logoSprite.material);
+  logoSprite.onBeforeRender = paraFrente(logoSprite);
   logoSprite.renderOrder = 999;
 
-  // 3. ERD-FX — texto dourado
+  // 3. FX — texto dourado
   const FX_LARGURA = 512, FX_ALTURA = 128;
-  const fxSprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: comSombra(FX_LARGURA, FX_ALTURA, (ctx) => {
-      ctx.fillStyle = '#F3AE3E';
-      ctx.font = 'bold 72px monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('ERD-FX', 256, 90);
-    }),
-    transparent: true,
-    depthTest: false,
-    depthWrite: false
-  }));
-  fxSprite.scale.set(4.2 * (FX_LARGURA + SOMBRA_MARGEM * 2) / FX_LARGURA, 1.8 * (FX_ALTURA + SOMBRA_MARGEM * 2) / FX_ALTURA, 1);
-  fxSprite.position.set(0, -2.1, 0.4);
-  fxSprite.renderOrder = 999;
+  const fxSprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false }));
+  comDuasSombras(fxSprite, [FX_LARGURA, FX_ALTURA], [4.2, 1.8], (ctx, noFilme) => {
+    ctx.fillStyle = noFilme ? '#FFF1D2' : '#F3AE3E'; // no filme o Sol é mais claro, e o saffron sumiria nele
+    ctx.font = "700 120px 'Exo 2', Arial, sans-serif";
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('FX', 256, 64);
+  });
+  fxSprite.position.set(0, -1.95, 0.4);
+  comCorOficial(fxSprite.material);
+  fxSprite.renderOrder = 999; fxSprite.onBeforeRender = paraFrente(fxSprite);
 
-  // 4. CORE GROUP — logo + ERD-FX, por cima do Sol enquanto o corte está ligado
+  // 4. CORE GROUP — logo + FX, por cima do Sol enquanto o corte está ligado
   const coreGroup = new THREE.Group();
   coreGroup.name = 'SolarCore';
   coreGroup.add(logoSprite);
@@ -656,7 +544,21 @@ function createSun(scene, loader, R) {
   R.sunLayers.group = group;
 }
 
-// Rótulo de um corpo. Com `ficha`, o texto acompanha a ficha do corpo (o nome ou, nos satélites, o módulo);
+// O arquivo da NASA separa a cápsula em nove materiais, mas todos vêm com o mesmo cinza. Aqui cada um ganha o seu:
+// [tom, metal, rugosidade]
+const ACABAMENTO_DA_AURORA = {
+  blinn1: [[0.36, 0.365, 0.38], 0.74, 0.44], // casco: chapas de metal escurecidas pelo calor
+  lambert3: [[0.10, 0.10, 0.10], 0.10, 0.90], // forro, atrás das frestas
+  lambert2: [[0.16, 0.15, 0.14], 0.35, 0.62], // retrofoguetes, na base
+  lambert6: [[0.50, 0.46, 0.40], 0.85, 0.40], // aro da base
+  blinn2: [[0.46, 0.45, 0.43], 0.90, 0.34], // parafusos
+  blinn3: [[0.17, 0.17, 0.18], 0.40, 0.52], // cinta do pescoço
+  blinn5: [[0.34, 0.34, 0.35], 0.55, 0.44], // topo
+  blinn6: [[0.42, 0.42, 0.43], 0.88, 0.32], // pescoço canelado e moldura da janela
+  anisotropic1: [[0.02, 0.022, 0.03], 0.20, 0.08] // vidro
+};
+
+// Rótulo de um corpo. Com `ficha`, o texto acompanha a ficha do corpo (quem decide o que escrever é textoDoRotulo);
 // sem ela, fica o nome em português.
 function createLabel(text, ficha) {
   const canvas = document.createElement('canvas');
@@ -670,13 +572,15 @@ function createLabel(text, ficha) {
   sprite.scale.set(2, 1, 1);
   sprite.position.y = 1.2;
   sprite.userData.isLabel = true;
+  // De perto o nome cobriria o próprio corpo: a partir daqui ele para de crescer na tela
+  sprite.onBeforeRender = (_, __, camera) => {
+    const m = sprite.matrixWorld.elements, dx = m[12] - camera.position.x, dy = m[13] - camera.position.y, dz = m[14] - camera.position.z;
+    const largura = Math.hypot(m[0], m[1], m[2]), justo = Math.min(1, Math.hypot(dx, dy, dz) * 0.16 / largura);
+    for (const k of [0, 1, 2, 4, 5, 6]) m[k] *= justo;
+  };
   sprite.userData.ficha = ficha;
-  sprite.userData.escrever = (texto) => {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = 'white';
-    ctx.font = '60px Arial';
-    ctx.textAlign = 'center';
-    ctx.fillText(texto, 256, 140, 500); // texto comprido encolhe para caber, em vez de cortar nas pontas
+  sprite.userData.escrever = (texto, sub) => {
+    desenharRotulo(ctx, texto, sub);
     texture.needsUpdate = true;
   };
   sprite.userData.escrever(NOME_PT[text] || text);
@@ -687,42 +591,8 @@ function escreverRotulos(scene, objects) {
   scene.traverse((no) => {
     const { ficha, escrever } = no.userData;
     if (!ficha) return;
-    const registro = findBySceneKey(objects, ficha.chave);
-    const modulo = registro?.customFields?.moduleName;
-    // Módulo que ainda é do modelo inicial aparece na cena com a mesma marca da ficha
-    const texto = ficha.modulo ? modulo && `${modulo}${registro.customFields.exemplo ? ' (exemplo)' : ''}` : registro?.name;
-    escrever(texto || NOME_PT[ficha.chave] || ficha.chave);
-  });
-}
-
-function createStaticConstellations(scene) {
-  const skyMat = new THREE.LineBasicMaterial({
-    color: 0xaaaacc, transparent: true, opacity: 0.06, depthWrite: false, linewidth: 1
-  });
-  const R = 2800;
-  const toVec = (ra, dec) => {
-    const phi = (90 - dec) * Math.PI / 180;
-    const theta = ra * Math.PI / 180;
-    return new THREE.Vector3(
-      R * Math.sin(phi) * Math.cos(theta),
-      R * Math.cos(phi),
-      R * Math.sin(phi) * Math.sin(theta)
-    );
-  };
-  const constellations = [
-    [[80, 7], [82, 2], [84, 7], [82, 12], [80, 7], [82, 2], [83, -4], [82, -8]],
-    [[5, 59], [12, 62], [18, 58], [25, 62], [32, 58]],
-    [[160, 62], [165, 58], [175, 56], [185, 58], [192, 55], [198, 50], [188, 48]],
-    [[190, -58], [195, -63], [200, -58], [195, -53], [190, -58]],
-    [[245, -25], [248, -28], [252, -32], [255, -36], [258, -38], [262, -35], [265, -32]],
-    [[150, 20], [155, 24], [162, 20], [168, 24], [175, 20], [168, 14], [162, 10], [150, 20]]
-  ];
-  constellations.forEach(pts => {
-    const vectors = pts.map(p => toVec(p[0], p[1]));
-    const geometry = new THREE.BufferGeometry().setFromPoints(vectors);
-    const line = new THREE.Line(geometry, skyMat);
-    line.renderOrder = -3;
-    scene.add(line);
+    const { texto, sub } = textoDoRotulo(ficha, findBySceneKey(objects, ficha.chave));
+    escrever(texto, sub);
   });
 }
 
@@ -784,8 +654,6 @@ function updateAuroras(auroras, delta) {
   });
 }
 
-// Estilo dos satélites artificiais: "compact" (cubo + painéis discretos) — não é mais Jason-2
-const SATELLITE_STYLE = 'compact'; // 'compact' = estilo moderno; mantido código legado comentado se precisar Jason-2
 const SATELLITE_SCALE_FACTOR = 0.55; // Luas visíveis e proporcionais, maiores que antes
 
 function createSatelliteModel(cfg) {
@@ -813,47 +681,30 @@ function createSatelliteModel(cfg) {
     emissiveIntensity: 0.2
   });
 
-  if (SATELLITE_STYLE === 'compact') {
-    // Corpo principal: caixa compacta (não cilindro/dish tipo Jason-2)
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.45, 1), bodyMat);
-    body.rotation.x = Math.PI / 2;
-    body.rotation.z = Math.PI / 6;
-    group.add(body);
+  // Corpo principal: caixa compacta (não cilindro/dish tipo Jason-2)
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.45, 1), bodyMat);
+  body.rotation.x = Math.PI / 2;
+  body.rotation.z = Math.PI / 6;
+  group.add(body);
 
-    // Painéis solares finos e menores (2 lados)
-    const panelW = 0.5, panelH = 0.35, panelD = 0.02;
-    const panelGeo = new THREE.BoxGeometry(panelW, panelD, panelH);
-    const panelLeft = new THREE.Mesh(panelGeo, panelMat);
-    panelLeft.position.set(-0.38, 0, 0);
-    const panelRight = new THREE.Mesh(panelGeo, panelMat);
-    panelRight.position.set(0.38, 0, 0);
-    group.add(panelLeft, panelRight);
+  // Painéis solares finos e menores (2 lados)
+  const panelW = 0.5, panelH = 0.35, panelD = 0.02;
+  const panelGeo = new THREE.BoxGeometry(panelW, panelD, panelH);
+  const panelLeft = new THREE.Mesh(panelGeo, panelMat);
+  panelLeft.position.set(-0.38, 0, 0);
+  const panelRight = new THREE.Mesh(panelGeo, panelMat);
+  panelRight.position.set(0.38, 0, 0);
+  group.add(panelLeft, panelRight);
 
-    // Pequena antena (haste)
-    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.25, 8), accentMat);
-    antenna.position.set(0, 0.18, 0);
-    group.add(antenna);
+  // Pequena antena (haste)
+  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.25, 8), accentMat);
+  antenna.position.set(0, 0.18, 0);
+  group.add(antenna);
 
-    // Pequeno “sensor” frontal (cubo)
-    const sensor = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.05, 1), accentMat);
-    sensor.position.z = 0.28;
-    group.add(sensor);
-  } else {
-    // Fallback estilo legado (Jason-2-like) — mantido para compatibilidade
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 1.1, 32), bodyMat);
-    body.rotation.x = Math.PI / 2;
-    group.add(body);
-    const dish = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.55, 32, 1, true), accentMat);
-    dish.rotation.x = Math.PI / 2;
-    dish.position.z = 0.8;
-    group.add(dish);
-    const panelGeo = new THREE.BoxGeometry(1.6, 0.05, 0.8);
-    const pl = new THREE.Mesh(panelGeo, panelMat);
-    pl.position.set(-1.25, 0, 0);
-    const pr = new THREE.Mesh(panelGeo, panelMat);
-    pr.position.set(1.25, 0, 0);
-    group.add(pl, pr);
-  }
+  // Pequeno “sensor” frontal (cubo)
+  const sensor = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.05, 1), accentMat);
+  sensor.position.z = 0.28;
+  group.add(sensor);
 
   const scale = (0.6 + cfg.size) * SATELLITE_SCALE_FACTOR;
   group.scale.setScalar(scale);
@@ -866,9 +717,13 @@ function createSatelliteModel(cfg) {
 function luzesSoDeNoite(material) {
   material.emissiveIntensity = 1.5;
   material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
+    shader.uniforms.uCidadeEmAlta = cidadeEmAlta;
+    shader.fragmentShader = `uniform float uCidadeEmAlta;\n${shader.fragmentShader}`.replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
+      vec2 noMapa = vec2(vEmissiveMapUv.x * 360.0 - 180.0, 90.0 - vEmissiveMapUv.y * 180.0) - vec2(${SUDESTE.oeste.toFixed(1)}, ${SUDESTE.sul.toFixed(1)});
+      vec2 noRecorte = noMapa / vec2(${(SUDESTE.leste - SUDESTE.oeste).toFixed(1)}, ${(SUDESTE.norte - SUDESTE.sul).toFixed(1)}), ateABeira = min(noRecorte, 1.0 - noRecorte);
+      totalEmissiveRadiance *= 1.0 - uCidadeEmAlta * smoothstep(0.02, 0.04, min(ateABeira.x, ateABeira.y));
       vec3 paraSol = normalize((viewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz + vViewPosition);
       totalEmissiveRadiance *= 1.0 - smoothstep(-0.20, 0.12, dot(normalize(vNormal), paraSol));`
     );
@@ -906,7 +761,7 @@ function createPlanet(scene, name, cfg, R) {
     new THREE.MeshStandardMaterial({ color: cfg.color, roughness: cfg.rough, metalness: cfg.metal, envMapIntensity: envIntensity })
   );
   planet.name = name; planet.userData = { clickable: true, name };
-  planet.castShadow = true; planet.receiveShadow = true;
+  planet.userData.noMundo = { centro: new THREE.Vector3(), normal: new THREE.Vector3(0, 1, 0), luas: (NATURAL_MOONS[name] || []).map((lua) => new THREE.Vector4(0, 0, 0, lua.size)) };
 
   R.angles[name] = Math.random() * Math.PI * 2;
   planet.position.x = Math.cos(R.angles[name]) * cfg.orbit;
@@ -927,8 +782,8 @@ function createPlanet(scene, name, cfg, R) {
   const prenderAnel = (anel, inclinacao) => {
     anel.rotation.order = 'YXZ';
     anel.rotation.x = inclinacao;
-    anel.receiveShadow = true;
     anel.material.depthWrite = false;
+    anel.material.forceSinglePass = true; // plano e sem espessura: uma passada basta
     planet.add(anel);
     planet.userData.extensao = anel.geometry.boundingSphere.radius; // até onde o anel vai: a câmera de foco afasta para ele caber
     R.rings.push({ anel, planeta: planet });
@@ -940,6 +795,7 @@ function createPlanet(scene, name, cfg, R) {
       luzesSoDeNoite(material);
       const nuvens = novaMalha(cena.getObjectByName('Terra_Nuvens'), cfg.size);
       nuvens.material.depthWrite = false;
+      nuvensEmCinza(nuvens.material);
       planet.add(nuvens);
       R.planets['EarthClouds'] = nuvens;
     }
@@ -947,23 +803,31 @@ function createPlanet(scene, name, cfg, R) {
     // finos de Júpiter, Urano e Netuno
     const pecaDoAnel = pecaDoGlb(cena, GLB_DO_CORPO[name], '_Anel');
     if (pecaDoAnel) prenderAnel(novaMalha(pecaDoAnel, cfg.size), RING_TILT[name]);
+    // As sombras saem de conta: o Sol é um ponto na origem. `noMundo` é atualizado a cada quadro
+    const { centro, normal, luas } = planet.userData.noMundo;
+    const doAnel = R.rings.find(({ planeta }) => planeta === planet);
+    if (doAnel) {
+      sombraNoAnel(doAnel.anel.material, centro, cfg.size);
+      if (name === 'Saturn') sombraDoAnel(material, { centro, normal, textura: { value: doAnel.anel.material.map }, faixa: new THREE.Vector4(1.11 * cfg.size, 2.33 * cfg.size, 0, 1) });
+    }
+    if (name === 'Jupiter') sombraDasLuas(material, luas);
   });
 
   // Atmosfera: halo fino rente ao limbo, aceso do lado do Sol — Terra azul, Vênus âmbar
   if (cfg.atmo) {
-    const atmoScale = name === 'Venus' ? 1.06 : 1.08;
+    const atmoScale = { Venus: 1.06, Uranus: 1.035 }[name] || 1.08;
     const atmoMat = new THREE.ShaderMaterial({
       uniforms: {
         uAtmoColor: { value: cfg.atmoColor ? new THREE.Color(cfg.atmoColor) : new THREE.Color(0.3, 0.6, 1.0) },
-        uLimbo: { value: Math.sqrt(1 - 1 / (atmoScale * atmoScale)) }
+        uLimbo: { value: Math.sqrt(1 - 1 / (atmoScale * atmoScale)) }, uDia: dia, uFino: fino
       },
       vertexShader: VERT,
       fragmentShader: ATMO_FRAG,
       transparent: true, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending
     });
     const atmo = new THREE.Mesh(new THREE.SphereGeometry(cfg.size * atmoScale, 64, 64), atmoMat);
-    atmo.castShadow = false; atmo.receiveShadow = false;
     planet.add(atmo);
+    planet.userData.corDaAtmosfera = atmoMat.uniforms.uAtmoColor.value;
   }
 
   const auroraColors = {
@@ -998,7 +862,6 @@ function createNaturalMoons(R) {
       );
       moonMesh.name = moonCfg.name;
       moonMesh.userData = { clickable: true, name: moonCfg.name };
-      moonMesh.receiveShadow = true; // entra na sombra do planeta, mas não projeta: lua pequena vira bloco no mapa de sombras
       if (GLB_DO_CORPO[moonCfg.name]) vestirCorpo(moonMesh, GLB_DO_CORPO[moonCfg.name], moonCfg.size);
 
       const label = createLabel(moonCfg.name);
@@ -1080,7 +943,6 @@ function createSatellites(scene, R) {
         new THREE.SphereGeometry(raio, 32, 32),
         new THREE.MeshStandardMaterial({ color: cfg.color, roughness: cfg.rough, metalness: cfg.metal })
       );
-      sat.receiveShadow = true;
       vestirCorpo(sat, arquivo, raio);
     } else {
       sat = createSatelliteModel(cfg); // peças de espera até o modelo chegar
@@ -1111,18 +973,26 @@ function createSatellites(scene, R) {
 
 function createAsteroids(scene, R) {
   const count = 3000, inner = ASTEROID_BELT_INNER, outer = ASTEROID_BELT_OUTER, beltH = 2;
+  // Pedra arredondada e torta: a viagem guiada passa perto, e as facetas de um dodecaedro apareciam
+  const pedra = mergeVertices(new THREE.IcosahedronGeometry(1, 2).deleteAttribute('normal').deleteAttribute('uv'));
+  const v3 = new THREE.Vector3(), ponto = pedra.attributes.position;
+  for (let i = 0; i < ponto.count; i++) {
+    v3.fromBufferAttribute(ponto, i);
+    const calombo = 0.82 + 0.16 * Math.sin(v3.x * 3.1 + 1) * Math.cos(v3.y * 2.7) + 0.09 * Math.sin(v3.z * 6.3 + v3.x * 4.1);
+    ponto.setXYZ(i, v3.x * calombo * 1.15, v3.y * calombo * 0.86, v3.z * calombo);
+  }
+  pedra.computeVertexNormals();
   const mesh = new THREE.InstancedMesh(
-    new THREE.DodecahedronGeometry(1, 0),
+    pedra,
     new THREE.MeshStandardMaterial({
       color: 0xa89078,
       roughness: 0.75,
       metalness: 0.08,
-      flatShading: true,
       envMapIntensity: 0.4
     }),
     count
   );
-  mesh.name = 'AsteroidBelt'; mesh.receiveShadow = true; // sem sombra projetada: no mapa de sombras cada pedra virava um bloco escuro nos planetas de fora
+  mesh.name = 'AsteroidBelt';
   const dummy = new THREE.Object3D(), color = new THREE.Color();
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2;
@@ -1158,8 +1028,6 @@ function createParkerSolarProbe(solarGroup, R) {
   const montar = (model) => {
     model.traverse((c) => {
       if (c.isMesh) {
-        // Sem sombra projetada: colada no Sol, a sombra da sonda abria até cobrir a Terra inteira
-        c.receiveShadow = true;
         c.userData = { clickable: true, name: 'Parker Solar Probe' };
       }
     });
@@ -1170,14 +1038,28 @@ function createParkerSolarProbe(solarGroup, R) {
     model.scale.setScalar(scale);
     group.add(model);
   };
-  // Cópia local otimizada do modelo da NASA; se faltar, busca o original no repositório da NASA
-  carregarGlb('parker')
-    .then((cena) => montar(cena.clone(true)))
-    .catch(() => new GLTFLoader().load(PARKER_SOLAR_PROBE_GLB, (gltf) => montar(gltf.scene), undefined, () => {}));
+  carregarGlb('parker').then((cena) => montar(cena.clone(true))).catch((erro) => console.warn('[corpos] a sonda Parker não carregou:', erro?.message || erro));
 
   solarGroup.add(group);
   R.parkerGroup = group;
 }
+
+// Onde estão, neste quadro, os corpos que fazem sombra: as contas de ./perto usam estes vetores
+function acompanharSombras(R) {
+  ['Jupiter', 'Saturn', 'Uranus', 'Neptune'].forEach((nome) => {
+    const planeta = R.planets[nome];
+    if (!planeta?.visible) return;
+    const { centro, normal, luas } = planeta.userData.noMundo;
+    planeta.updateWorldMatrix(true, true);
+    centro.setFromMatrixPosition(planeta.matrixWorld);
+    const anel = R.rings.find((r) => r.planeta === planeta)?.anel;
+    if (anel) normal.set(0, 1, 0).transformDirection(anel.matrixWorld);
+    if (nome === 'Jupiter') R.moons.filter(({ mesh }) => mesh.parent === planeta && !mesh.name.startsWith('Curso')).slice(0, luas.length).forEach(({ mesh }, n) => { const m = mesh.matrixWorld.elements; luas[n].x = m[12]; luas[n].y = m[13]; luas[n].z = m[14]; });
+  });
+}
+
+// Fase das luas que apareceriam no meio de um quadro do filme: a Lua atrás do comandante, Caronte colado na janela
+const FASE_DAS_LUAS = { Lua: 4.97, Charon: 5.41 };
 
 // ==================== COMPONENT ====================
 export default function SolarSystemPhotorealistic() {
@@ -1188,18 +1070,18 @@ export default function SolarSystemPhotorealistic() {
     angles: {}, frameId: null, sunMat: null, rings: [], elapsed: 0,
     auroras: [], foco: null, solarGroup: null, outlinePass: null,
     userInteracting: false, initialZoomDone: false,
-    auroraPanelShown: false, aurora7: null,
-    auroraEngineGlow: null, auroraEngineHalo: null, auroraTrail: [], auroraFallbackBody: null
+    aurora7: null
   });
 
-  const { objects, setSelectedObject, setAuroraPanelOpen, setSceneReady, timeSpeed, isPaused, viewMode, showOrbits, showLabels, showCrossSectionSun, cameraPreset, cameraPresetRequest, focoPedido, infoPopupOpen } = useSolarSystemStore();
+  const { objects, setSelectedObject, setSceneReady, timeSpeed, isPaused, viewMode, showOrbits, showLabels, showCrossSectionSun, cameraPreset, cameraPresetRequest, focoPedido, infoPopupOpen, viagem, terminarViagem } = useSolarSystemStore();
   // Pedido de foco já atendido: a cena é montada de novo quando os dados são recarregados e não repete o último
   const focoAtendido = useRef(focoPedido?.n || 0);
-  const [semWebGL, setSemWebGL] = useState(false);
+  const [semWebGL, setSemWebGL] = useState(null); // 'falta': o navegador não abre 3D; 'perdeu': a placa de vídeo ficou sem memória no caminho
   refs.current.latestObjects = objects;
   refs.current.latestSetSelectedObject = setSelectedObject;
-  refs.current.latestSetAuroraPanelOpen = setAuroraPanelOpen;
   refs.current.latestIsPaused = isPaused;
+  refs.current.latestViagem = viagem;
+  refs.current.latestShowLabels = showLabels;
 
   // ===== INIT SCENE =====
   useEffect(() => {
@@ -1209,9 +1091,7 @@ export default function SolarSystemPhotorealistic() {
     R.planets = {}; R.satellites = []; R.moons = []; R.rings = []; R.sunLayers = {}; R.angles = {}; R.elapsed = 0; R.auroras = [];
     R.foco = null; R.solarGroup = null; R.dustLayer = null; R.outlinePass = null; R.userInteracting = false; R.initialZoomDone = false;
     R.parkerGroup = null; R.parkerAngle = 0;
-    R.aurora7 = null; R.aurora7Pivo = null; R.auroraPanelShown = false;
-    R.auroraEngineGlow = null; R.auroraEngineHalo = null; R.auroraTrail = []; R.auroraFallbackBody = null;
-    R.comets = null;
+    R.aurora7 = null; R.aurora7Pivo = null; R.semNave = false;
     const container = containerRef.current;
     const w = container.clientWidth, h = container.clientHeight;
 
@@ -1234,7 +1114,7 @@ export default function SolarSystemPhotorealistic() {
     let renderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: true, powerPreference: 'high-performance',
+        antialias: false, powerPreference: 'high-performance', // quem suaviza é o SMAA, no fim
         logarithmicDepthBuffer: true, stencil: false,
         alpha: false
       });
@@ -1242,35 +1122,31 @@ export default function SolarSystemPhotorealistic() {
       // Sem WebGL (navegador antigo, aceleração desligada): o erro derrubava a página inteira.
       // Fica o aviso no lugar da cena; a lista e as fichas continuam funcionando.
       R.scene = null; R.camera = null;
-      setSemWebGL(true);
+      setSemWebGL('falta');
+      useSolarSystemStore.setState({ viagem: 'livre', sem3D: true }); // sem 3D não há viagem
       setSceneReady(true);
       return undefined;
     }
     renderer.setSize(w, h);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Em monitor 4K, mais pontos do que isto só pesam
+    const nitidez = (largura, altura) => Math.min(window.devicePixelRatio, modoLeve() ? 1 : 2, Math.sqrt(4.2e6 / (largura * altura)));
+    renderer.setPixelRatio(nitidez(w, h));
     renderer.setClearColor(0x000000, 1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.65; // Reduzir exposição global para evitar estouro de luz
+    renderer.toneMappingExposure = EXPOSICAO;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.physicallyCorrectLights = true;
     renderer.domElement.style.touchAction = 'none';
     renderer.domElement.style.pointerEvents = 'auto';
     renderer.domElement.style.backgroundColor = '#000000';
     renderer.domElement.style.background = '#000000';
     container.appendChild(renderer.domElement);
     R.renderer = renderer;
+    const estudio = criarEstudio(renderer); // o que os metais das naves e o traje refletem
+    dia.value = 1; fino.value = ESPESSA; luzPrincipal.direcao = null; // se a página saiu no meio do filme, a cena nova não herda a luz dele
 
     // Luz do Sol sem queda com a distância: Mercúrio não estoura e Netuno não some, como numa foto bem exposta de cada um
-    const sunLight = new THREE.PointLight(0xFFF4E0, 4.5, 0, 0);
+    const LUZ_DO_SOL = 4.5, sunLight = new THREE.PointLight(0xFFF4E0, LUZ_DO_SOL, 0, 0);
     sunLight.position.set(0, 0, 0);
-    sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(2048, 2048);
-    sunLight.shadow.camera.near = 0.5;
-    sunLight.shadow.camera.far = 500;
-    sunLight.shadow.bias = -0.0005;
-    sunLight.shadow.radius = 4;
     solarGroup.add(sunLight);
     // Fill: suficiente para ver a parte de trás dos planetas (não perder no escuro)
     const ambientFill = new THREE.AmbientLight(0x8899bb, 0.15);
@@ -1300,6 +1176,9 @@ export default function SolarSystemPhotorealistic() {
     // Bloom — preset NASA Eyes: só o Sol brilha (threshold alto)
     // Bloom — Reduzido para não ofuscar planetas, threshold alto para focar no Sol
     const bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.28, 0.5, 0.88);
+    // Um ponto sem valor (a normal que se anula numa dobra da malha) vira, no desfoque, um retângulo preto que cobre meio quadro: ele fica de fora
+    const claros = bloomPass.materialHighPassFilter;
+    claros.fragmentShader = claros.fragmentShader.replace('texture2D( tDiffuse, vUv );', 'texture2D( tDiffuse, vUv );\n if (!(dot(texel.rgb, texel.rgb) < 1e9)) texel = vec4(0.0);');
     composer.addPass(bloomPass);
     composer.addPass(new SMAAPass(w * pr, h * pr));
 
@@ -1309,9 +1188,7 @@ export default function SolarSystemPhotorealistic() {
         tDiffuse: { value: null },
         uVignetteStrength: { value: 0.35 },
         uVignetteFeather: { value: 0.8 },
-        uLift: { value: new THREE.Vector3(0.02, 0.03, 0.04) },
-        uGamma: { value: 0.95 },
-        uGain: { value: new THREE.Vector3(1.08, 1.0, 0.96) } // ligeiro teal nas sombras, laranja nos highlights
+        ...FILTRO
       },
       vertexShader: `
         varying vec2 vUv;
@@ -1346,11 +1223,26 @@ export default function SolarSystemPhotorealistic() {
       `
     };
     const filmPass = new ShaderPass(filmShader);
+    FILTRO.uLift.value.copy(LEVANTA);
+    Object.assign(filmPass.uniforms, FILTRO); // o passe copia os uniformes; estes têm de ser os mesmos da marca
     composer.addPass(filmPass);
 
-    composer.addPass(new OutputPass());
+    composer.addPass(comGrao(new OutputPass()));
     R.composer = composer;
     R.outlinePass = outlinePass;
+    // No filme, a cena é desenhada com quatro amostras por ponto, e o SMAA cuida do que sobra: a beira de um planeta claro no preto não
+    // vira escada. A placa que não der conta perde isto, e não a fluidez
+    const cenaNoAlvo = () => { composer.writeBuffer = composer.renderTarget1; composer.readBuffer = composer.renderTarget2; }; // as trocas por quadro são ímpares: sem isto, ela cairia ora num alvo, ora no outro
+    const suavizar = (sim) => {
+      const alvo = composer.renderTarget2, quantas = sim && !R.placaLenta && cabeDePerto() ? 4 : 0; // em 390 × 844 seriam mais 63 MB de memória de vídeo
+      if (alvo.samples !== quantas) { alvo.samples = quantas; alvo.dispose(); }
+    };
+    let lentos = 0, quadroDeAntes = 0;
+    const medirFluidez = () => {
+      const passou = performance.now() - quadroDeAntes; quadroDeAntes += passou;
+      lentos = passou > 26 && !document.hidden ? lentos + 1 : Math.max(lentos - 1, 0);
+      if (lentos > 45 && !(process.env.REACT_APP_AJUSTE && window.__ajuste?.suave)) { R.placaLenta = true; suavizar(false); }
+    };
 
     // Controls — órbita mais lenta/suave, sensação de câmera de filme
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -1383,9 +1275,8 @@ export default function SolarSystemPhotorealistic() {
     const loader = new THREE.TextureLoader();
     loader.crossOrigin = 'anonymous';
 
-    // Fundo: 4 camadas (8K star map + nebulae + star particles + Via Láctea leve)
-    R.dustLayer = createSkyboxLayers(scene, loader);
-    createStaticConstellations(scene);
+    R.dustLayer = createStarLayers(scene);
+    R.ceuReal = criarCeuReal(scene); // o da viagem
 
     // Build scene — satellites FIRST, then planets
     createSun(solarGroup, loader, R);
@@ -1394,142 +1285,50 @@ export default function SolarSystemPhotorealistic() {
     createAsteroids(solarGroup, R);
     createNaturalMoons(R);
     createParkerSolarProbe(solarGroup, R);
-    // Fora do bloco da Aurora para a desmontagem encerrar os workers do Draco
+    // A malha de um planeta ou de um satélite do anel
+    const malhaDe = (chave) => R.planets[chave] || R.satellites.find(({ mesh }) => mesh.name === chave)?.mesh;
+    R.cursos = criarCursos(malhaDe, (chave) => createLabel(chave, { chave }), estudio);
+    R.moons.push(...R.cursos);
     let disposed = false;
-    const a7DracoLoader = new DRACOLoader();
-    a7DracoLoader.setDecoderPath(`${process.env.PUBLIC_URL || ''}/draco/`); // cópia local do decodificador que vem com o three
-    // ===== AURORA 7 — visual final (sem marcadores de debug) =====
+    // ===== AURORA 7: a cápsula Mercury de 1962, do acervo da NASA =====
     {
-      const earthMesh = R.planets['Earth'];
-      if (!earthMesh) return;
-
       const a7Group = new THREE.Group();
       a7Group.name = 'Aurora7';
       a7Group.userData = { clickable: true, name: 'Aurora 7' };
       const a7Label = createLabel('Aurora 7');
       a7Label.position.y = 1.4;
-      a7Group.add(a7Label);
       const a7Light = new THREE.PointLight(0xffffff, 1.5, 8);
-      a7Group.add(a7Light);
-
-      // Fallback discreto (só aparece se o GLB falhar)
-      const fallbackBody = new THREE.Mesh(
-        new THREE.BoxGeometry(0.35, 0.16, 0.9),
-        new THREE.MeshStandardMaterial({
-          color: 0x9da9b5,
-          metalness: 0.72,
-          roughness: 0.32,
-          emissive: new THREE.Color(0x111111),
-          emissiveIntensity: 0.08
-        })
-      );
-      a7Group.add(fallbackBody);
-      R.auroraFallbackBody = fallbackBody;
-
-      // Intencionalmente sem glow/trilha laranja para manter a cena limpa.
-      R.auroraEngineGlow = null;
-      R.auroraEngineHalo = null;
-      R.auroraTrail = [];
-
-      // Órbita local em torno da Terra (abaixo da órbita visual da Lua)
-      const a7Angle = 2.5;
-      const a7Orbit = 3.8;
-      const a7YOffset = -0.6;
-      a7Group.position.set(Math.cos(a7Angle) * a7Orbit, a7YOffset, Math.sin(a7Angle) * a7Orbit);
-      earthMesh.add(a7Group);
-
+      a7Group.add(a7Label, a7Light);
+      R.luzDaAurora = a7Light;
+      // Órbita local em torno da Terra, abaixo da órbita visual da Lua
+      R.orbitaDaAurora = { mesh: a7Group, angle: 2.5, orbitRadius: 3.8, yOffset: -0.6, bobAmp: 0.08, speed: 0.25 };
+      a7Group.position.set(Math.cos(2.5) * 3.8, -0.6, Math.sin(2.5) * 3.8);
+      R.planets.Earth.add(a7Group);
       R.aurora7 = a7Group;
-      if (!R.moons) R.moons = [];
-      R.moons.push({ mesh: a7Group, angle: a7Angle, orbitRadius: a7Orbit, yOffset: a7YOffset, bobAmp: 0.08, speed: 0.25 });
-
-      // Carrega modelo GLB da Aurora (visual original)
-      const a7Loader = new GLTFLoader();
-      a7Loader.setDRACOLoader(a7DracoLoader);
-      
-      // Fallback chain: aurora.glb (local) → Aurora_7.glb (local) → NASA GitHub
-      const loadAurora7 = (urls, index = 0) => {
-        if (index >= urls.length) {
-          console.warn('Aurora 7 não carregou de nenhuma URL');
-          return;
-        }
-        
-        console.log(`[Aurora 7] Tentando carregar de: ${urls[index]}`);
-        
-        a7Loader.load(
-          urls[index],
-          (gltf) => {
-            // Carga que terminou depois da desmontagem: workers criados depois do dispose também saem
-            if (disposed) { a7DracoLoader.dispose(); return; }
-            const model = gltf.scene;
-            let meshCount = 0;
-            model.traverse(n => { if (n.isMesh) meshCount++; });
-            if (meshCount === 0) {
-              console.warn(`[Aurora 7] Arquivo de ${urls[index]} não contém meshes, tentando próxima URL`);
-              loadAurora7(urls, index + 1);
-              return;
-            }
-
-            const b = new THREE.Box3().setFromObject(model);
-            const md = Math.max(...b.getSize(new THREE.Vector3()).toArray()) || 1;
-            model.position.sub(b.getCenter(new THREE.Vector3()));
-            model.scale.setScalar(1.0 / md);
-            // A centralização acima vem antes da escala, então a cápsula é desenhada fora do centro do grupo
-            // (uns 4,9 abaixo do rótulo). A posição na cena fica como sempre foi; o pivô marca onde a cápsula
-            // está de fato, que é para onde a câmera de foco olha.
-            const pivo = new THREE.Group();
-            pivo.position.copy(b.getCenter(new THREE.Vector3())).multiplyScalar(1 / md - 1);
-            model.position.sub(pivo.position);
-            pivo.add(model);
-            R.aurora7Pivo = pivo;
-
-            model.traverse(n => {
-              if (!n.isMesh) return;
-              n.userData = { clickable: true, name: 'Aurora 7', moduleName: 'Nave B4 ERD-FX' };
-              n.castShadow = true;
-              n.receiveShadow = true;
-              const mats = Array.isArray(n.material) ? n.material : [n.material];
-              mats.forEach((mat, i) => {
-                if (!mat) return;
-                if (mat.isMeshStandardMaterial) {
-                  mat.emissiveIntensity = Math.max(mat.emissiveIntensity || 0, 0.15);
-                  mat.needsUpdate = true;
-                  return;
-                }
-                const converted = new THREE.MeshStandardMaterial({
-                  map: mat.map || null,
-                  color: mat.map ? 0xffffff : 0xd8dde0,
-                  metalness: 0.65,
-                  roughness: 0.28,
-                  emissive: new THREE.Color(0x141414),
-                  emissiveIntensity: 0.12
-                });
-                if (Array.isArray(n.material)) n.material[i] = converted; else n.material = converted;
-              });
-            });
-
-            a7Group.add(pivo);
-            if (R.auroraFallbackBody) R.auroraFallbackBody.visible = false;
-            console.log(`[Aurora 7] ✓ Carregada com sucesso de: ${urls[index]}`);
-          },
-          undefined,
-          (err) => {
-            if (disposed) { a7DracoLoader.dispose(); return; }
-            console.warn(`[Aurora 7] Falha ao carregar de ${urls[index]}:`, err.message || err);
-            loadAurora7(urls, index + 1);
-          }
-        );
-      };
-      
-      // URLs em ordem de prioridade:
-      // 1. aurora.glb (arquivo que existe no Git e no Vercel)
-      // 2. Aurora_7.glb (caso seja adicionado no futuro)
-      // 3. Modelo NASA (GitHub)
-      const aurora7Urls = [
-        AURORA_7_GLB_ALT,      // /models/aurora.glb
-        AURORA_7_GLB_LOCAL,    // /models/Aurora_7.glb
-        ATLAS_7_AURORA_7_GLB   // NASA GitHub
-      ];
-      loadAurora7(aurora7Urls);
+      R.moons.push(R.orbitaDaAurora);
+      carregarGlb('aurora').then((cena) => {
+        if (disposed) return;
+        const model = cena.clone(true), b = new THREE.Box3().setFromObject(model), md = Math.max(...b.getSize(new THREE.Vector3()).toArray()) || 1;
+        model.position.sub(b.getCenter(new THREE.Vector3()));
+        model.scale.setScalar(1.0 / md);
+        // A centralização acima vem antes da escala, então a cápsula é desenhada fora do centro do grupo
+        // (uns 4,9 abaixo do rótulo). A posição na cena fica como sempre foi; o pivô marca onde a cápsula
+        // está de fato, que é para onde a câmera de foco olha.
+        const pivo = new THREE.Group();
+        pivo.position.copy(b.getCenter(new THREE.Vector3())).multiplyScalar(1 / md - 1);
+        model.position.sub(pivo.position);
+        pivo.add(model);
+        model.traverse((n) => {
+          if (!n.isMesh) return;
+          n.userData = { clickable: true, name: 'Aurora 7', moduleName: 'Nave B4 ERD-FX' };
+          const [cor, metal, rugoso] = ACABAMENTO_DA_AURORA[n.material.name.split('SG')[0]] || [[0.3, 0.3, 0.3], 0.6, 0.5];
+          n.material.color.setRGB(...cor); n.material.metalness = metal; n.material.roughness = rugoso;
+        });
+        darAcabamento(pivo, estudio, { modoDe: ({ name }) => (name.startsWith('blinn1') ? 'casco' : 'liso') });
+        model.traverse((n) => { if (n.isMesh && n.material.name.startsWith('anisotropic1')) n.material.envMapIntensity = 0.25; }); // no vidro, o painel de luz viraria um quadrado branco
+        a7Group.add(pivo);
+        R.aurora7Pivo = pivo;
+      }).catch((erro) => { console.warn('[corpos] a Aurora 7 não carregou:', erro?.message || erro); R.semNave = true; }).finally(() => { if (!disposed) avisarNave(); }); // com os materiais já prontos, para o ensaio montar os programas certos
     }
 
     // Raycaster — hover: só outline + pointer (não move câmera); clique: ficha + foco da câmera
@@ -1575,7 +1374,7 @@ export default function SolarSystemPhotorealistic() {
       if (PLANETS[chave] && R.planets[chave]) {
         return { objeto: R.planets[chave], raio: PLANETS[chave].size, extensao: R.planets[chave].userData.extensao };
       }
-      const satelite = R.satellites.find((sat) => sat.mesh.name === chave);
+      const satelite = [...R.satellites, ...R.cursos].find(({ mesh }) => mesh.name === chave);
       if (satelite) return { objeto: satelite.mesh, raio: satelite.raio };
       if (chave === 'Aurora 7' && R.aurora7) return { objeto: R.aurora7Pivo || R.aurora7, raio: 0.5 };
       if (chave === 'Parker Solar Probe' && R.parkerGroup) return { objeto: R.parkerGroup, raio: 0.125 };
@@ -1594,6 +1393,7 @@ export default function SolarSystemPhotorealistic() {
       if (!alvo) return;
       R.cancelPresetAnim?.();
       foco.focar(alvo.objeto, alvo, agora());
+      R.perto?.vestir([alvo.objeto.name]);
     };
     R.focarPorChave = (chave) => {
       const alvo = alvoPorChave(chave);
@@ -1632,7 +1432,7 @@ export default function SolarSystemPhotorealistic() {
     const onMove = (e) => {
       apontar(e);
       if (R.outlinePass) {
-        R.outlinePass.selectedObjects = intersected ? [intersected] : [];
+        R.outlinePass.selectedObjects = intersected ? [intersected.material.visible ? intersected : intersected.parent] : []; // o alvo do satélite de curso é uma esfera invisível
       }
       renderer.domElement.style.cursor = intersected ? 'pointer' : 'grab';
     };
@@ -1644,6 +1444,16 @@ export default function SolarSystemPhotorealistic() {
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('click', onClick);
     renderer.domElement.addEventListener('mousemove', onMove);
+    // A placa ficou sem memória, ou o sistema a reiniciou: a cena viraria um branco com a narração por cima. A viagem para, e o
+    // aviso oferece abrir de novo, mais leve
+    const onContextLost = () => {
+      cancelAnimationFrame(R.frameId);
+      renderer.domElement.style.display = 'none';
+      pedirModoLeve();
+      setSemWebGL('perdeu');
+      useSolarSystemStore.setState({ viagem: 'livre', sem3D: true });
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     window.addEventListener('keydown', onKeyDown);
     renderer.domElement.style.cursor = 'grab';
 
@@ -1654,12 +1464,14 @@ export default function SolarSystemPhotorealistic() {
       if (!nw || !nh || (nw === lastW && nh === lastH)) return;
       lastW = nw; lastH = nh;
       camera.aspect = nw / nh; camera.updateProjectionMatrix();
+      renderer.setPixelRatio(nitidez(nw, nh)); composer.setPixelRatio(nitidez(nw, nh));
       renderer.setSize(nw, nh); composer.setSize(nw, nh);
       renderer.setClearColor(0x000000, 1);
       renderer.domElement.style.backgroundColor = '#000000';
       R.enquadrar();
     };
-    const resizeObserver = new ResizeObserver(onResize);
+    let mudouDeTamanho = false; // o ajuste espera o próximo quadro: fora dele, o canvas ficaria um instante apagado
+    const resizeObserver = new ResizeObserver(() => { mudouDeTamanho = true; });
     resizeObserver.observe(container);
 
     // Com a ficha aberta, a imagem desliza para o meio da cena cair na parte livre: a faixa acima da ficha
@@ -1694,10 +1506,182 @@ export default function SolarSystemPhotorealistic() {
       else camera.clearViewOffset();
     };
 
+    // De longe basta a textura do GLB; de perto, cada corpo veste os mapas oficiais em tamanho grande (./perto)
+    R.perto = criarPerto(renderer, malhaDe);
+
+    // ===== VIAGEM GUIADA: enquanto dura, é ela quem move a câmera; ao acabar, a vista já é a da exploração =====
+    const vistaFinal = () => ({ pos: new THREE.Vector3(0, 50, 120).multiplyScalar(recuoParaTelaEmPe(camera.aspect, 130)), alvo: new THREE.Vector3() });
+    const mostrarRotulos = (sim) => scene.traverse((no) => { if (no.userData.isLabel) no.visible = sim; });
+    const giroDe = (malha) => malha.rotation.y + solarGroup.rotation.y;
+    // O que a viagem pede à cena
+    const palco = {
+      // Só estes corpos aparecem: no filme, planeta vizinho não cruza o quadro. Sem lista, todos voltam
+      soCorpos(chaves) {
+        const vale = (nome) => !chaves || chaves.includes(nome);
+        Object.keys(PLANETS).forEach((nome) => { if (R.planets[nome]) R.planets[nome].visible = vale(nome); });
+        R.satellites.forEach(({ mesh }) => { mesh.visible = vale(mesh.name); });
+        if (R.planets.AsteroidBelt) R.planets.AsteroidBelt.visible = !chaves;
+      },
+      // Luas e satélites de curso fora do quadro, na chegada: lá só cabem a Terra, o comandante e a nave
+      semVizinhos(sim) { R.moons.forEach((m) => { if (m !== R.orbitaDaAurora) m.mesh.visible = !sim; }); },
+      // Só o satélite do plano: outro que passasse rente à câmera tomaria o quadro. true = todos; null = nenhum
+      soSonda(chave) { R.cursos.forEach(({ mesh }) => { mesh.visible = chave === true || mesh.name === chave; }); },
+      // O começo do filme é escuro; o Sol nasce, e a Terra com ele. k: 0 = noite, 1 = dia
+      amanhecer(k) { sunLight.intensity = LUZ_DO_SOL * k; dia.value = k; },
+      mostrarATerra(sim) { R.planets.Earth.visible = sim; },
+      // Põe o satélite de um curso no lado do corpo que a direção aponta
+      porSonda(chave, direcao) {
+        const c = R.cursos.find(({ mesh }) => mesh.name === chave);
+        if (!c) return;
+        c.angle = Math.atan2(direcao.z, direcao.x) + giroDe(c.pai);
+        c.mesh.position.set(Math.cos(c.angle) * c.orbitRadius, c.yOffset, Math.sin(c.angle) * c.orbitRadius);
+      },
+      // Vira o corpo até a longitude pedida olhar para a direção dada (nos GLB, a longitude 0 é o +x e cresce para o -z)
+      mostrarFace(chave, longitude, direcao) {
+        const malha = malhaDe(chave);
+        if (!malha) return;
+        malha.rotation.y = Math.atan2(-direcao.z, direcao.x) - THREE.MathUtils.degToRad(longitude) - solarGroup.rotation.y;
+        R.rings.forEach(({ anel, planeta }) => { if (planeta === malha) anel.rotation.y = -malha.rotation.y; });
+      },
+      vestir: (chaves) => R.perto.vestir(chaves),
+      virarOCeu: (angulo) => R.ceuReal.virar(angulo),
+      estudio,
+      // Quanto o Sol brilha a mais. k: 0 = o brilho de sempre
+      clarao(k) { R.sunMat.uniforms.uEmission.value = BRILHO_DO_SOL * (1 + 0.9 * k); },
+      // A marca no Sol. k: 0 = nenhuma, 1 = inteira
+      marca(k) { [R.sunLayers.logoPlane, R.sunLayers.fxSprite].forEach((m) => { if (m) m.material.opacity = k; }); },
+      luz(chave) { luzDoFilme = chave === 'Aurora 7' ? 1 : 0.28; clarear(claro); }, // o lado da noite fica escuro, mas não some no céu: sem ele, o planeta vira um ovo
+      clarear: (u) => clarear(u)
+    };
+    // 0 = filme: céu preto com as estrelas de verdade, lado escuro escuro, sem linhas de órbita. 1 = exploração, como sempre
+    const orbitas = new Map(), estrelas = ['Stars_Far', 'Stars_Mid', 'Stars_Near'].map((nome) => scene.getObjectByName(nome));
+    const NEUTRO = [0x7d8796, 0x8a93a2].map((c) => new THREE.Color(c)), AZUL = [hemilight, rimLight].map((l) => l.color.clone());
+    let claro = 1, luzDoFilme = 1, rotulos = [];
+    const clarear = (u) => {
+      claro = u; bordaDaNoite.value = 1 - u; grao.uGrao.value = (1.6 / 255) * (1 - u);
+      bloomPass.highPassUniforms.smoothWidth.value = THREE.MathUtils.lerp(0.35, 0.01, u); // no filme, o brilho entra aos poucos: de uma vez, desenhava uma mancha de beira reta nas nuvens claras de Saturno
+      const entre = (filme, livre) => THREE.MathUtils.lerp(filme * luzDoFilme, livre, u);
+      fino.value = THREE.MathUtils.lerp(FINA, ESPESSA, u);
+      FILTRO.uLift.value.copy(LEVANTA).multiplyScalar(THREE.MathUtils.lerp(0.07, 1, u));
+      ambientFill.intensity = entre(0.12, 0.15); hemilight.intensity = entre(0.22, 0.28); rimLight.intensity = entre(0, 0.28); backFill.intensity = entre(0, 0.14);
+      [hemilight, rimLight].forEach((l, n) => l.color.copy(NEUTRO[n]).lerp(AZUL[n], u));
+      orbitas.forEach((opaca, material) => { material.opacity = opaca * u; material.visible = u > 0; });
+      if (R.parkerGroup) R.parkerGroup.visible = u > 0.3; // na frente do Sol, com a marca, seria um cisco
+      estrelas.forEach((e) => { e.visible = u > 0; e.material.uniforms.globalOpacity.value = e.userData.opaca * u; });
+      rotulos.forEach((r) => { r.material.opacity = u; r.visible = u > 0 && R.latestShowLabels; }); // no fim do filme, os nomes surgem com a cena
+    };
+    estrelas.forEach((e) => { e.userData.opaca = e.material.uniforms.globalOpacity.value; });
+    scene.traverse((no) => { if (no.userData.isOrbit && no.material) orbitas.set(no.material, no.material.opacity); });
+    const guia = criarViagem({ scene, camera, composer, alvo: alvoPorChave, vistaFinal, palco });
+    const quemChegou = { guia: false };
+    // O embarque só abre com a nave na cena e o ensaio feito: programas montados e texturas na placa, para o filme não engasgar.
+    // Quem chega chama (a nave e o que a viagem carrega); só a última das duas chamadas passa daqui
+    const avisarNave = () => {
+      if (!quemChegou.guia || !(R.aurora7Pivo || R.semNave)) return;
+      const demora = new Promise((fim) => { setTimeout(fim, 8000); });
+      Promise.race([guia.ensaiar(() => useSolarSystemStore.getState().viagem === 'convite'), demora]).catch((erro) => console.warn('[viagem] ensaio:', erro?.message || erro))
+        .then(() => { if (!disposed) useSolarSystemStore.setState({ navePronta: true }); });
+    };
+    guia.pronta.then(() => { quemChegou.guia = true; if (!disposed) avisarNave(); });
+    let guiando = false;
+    const aquietar = (sim) => {
+      [R.sunLayers.logoPlane, R.sunLayers.fxSprite].forEach((marca) => { if (marca) { marca.material.depthTest = sim; marca.userData.sombra(sim ? SOMBRA_DO_FILME : SOMBRA_MARGEM); } });
+      // A nave gira com a Terra: a luz branca presa nela clareava ora um lado, ora outro. Na viagem só o Sol e o apoio dela contam
+      // Ela também sai de dentro da Terra: escondida junto com o planeta, mudaria o número de luzes, e a placa remontaria os materiais no meio do filme
+      if (R.luzDaAurora) { R.luzDaAurora.intensity = sim ? 0 : 1.5; (sim ? scene : R.aurora7).add(R.luzDaAurora); }
+      // Vista de perto, a luz quente do Sol deixava a Terra parda. A cor de antes fica no material: o GLB pode chegar no meio
+      const terra = R.planets.Earth;
+      [terra, R.planets.EarthClouds].forEach((malha) => {
+        const m = malha?.material; // as nuvens só existem depois que o GLB chega
+        if (!m?.color) return;
+        m.userData.corDeAntes ??= m.color.clone();
+        if (sim) m.color.setRGB(0.80, 1.0, 1.28); else m.color.copy(m.userData.corDeAntes);
+      });
+      forcaDoRelevo(terra?.material, sim ? 0.35 : 0.8);
+      if (terra) terra.material.roughness = sim ? 2.4 : 1; // sem reflexo de verniz nas costas dos continentes
+      ['Mercury', 'Moon', 'Pluto'].forEach((nome) => forcaDoRelevo(malhaDe(nome)?.material, 1)); // relevo medido: vale como veio
+      forcaDoRelevo(malhaDe('Mars')?.material, sim ? 0.65 : 1); // com o Sol rente, no filme, o de Marte viraria uma casca de laranja
+      // O ambiente da exploração clareia o lado escuro dos planetas; no filme, só o Sol ilumina. Quem tem estúdio próprio (./acabamento) fica como está
+      scene.traverse(({ material: m }) => { if (!m?.isMeshStandardMaterial || m.envMap) return; m.userData.reflexo ??= m.envMapIntensity; m.envMapIntensity = sim ? 0 : m.userData.reflexo; });
+      forcaDaSombraDasLuas.value = sim ? 0 : 1;
+      R.auroras.forEach((a) => { a.visible = !sim && a.name !== 'EarthAurora'; }); // no meio da janela, viram um fio azul na borda
+      R.rings.forEach(({ anel, planeta }) => {
+        if (['Jupiter', 'Uranus'].includes(planeta.name)) anel.visible = !sim; // de perto, o anel tênue corta o planeta
+        else if (planeta.name === 'Saturn') anel.material.color.setScalar(sim ? 1.6 : 1); // sem a luz do ambiente, o gelo dele ficava com metade do brilho do globo
+      });
+      R.planets.Uranus?.userData.corDaAtmosfera?.setHex(PLANETS.Uranus.atmoColor).multiplyScalar(sim ? 0.14 : 1); // contra o preto, o halo de Urano vira um contorno de néon
+      R.cursos.forEach(({ mesh, luz }) => { mesh.scale.setScalar(sim ? 0.42 : 1); luz.visible = !sim; }); // na exploração são grandes para o dedo acertar; no filme, proporcionais
+      clarear(sim ? 0 : 1);
+      if (!sim) { // o que o filme mexeu no palco volta ao que era
+        palco.amanhecer(1); palco.clarao(0); palco.marca(1);
+        estudio.longeDaTerra(false);
+        palco.semVizinhos(false); palco.soCorpos(null);
+      }
+    };
+    // Leva todos os corpos à posição de partida, com a tela ainda preta
+    const alinhar = () => {
+      const girar = (corpo, angulo, raio) => { corpo.position.x = Math.cos(angulo) * raio; corpo.position.z = Math.sin(angulo) * raio; };
+      Object.entries(PLANETS).forEach(([nome, { orbit }]) => { if (R.planets[nome]) girar(R.planets[nome], R.angles[nome] = PARTIDA[nome], orbit); });
+      const lua = R.satellites.find(({ mesh }) => mesh.name === 'Moon'), volta = lua ? PARTIDA.Moon - lua.angle : 0;
+      R.satellites.forEach((s) => { s.angle += volta; girar(s.mesh, s.angle, s.orbitRadius); });
+      R.planets.Earth.rotation.y = NAVE.oceano;
+      R.cursos.forEach((c) => { c.angle = c.cfg.angulo + c.pai.rotation.y; }); // o corpo gira e leva o satélite junto
+      R.moons.forEach((m) => { const fase = FASE_DAS_LUAS[m.mesh.name]; if (fase !== undefined) m.angle = fase + m.mesh.parent.rotation.y; });
+      const nave = R.orbitaDaAurora;
+      // A nave paira logo acima da Terra, que enche o fundo da chegada. O pivô da cápsula fica fora do centro do grupo: desconta
+      nave.antes ??= { orbitRadius: nave.orbitRadius, yOffset: nave.yOffset, bobAmp: nave.bobAmp };
+      const fora = R.aurora7Pivo?.position || new THREE.Vector3(), angulo = PARTIDA.Earth + NAVE.angulo + R.planets.Earth.rotation.y;
+      const x = Math.cos(angulo) * NAVE.raio - fora.x, z = Math.sin(angulo) * NAVE.raio - fora.z;
+      Object.assign(nave, { angle: Math.atan2(z, x), orbitRadius: Math.hypot(x, z), yOffset: NAVE.alto - fora.y, bobAmp: 0 });
+      nave.mesh.position.set(x, nave.yOffset, z);
+    };
+    const conduzir = (delta) => {
+      if (R.latestViagem !== 'voando') {
+        if (!guiando) return false;
+        // Acabou (ou o visitante pulou): câmera na vista geral e comando na mão dele
+        guiando = false;
+        const nave = R.orbitaDaAurora;
+        Object.assign(nave, nave.antes);
+        nave.mesh.position.set(Math.cos(nave.angle) * nave.orbitRadius, nave.yOffset, Math.sin(nave.angle) * nave.orbitRadius); // com o céu pausado, ninguém mais a levaria
+        guia.encerrar();
+        aquietar(false);
+        suavizar(false);
+        if (!foco.ativo) R.perto.vestir([]); // quem escolheu uma parada já pediu a textura dela
+        mostrarRotulos(R.latestShowLabels);
+        outlinePass.enabled = true;
+        controls.enabled = true;
+        if (foco.ativo) return false; // escolheu uma parada no painel do fim: a câmera já está a caminho dela
+        camera.position.copy(vistaFinal().pos);
+        controls.target.set(0, 0, 0);
+        controls.minDistance = DISTANCIA_MINIMA;
+        return false;
+      }
+      if (!guiando) {
+        guiando = true;
+        rotulos = [];
+        scene.traverse((no) => { if (no.userData.isLabel) rotulos.push(no); });
+        aquietar(true);
+        suavizar(true); lentos = 0; quadroDeAntes = performance.now();
+        alinhar();
+        mostrarRotulos(false);
+        foco.soltar();
+        R.cancelPresetAnim?.();
+        controls.target.set(0, 0, 0); // o do último corpo visitado daria um tranco na câmera, no fim
+        camera.clearViewOffset();
+        desviado.set(0, 0); desvio.set(0, 0);
+        controls.enabled = false;
+        outlinePass.enabled = false;
+      }
+      if (composer.renderTarget2.samples) medirFluidez();
+      if (!guia.atualizar(delta)) terminarViagem();
+      return true;
+    };
+
     // Render loop
     let firstFrameFired = false;
     const animate = () => {
       R.frameId = requestAnimationFrame(animate);
+      if (mudouDeTamanho) { mudouDeTamanho = false; onResize(); }
       const delta = R.clock.getDelta();
       R.elapsed += delta;
       if (!firstFrameFired) {
@@ -1705,18 +1689,23 @@ export default function SolarSystemPhotorealistic() {
         setSceneReady(true);
       }
       // A rotação do grupo move os planetas na tela: para junto com a pausa
-      if (R.solarGroup && !R.latestIsPaused) {
+      if (R.solarGroup && !R.latestIsPaused && !emPausa()) {
         R.solarGroup.rotation.y += delta * GLOBAL_ROTATION_SPEED;
       }
-      foco.atualizar(agora()); // depois do giro do grupo: a câmera acompanha o corpo onde ele será desenhado neste quadro
-      desviarImagem(delta);
-      controls.update();
+      const emViagem = conduzir(delta);
+      if (!emViagem) {
+        foco.atualizar(agora()); // depois do giro do grupo: a câmera acompanha o corpo onde ele será desenhado neste quadro
+        desviarImagem(delta);
+        controls.update();
+      }
       if (R.dustLayer) {
         R.dustLayer.rotation.y += delta * 0.002;
         R.dustLayer.rotation.x += delta * 0.0006;
       }
       if (R.sunMat) R.sunMat.uniforms.uTime.value = R.elapsed;
       posicionarHalo(R, camera);
+      R.ceuReal.atualizar(camera, 1 - claro, renderer.domElement.height);
+      acompanharSombras(R);
       if (R.auroras?.length) {
         updateAuroras(R.auroras, delta);
         // Aurora boreal na Terra: visível 60s a cada 7 minutos (420s)
@@ -1725,27 +1714,26 @@ export default function SolarSystemPhotorealistic() {
         R.auroras.forEach((a) => {
           if (a.name === 'EarthAurora') {
             const t = R.elapsed % auroraCycle;
-            a.visible = t < auroraVisibleDuration;
+            a.visible = t < auroraVisibleDuration && !emViagem;
           }
         });
       }
       if (R.sunLayers.photosphere) R.sunLayers.photosphere.rotation.y += 0.001;
-      // Logo + ERD-FX: breathing (pulsação suave) 0.85 + 0.15*sin(elapsed*0.8)
-      const logoPulse = 0.85 + 0.15 * Math.sin(R.elapsed * 0.8);
-      if (R.sunLayers.logoPlane) R.sunLayers.logoPlane.material.opacity = logoPulse;
-      if (R.sunLayers.fxSprite) R.sunLayers.fxSprite.material.opacity = logoPulse;
       // Hover: desabilitado para não travar navegação do usuário
 
-      pushCameraOutOfBodies();
+      if (!emViagem) pushCameraOutOfBodies();
       // Garantir fundo preto a cada frame (evita branco no Produção/cache)
       renderer.setClearColor(0x000000, 1);
       if (scene.background) scene.background.setHex(0x000000);
+      cenaNoAlvo();
       composer.render();
     };
     animate();
 
     return () => {
       disposed = true;
+      guia.descartar();
+      R.perto.descartar();
       resizeObserver.disconnect();
       window.removeEventListener('keydown', onKeyDown);
       controls.removeEventListener('start', onControlStart);
@@ -1753,6 +1741,7 @@ export default function SolarSystemPhotorealistic() {
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('click', onClick);
       renderer.domElement.removeEventListener('mousemove', onMove);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       cancelAnimationFrame(R.frameId);
       if (scene) {
         scene.traverse((object) => {
@@ -1781,7 +1770,7 @@ export default function SolarSystemPhotorealistic() {
       controls.dispose();
       composer.passes.forEach((pass) => pass.dispose());
       composer.dispose();
-      a7DracoLoader.dispose();
+      estudio.descartar();
       renderer.dispose();
       // Libera o que o dispose do three.js não apaga (texturas internas, programas do PMREM)
       renderer.forceContextLoss();
@@ -1794,13 +1783,14 @@ export default function SolarSystemPhotorealistic() {
   useEffect(() => {
     const R = refs.current;
     if (!R.scene) return;
-    let lastTime = performance.now(), animId;
+    let lastTime = 0, voava = null, animId;
     const update = () => {
       animId = requestAnimationFrame(update);
-      if (isPaused) return;
-      const now = performance.now();
-      
-      const dt = (now - lastTime) / 1000;
+      // No filme o céu segue o relógio do filme: pausa, aba escondida ou trilha atrasada param os dois juntos
+      const voando = R.latestViagem === 'voando', now = voando ? horaDaImagem() * 1000 : performance.now();
+      if (voando !== voava) { lastTime = voando && voava !== null ? 0 : now; voava = voando; } // o filme conta do zero, e trocar de relógio não vira salto
+      if (isPaused && !voando) { lastTime = now; return; } // o filme anda mesmo com o céu parado pelo visitante
+      const dt = (now - lastTime) / 1000 * (voando ? 1 / timeSpeed : 1); // e não muda com a velocidade escolhida
       lastTime = now;
       Object.entries(PLANETS).forEach(([name, cfg]) => {
         const p = R.planets[name];
@@ -1815,7 +1805,7 @@ export default function SolarSystemPhotorealistic() {
       R.rings.forEach(({ anel, planeta }) => { anel.rotation.y = -planeta.rotation.y; });
       if (R.moons && R.moons.length) {
         R.moons.forEach(m => {
-          m.angle += m.speed * timeSpeed * dt;
+          m.angle += (voando && m.mesh === R.aurora7 ? GIRO_DA_NAVE + PLANETS.Earth.rot : m.speed) * timeSpeed * dt;
           m.mesh.position.set(
             Math.cos(m.angle) * m.orbitRadius,
             (m.yOffset || 0) + (m.bobAmp ? Math.sin(m.angle * 8) * m.bobAmp : 0),
@@ -1830,28 +1820,6 @@ export default function SolarSystemPhotorealistic() {
         s.mesh.position.z = Math.sin(s.angle) * s.orbitRadius;
         s.mesh.rotation.y += 0.02 * timeSpeed * dt;
       });
-      // Aurora "emergent": glow pulsante + trail de fogo
-      if (R.auroraEngineGlow) {
-        const t = performance.now() * 0.001;
-        const pulse = 0.5 + 0.5 * Math.sin(t * 12);
-        R.auroraEngineGlow.scale.setScalar(0.9 + pulse * 0.9);
-        if (R.auroraEngineGlow.material) R.auroraEngineGlow.material.opacity = 0.55 + pulse * 0.45;
-        if (R.auroraEngineHalo) {
-          R.auroraEngineHalo.scale.setScalar(1.0 + pulse * 1.6);
-          R.auroraEngineHalo.material.opacity = 0.12 + pulse * 0.22;
-        }
-        if (R.auroraTrail && R.auroraTrail.length) {
-          R.auroraTrail.forEach((p, i) => {
-            const ph = t * 15 - i * 0.55;
-            const flick = Math.max(0, Math.sin(ph));
-            p.material.opacity = 0.05 + flick * 0.55;
-            p.scale.setScalar(0.55 + flick * 0.95);
-            p.position.x = (Math.sin(ph * 0.7) * 0.08) * (1 + i * 0.02);
-            p.position.y = (Math.cos(ph * 0.8) * 0.06) * (1 + i * 0.02);
-            p.position.z = -0.9 - i * 0.22 - flick * 0.18;
-          });
-        }
-      }
       if (R.parkerGroup) {
         R.parkerAngle += PARKER_SPEED * timeSpeed * dt;
         R.parkerGroup.position.x = Math.cos(R.parkerAngle) * PARKER_ORBIT_RADIUS;
@@ -1868,13 +1836,17 @@ export default function SolarSystemPhotorealistic() {
   useEffect(() => {
     const L = refs.current.sunLayers;
     if (!L.photosphere) return;
+    // Na viagem o Sol aparece inteiro, só com a marca; o corte é assunto da exploração
+    const voando = viagem === 'voando', corte = showCrossSectionSun && !voando;
     L.photosphere.geometry.dispose();
-    L.photosphere.geometry = showCrossSectionSun
+    L.photosphere.geometry = corte
       ? new THREE.SphereGeometry(SUN_RADIUS, 64, 64, 0, Math.PI * 1.5)
       : new THREE.SphereGeometry(SUN_RADIUS, 64, 64);
-    if (L.interior) L.interior.visible = showCrossSectionSun;
-    if (L.coreGroup) L.coreGroup.visible = showCrossSectionSun;
-  }, [showCrossSectionSun]);
+    if (L.interior) L.interior.visible = corte;
+    if (L.coreGroup) L.coreGroup.visible = corte || voando;
+    // Pela janela, o Sol é a B4: marca maior e mais clara, com o FX embaixo
+    if (L.logoPlane) L.logoPlane.parent.scale.setScalar(voando ? 1.5 : 1);
+  }, [showCrossSectionSun, viagem]);
 
   // ===== ÓRBITAS E RÓTULOS =====
   useEffect(() => {
@@ -1975,17 +1947,24 @@ export default function SolarSystemPhotorealistic() {
         }}
       />
       {semWebGL && (
-        <p
+        <div
           role="alert"
           data-testid="aviso-sem-webgl"
-          style={{ position: 'absolute', inset: 0, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem', textAlign: 'center', color: '#B8B8B8' }}
+          style={{ position: 'absolute', inset: 0, zIndex: 2, display: 'flex', flexDirection: 'column', gap: '1rem', alignItems: 'center', justifyContent: 'center', padding: '1.5rem', textAlign: 'center', color: '#B8B8B8' }}
         >
-          Este navegador não conseguiu abrir a cena 3D (WebGL desligado ou sem suporte). A lista de corpos e as fichas continuam funcionando.
-        </p>
+          <p style={{ maxWidth: '34rem' }}>
+            {semWebGL === 'falta'
+              ? 'Este navegador não conseguiu abrir a cena 3D (WebGL desligado ou sem suporte). A lista de corpos e as fichas continuam funcionando.'
+              : 'A placa de vídeo deste aparelho ficou sem memória, e a cena 3D parou. Feche abas e programas que não estiver usando e abra de novo: a cena volta mais leve.'}
+          </p>
+          {semWebGL === 'perdeu' && <button type="button" onClick={() => window.location.reload()} data-testid="abrir-mais-leve" className="viagem-principal">Abrir de novo</button>}
+        </div>
       )}
       <div
         ref={containerRef}
         data-testid="solar-system-canvas"
+        role="img"
+        aria-label="Sistema solar em 3D. Os mesmos corpos, com as fichas, estão na lista do menu."
         style={{
           width: '100%',
           height: '100%',

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { telaPequena } from '../lib/tela';
+import { telaPequena, semAnimacao } from '../lib/tela';
 
 export const API_URL = process.env.REACT_APP_BACKEND_URL || '';
 
@@ -15,9 +15,10 @@ export const DADOS_URL = `${process.env.PUBLIC_URL || ''}/dados/corpos.json`;
 const lerArquivoDeDados = async () => {
   const response = await fetch(DADOS_URL);
   if (!response.ok) throw new Error(`${DADOS_URL} respondeu ${response.status}`);
-  const { corpos } = (await response.json()) || {};
+  const { corpos, esteira, academia } = (await response.json()) || {};
   if (!Array.isArray(corpos)) throw new Error(`${DADOS_URL} não traz a lista "corpos"`);
-  return corpos;
+  // A esteira é opcional: sem ela o painel das etapas não aparece
+  return { objects: corpos, esteira: Array.isArray(esteira) ? esteira.filter((etapa) => etapa && typeof etapa.id === 'string') : [], academia: academia || null };
 };
 
 export const useSolarSystemStore = create((set, get) => ({
@@ -31,7 +32,7 @@ export const useSolarSystemStore = create((set, get) => ({
   
   // Time controls
   timeSpeed: 1.0,
-  isPaused: false,
+  isPaused: semAnimacao(), // quem pediu menos movimento começa com os planetas parados
   
   // View mode
   viewMode: '3D', // '2D' or '3D'
@@ -49,7 +50,6 @@ export const useSolarSystemStore = create((set, get) => ({
   // UI state
   sidebarOpen: !telaPequena(), // no celular a lista começa fechada: aberta, ela cobre a cena
   infoPopupOpen: false,
-  auroraPanelOpen: false,
   isLoading: true,
   error: null,
   /** true quando a API configurada não respondeu e a tela mostra o arquivo de dados no lugar */
@@ -61,7 +61,22 @@ export const useSolarSystemStore = create((set, get) => ({
   
   // Search
   searchQuery: '',
-  
+
+  // Esteira de crédito: as etapas (G0 a G14) vêm do arquivo de dados; a etapa escolhida filtra a lista
+  esteira: [],
+  academia: null, // { link } do portal dos cursos
+  gateAtivo: null,
+  setGateAtivo: (id) => set((state) => ({ gateAtivo: state.gateAtivo === id ? null : id })),
+
+  // Viagem guiada da Aurora 7: 'convite' (pop-up de embarque), 'voando' ou 'livre' (exploração)
+  viagem: 'convite',
+  navePronta: false, // a nave, a cabine e a escotilha já estão na cena
+  sem3D: false,
+  comecarViagem: () => set({ viagem: 'voando', viewMode: '3D', cameraPreset: 'Overview', selectedObject: null, infoPopupOpen: false }),
+  // Ao desembarcar, a lista fica fechada: aberta, ela empurraria a cena bem na hora de assumir o comando
+  terminarViagem: () => set((state) => ({ viagem: 'livre', sidebarOpen: state.viagem === 'voando' ? false : state.sidebarOpen })),
+  convidarParaViagem: () => set({ viagem: 'convite', selectedObject: null, infoPopupOpen: false }),
+
   // Actions
   setObjects: (objects) => set({ objects }),
   
@@ -102,8 +117,6 @@ export const useSolarSystemStore = create((set, get) => ({
   
   closeInfoPopup: () => set({ infoPopupOpen: false, selectedObject: null }),
 
-  setAuroraPanelOpen: (open) => set({ auroraPanelOpen: open }),
-
   setSearchQuery: (query) => set({ searchQuery: query }),
   
   setLoading: (loading) => set({ isLoading: loading }),
@@ -116,7 +129,10 @@ export const useSolarSystemStore = create((set, get) => ({
   // API Actions
   fetchObjects: async () => {
     // A ficha aberta fecha: o registro dela pode ter vindo do arquivo e a nova lista vir da API, com outros ids
-    set({ isLoading: true, error: null, useOfflineFallback: false, selectedObject: null, infoPopupOpen: false });
+    // A etapa escolhida também solta: a esteira só existe no arquivo, e a nova lista pode vir da API
+    // A cena é refeita: a nave volta a se preparar e uma viagem em andamento termina
+    get().viagem === 'voando' && get().terminarViagem();
+    set({ navePronta: false, isLoading: true, error: null, useOfflineFallback: false, selectedObject: null, infoPopupOpen: false, esteira: [], academia: null, gateAtivo: null });
     let apiFalhou = false;
     if (API_URL) {
       try {
@@ -131,7 +147,7 @@ export const useSolarSystemStore = create((set, get) => ({
     }
     // Sem backend, ou com a API fora do ar (aí com o aviso na tela): os corpos vêm do arquivo do site
     try {
-      set({ objects: await lerArquivoDeDados(), isLoading: false, somenteLeitura: true, useOfflineFallback: apiFalhou });
+      set({ ...(await lerArquivoDeDados()), isLoading: false, somenteLeitura: true, useOfflineFallback: apiFalhou });
     } catch (error) {
       console.error('Dados do sistema solar não carregaram:', error);
       set({ objects: [], isLoading: false, error: 'Não foi possível carregar os dados do sistema solar.' });

@@ -49,6 +49,11 @@ class CustomFields(BaseModel):
     apiType: Optional[str] = None
     status: Optional[str] = "active"
     extra: Optional[Dict[str, Any]] = {}
+    # Textos do módulo na ficha (o que faz, gate da esteira, ligação com o FX) e a marca de módulo ilustrativo
+    papel: Optional[str] = None
+    esteira: Optional[str] = None
+    ligacao: Optional[str] = None
+    exemplo: Optional[bool] = None
 
 
 class SceneObject(BaseModel):
@@ -369,7 +374,8 @@ def build_default_objects() -> List[Dict[str, Any]]:
                 "moduleName": "ERP Core",
                 "endpoints": ["/api/erp/core", "/api/erp/config"],
                 "apiType": "REST",
-                "status": "active"
+                "status": "active",
+                "exemplo": True
             },
             "position": {"x": 0, "y": 0, "z": 0},
             "scale": 5.0,
@@ -386,7 +392,8 @@ def build_default_objects() -> List[Dict[str, Any]]:
                 "moduleName": "Fast Access Module",
                 "endpoints": ["/api/fast/query"],
                 "apiType": "GraphQL",
-                "status": "active"
+                "status": "active",
+                "exemplo": True
             },
             "orbitRadius": 8,
             "orbitSpeed": 0.02,
@@ -404,7 +411,8 @@ def build_default_objects() -> List[Dict[str, Any]]:
                 "moduleName": "Processing Engine",
                 "endpoints": ["/api/process/batch"],
                 "apiType": "REST",
-                "status": "active"
+                "status": "active",
+                "exemplo": True
             },
             "orbitRadius": 12,
             "orbitSpeed": 0.015,
@@ -422,7 +430,8 @@ def build_default_objects() -> List[Dict[str, Any]]:
                 "moduleName": "User Interface",
                 "endpoints": ["/api/ui/dashboard", "/api/ui/settings"],
                 "apiType": "REST",
-                "status": "active"
+                "status": "active",
+                "exemplo": True
             },
             "orbitRadius": 16,
             "orbitSpeed": 0.01,
@@ -440,7 +449,8 @@ def build_default_objects() -> List[Dict[str, Any]]:
                 "moduleName": "Analytics Engine",
                 "endpoints": ["/api/analytics/reports", "/api/analytics/metrics"],
                 "apiType": "REST",
-                "status": "active"
+                "status": "active",
+                "exemplo": True
             },
             "orbitRadius": 22,
             "orbitSpeed": 0.008,
@@ -458,7 +468,8 @@ def build_default_objects() -> List[Dict[str, Any]]:
                 "moduleName": "Data Warehouse",
                 "endpoints": ["/api/warehouse/query", "/api/warehouse/etl"],
                 "apiType": "REST",
-                "status": "active"
+                "status": "active",
+                "exemplo": True
             },
             "orbitRadius": 35,
             "orbitSpeed": 0.004,
@@ -476,7 +487,8 @@ def build_default_objects() -> List[Dict[str, Any]]:
                 "moduleName": "Integration Hub",
                 "endpoints": ["/api/integrations/connect", "/api/integrations/sync"],
                 "apiType": "REST/WebSocket",
-                "status": "active"
+                "status": "active",
+                "exemplo": True
             },
             "orbitRadius": 50,
             "orbitSpeed": 0.003,
@@ -494,7 +506,8 @@ def build_default_objects() -> List[Dict[str, Any]]:
                 "moduleName": "Backup Service",
                 "endpoints": ["/api/backup/create", "/api/backup/restore"],
                 "apiType": "REST",
-                "status": "active"
+                "status": "active",
+                "exemplo": True
             },
             "orbitRadius": 65,
             "orbitSpeed": 0.002,
@@ -512,7 +525,8 @@ def build_default_objects() -> List[Dict[str, Any]]:
                 "moduleName": "Archive Service",
                 "endpoints": ["/api/archive/store", "/api/archive/retrieve"],
                 "apiType": "REST",
-                "status": "active"
+                "status": "active",
+                "exemplo": True
             },
             "orbitRadius": 80,
             "orbitSpeed": 0.001,
@@ -546,7 +560,8 @@ def build_default_objects() -> List[Dict[str, Any]]:
                 "moduleName": module_name,
                 "endpoints": [f"/api/satellite/{module_name.lower().replace(' ', '-')}"],
                 "apiType": "REST",
-                "status": "active"
+                "status": "active",
+                "exemplo": sat_name != "Aurora 7"
             },
             "orbitRadius": 10,
             "orbitSpeed": 0.025,

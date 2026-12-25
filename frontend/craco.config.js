@@ -29,6 +29,9 @@ const webpackConfig = {
           '**/public/**',
         ],
       };
+      // Sem valor, cada uma destas faria o build embutir no site todas as REACT_APP_* da Vercel (autor, mensagem do commit).
+      const ambiente = webpackConfig.plugins.find((p) => p.constructor.name === 'DefinePlugin').definitions['process.env'];
+      ['REACT_APP_BACKEND_URL', 'REACT_APP_AJUSTE'].forEach((nome) => { ambiente[nome] ??= '""'; });
       return webpackConfig;
     },
   },

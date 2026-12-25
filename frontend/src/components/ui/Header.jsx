@@ -1,10 +1,10 @@
 import React from 'react';
-import { Maximize2, Minimize2, Download, Menu, ExternalLink } from 'lucide-react';
+import { Maximize2, Minimize2, Download, Menu, ExternalLink, Rocket } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from './button';
 import { useSolarSystemStore, API_URL } from '../../store/solarSystemStore';
 
-const VIEW_ONLINE_URL = process.env.REACT_APP_VIEW_ONLINE_URL || (typeof window !== 'undefined' ? window.location.origin : '');
+const SITE_DA_B4 = 'https://www.b4.com.br';
 
 const getJson = async (path) => {
   const response = await fetch(`${API_URL}${path}`);
@@ -13,7 +13,7 @@ const getJson = async (path) => {
 };
 
 export default function Header({ isFullscreen, toggleFullscreen }) {
-  const { toggleSidebar, sidebarOpen, somenteLeitura, objects, sceneManifest } = useSolarSystemStore();
+  const { toggleSidebar, sidebarOpen, somenteLeitura, objects, sceneManifest, convidarParaViagem, sem3D } = useSolarSystemStore();
 
   const handleExport = async () => {
     try {
@@ -51,7 +51,7 @@ export default function Header({ isFullscreen, toggleFullscreen }) {
             variant="ghost"
             size="icon"
             onClick={toggleSidebar}
-            className="control-btn"
+            className="control-btn w-10 h-10 shrink-0"
             data-testid="sidebar-toggle"
             aria-label={sidebarOpen ? 'Fechar barra lateral' : 'Abrir barra lateral'}
           >
@@ -66,45 +66,40 @@ export default function Header({ isFullscreen, toggleFullscreen }) {
               data-testid="header-logo"
             />
             <div className="hidden sm:block leading-tight min-w-0">
-              <h1
+              <p
                 className="text-sm font-display font-semibold tracking-wide"
                 data-testid="header-title"
                 style={{ color: '#FFFFFF' }}
               >
-                Representação STACK SATÉLITES DE TECNOLOGIA — Sistema Solar B4-ERD-FX
-              </h1>
+                A operação de crédito em um sistema solar
+              </p>
             </div>
           </div>
         </div>
 
-        {/* Mobile title */}
-        <div className="sm:hidden min-w-0 px-2">
-          <h1 className="text-[11px] leading-tight font-display font-semibold" style={{ color: '#FFFFFF' }}>
-            Representação STACK SATÉLITES — B4-ERD-FX
-          </h1>
-        </div>
-
         {/* Right: actions */}
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-          {VIEW_ONLINE_URL && (
+          {!sem3D && <Button variant="ghost" size="icon" onClick={convidarParaViagem} className="control-btn w-10 h-10 shrink-0" data-testid="rever-viagem" title="Viagem guiada" aria-label="Fazer a viagem guiada">
+            <Rocket className="w-5 h-5" />
+          </Button>}
             <a
-              href={VIEW_ONLINE_URL}
+              href={SITE_DA_B4}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors hover:opacity-90"
+              className="hidden sm:inline-flex min-h-[40px] items-center gap-1.5 px-3 rounded-md text-sm font-medium transition-colors hover:opacity-90"
               style={{ color: '#F3AE3E', background: 'rgba(243, 174, 62, 0.12)' }}
-              title="Ver online"
+              title="Conheça o site do Grupo B4"
             >
               <ExternalLink className="w-4 h-4" />
-              Ver online
+              Site da B4
             </a>
-          )}
           <Button
             variant="ghost"
             size="icon"
             onClick={handleExport}
-            className="control-btn"
-            title="Exportar Cena"
+            className="control-btn hidden sm:inline-flex w-10 h-10 shrink-0"
+            title="Exportar os dados da cena"
+            aria-label="Exportar os dados da cena"
             data-testid="export-btn"
           >
             <Download className="w-5 h-5" />
@@ -113,8 +108,9 @@ export default function Header({ isFullscreen, toggleFullscreen }) {
             variant="ghost"
             size="icon"
             onClick={toggleFullscreen}
-            className="control-btn"
-            title={isFullscreen ? 'Sair Tela Cheia' : 'Tela Cheia'}
+            className="control-btn w-10 h-10 shrink-0"
+            title={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+            aria-label={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
             data-testid="fullscreen-btn"
           >
             {isFullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}

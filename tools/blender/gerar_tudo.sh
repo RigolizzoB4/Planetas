@@ -6,7 +6,7 @@ set -euo pipefail
 PY="$1"; NASA="$2"; TRAB="${3:-/tmp/planetas-blender}"
 AQUI="$(cd "$(dirname "$0")" && pwd)"
 SITE="$AQUI/../../frontend/public"
-"$PY" "$AQUI/prep_texturas.py" "$SITE/textures" "$NASA/Images and Textures" "$TRAB/tex" >/dev/null
+"$PY" "$AQUI/prep_texturas.py" "$AQUI/fontes" "$NASA/Images and Textures" "$TRAB/tex" >/dev/null
 rm -rf "$TRAB/blender" "$TRAB/web"
 "$PY" "$AQUI/montar_sistema_solar.py" "$TRAB/tex" "$TRAB/blender" >/dev/null
 "$AQUI/otimizar_glb.sh" "$TRAB/blender/glb" "$TRAB/web" "$NASA/3D Models" >/dev/null

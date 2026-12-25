@@ -1,12 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   X, 
-  Save, 
   Upload, 
   ExternalLink, 
   Server,
   Globe,
-  Tag,
   Edit3,
   Check
 } from 'lucide-react';
@@ -18,8 +16,12 @@ import { ScrollArea } from './scroll-area';
 import { Separator } from './separator';
 import { useSolarSystemStore } from '../../store/solarSystemStore';
 import { cn } from '../../lib/utils';
-import { TIPO_PT, STATUS_PT } from '../../lib/rotulos';
+import { TIPO_PT, STATUS_PT, linhasDoModulo } from '../../lib/rotulos';
+import { cursosDaFicha, cursosEmFila } from '../../lib/esteira';
 import { toast } from 'sonner';
+
+// Corpos com foto própria em public/textures/fichas, tirada dos mesmos mapas da cena (tools/blender/fotos_das_fichas.py)
+const COM_FOTO = ['Sun', 'Mercury', 'Venus', 'Earth', 'Moon', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'];
 
 const toForm = (obj) => ({
   name: obj.name || '',
@@ -46,9 +48,10 @@ const changedFields = (saved, after) => {
 
 export default function InfoPopup() {
   const { 
+    objects, academia, focarObjeto,
     selectedObject, 
     infoPopupOpen, 
-    closeInfoPopup,
+    closeInfoPopup, sidebarOpen,
     updateObject,
     uploadImage,
     somenteLeitura
@@ -167,24 +170,193 @@ export default function InfoPopup() {
     }
   };
 
-  // Miniaturas do Wikimedia Commons. Ele só serve larguras fixas (330 é uma delas; 320 responde erro 400)
-  const planetImages = {
-    Sun: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/The_Sun_by_the_Atmospheric_Imaging_Assembly_of_NASA%27s_Solar_Dynamics_Observatory_-_20100819.jpg/330px-The_Sun_by_the_Atmospheric_Imaging_Assembly_of_NASA%27s_Solar_Dynamics_Observatory_-_20100819.jpg',
-    Mercury: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Mercury_in_true_color.jpg/330px-Mercury_in_true_color.jpg',
-    Venus: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/Venus_from_Mariner_10.jpg/330px-Venus_from_Mariner_10.jpg',
-    Earth: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/The_Blue_Marble_%28remastered%29.jpg/330px-The_Blue_Marble_%28remastered%29.jpg',
-    Mars: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/02/OSIRIS_Mars_true_color.jpg/330px-OSIRIS_Mars_true_color.jpg',
-    Jupiter: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Jupiter_New_Horizons.jpg/330px-Jupiter_New_Horizons.jpg',
-    Saturn: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/Saturn_during_Equinox.jpg/330px-Saturn_during_Equinox.jpg',
-    Uranus: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/Uranus2.jpg/330px-Uranus2.jpg',
-    Neptune: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/Neptune_Full.jpg/330px-Neptune_Full.jpg'
-  };
-
-  const apiBaseUrl = process.env.REACT_APP_BACKEND_URL || '';
+  const apiBaseUrl = process.env.REACT_APP_BACKEND_URL || '', chave = selectedObject.sceneKey || selectedObject.name;
   const displayImage = formData.imageUrl
     ? (formData.imageUrl.startsWith('/') ? `${apiBaseUrl}${formData.imageUrl}` : formData.imageUrl)
-    : (planetImages[selectedObject.sceneKey || selectedObject.name] || null);
+    : COM_FOTO.includes(chave) ? `${process.env.PUBLIC_URL || ''}/textures/fichas/${chave}.webp` : null;
+  const temFoto = Boolean(displayImage) && displayImage !== fotoQuebrada;
   const campos = selectedObject.customFields || {};
+  const linhas = linhasDoModulo(campos);
+  const cursos = cursosDaFicha(objects, selectedObject), ehCurso = selectedObject.type === 'curso';
+  const ehModuloB4 = linhas.length > 0 || ehCurso;
+  // Na ficha de um curso, o de antes e o de depois na ordem da viagem. O botão usado some na ponta da fila: o foco volta para a ficha
+  const irPara = (curso) => { focarObjeto(curso); dialogRef.current?.focus(); };
+  const fila = ehCurso ? cursosEmFila(objects).map((curso) => objects.find(({ id }) => id === curso.id)) : [];
+  const aqui = fila.findIndex(({ id }) => id === selectedObject.id), anterior = fila[aqui - 1], proximo = fila[aqui + 1];
+
+  // O que o corpo representa na B4 e a descrição do corpo celeste: dois blocos, na ordem escolhida mais abaixo
+  const blocoDoModulo = (
+    <div className="space-y-3">
+      <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+        <Server className="w-3 h-3" />
+        {ehCurso ? 'Curso da Academia B4' : 'Informações do Módulo'}
+      </h3>
+      
+      {/* Module Name */}
+      {!ehCurso && <div>
+        <label className="text-xs text-muted-foreground">Nome do Módulo</label>
+        {isEditing ? (
+          <Input
+            value={formData.customFields.moduleName}
+            onChange={(e) => handleCustomFieldChange('moduleName', e.target.value)}
+            placeholder="Ex: User Interface"
+            className="mt-1 h-8 bg-muted/50"
+          />
+        ) : (
+          <div className="mt-1 text-sm font-medium flex items-center gap-2">
+            {campos.moduleName || '-'}
+            {campos.exemplo && (
+              <Badge
+                variant="outline"
+                className="text-xs font-normal text-muted-foreground"
+                title="Nome ilustrativo: a lista real de módulos da B4 ainda não foi informada."
+                data-testid="modulo-exemplo"
+              >
+                exemplo
+              </Badge>
+            )}
+          </div>
+        )}
+      </div>}
+      
+      {/* O que o módulo faz, onde entra na esteira e como se liga ao FX: só as linhas que o registro traz */}
+      {linhas.map(([campo, rotulo]) => (
+        <div key={campo} data-testid={`modulo-${campo}`}>
+          <h4 className="text-xs text-muted-foreground">{rotulo}</h4>
+          <p className="mt-1 text-sm text-foreground/80 leading-relaxed">{campos[campo]}</p>
+        </div>
+      ))}
+
+      {/* Cursos da Academia B4: nome, quantidade de módulos, para quem é, a pergunta que o curso responde e o caminho até ele */}
+      {cursos.length > 0 && (
+        <div data-testid="modulo-cursos">
+          {!ehCurso && <h4 className="text-xs text-muted-foreground">Cursos</h4>}
+          <ul className="mt-1 space-y-3">
+            {cursos.map((curso) => (
+              <li key={curso.nome} className="text-sm leading-snug">
+                <span className="block font-medium">{curso.nome}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {curso.modulos} módulos{curso.grupo ? ` · ${curso.grupo}` : ''}
+                </span>
+                {curso.pergunta && <span className="block text-xs text-foreground/70">{curso.pergunta}</span>}
+                {ehCurso && curso.titulos.length > 0 && (
+                  <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm marker:text-[#F3AE3E]" data-testid="curso-titulos">
+                    {curso.titulos.map((titulo) => <li key={titulo}>{titulo}</li>)}
+                  </ol>
+                )}
+                {curso.link && (
+                  <a href={curso.link} target="_blank" rel="noopener noreferrer" data-testid="fazer-curso" aria-label={`Fazer o curso ${curso.nome} (abre em outra aba e pede o login da empresa)`}
+                    className={ehCurso
+                      ? 'mt-4 flex h-11 items-center justify-center gap-2 rounded-md bg-[#F3AE3E] font-semibold text-[#17130a] hover:bg-[#ffc25c]'
+                      : 'mt-1 inline-flex min-h-[40px] items-center gap-1 text-[#F3AE3E] hover:underline'}>
+                    Fazer o curso <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+          {ehCurso && (
+            <nav className="mt-4 flex justify-between gap-3 text-sm" aria-label="Outros cursos">
+              {anterior && <button type="button" onClick={() => irPara(anterior)} data-testid="curso-anterior" className="min-h-[40px] text-left text-[#F3AE3E] hover:underline">← {anterior.name}</button>}
+              {proximo && <button type="button" onClick={() => irPara(proximo)} data-testid="curso-próximo" className="ml-auto min-h-[40px] text-right text-[#F3AE3E] hover:underline">{proximo.name} →</button>}
+            </nav>
+          )}
+          {academia?.link && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              O portal da Academia pede o login da empresa. <a href={academia.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[40px] items-center text-[#F3AE3E] hover:underline">Ver todos os cursos</a>
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* API Type: sem valor, só aparece para quem está editando */}
+      {(isEditing || campos.apiType) && (
+      <div>
+        <label className="text-xs text-muted-foreground">Tipo de API</label>
+        {isEditing ? (
+          <Input
+            value={formData.customFields.apiType}
+            onChange={(e) => handleCustomFieldChange('apiType', e.target.value)}
+            placeholder="Ex: REST, GraphQL"
+            className="mt-1 h-8 bg-muted/50"
+          />
+        ) : (
+          <p className="mt-1 text-sm">
+            {campos.apiType}
+          </p>
+        )}
+      </div>
+      )}
+      
+      {/* Endpoints */}
+      {(isEditing || formData.customFields.endpoints.length > 0) && (
+      <div>
+        <label className="text-xs text-muted-foreground flex items-center gap-1">
+          <ExternalLink className="w-3 h-3" />
+          Endpoints
+        </label>
+        <div className="mt-1 space-y-1">
+          {formData.customFields.endpoints.map((endpoint, index) => (
+            <div 
+              key={index}
+              className="flex items-center gap-2 p-2 bg-muted/30 rounded text-xs font-mono"
+            >
+              <span className="flex-1 truncate">{endpoint}</span>
+              {isEditing && (
+                <button 
+                  onClick={() => handleRemoveEndpoint(index)}
+                  className="text-destructive hover:text-destructive/80"
+                  aria-label={`Remover ${endpoint}`}
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          ))}
+          
+          {isEditing && (
+            <div className="flex gap-2 mt-2">
+              <Input
+                value={newEndpoint}
+                onChange={(e) => setNewEndpoint(e.target.value)}
+                placeholder="/api/endpoint"
+                className="h-8 flex-1 bg-muted/50 font-mono text-xs"
+                onKeyPress={(e) => e.key === 'Enter' && handleAddEndpoint()}
+              />
+              <Button 
+                size="sm" 
+                onClick={handleAddEndpoint}
+                className="h-8"
+              >
+                Adicionar
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+      )}
+    </div>
+  );
+
+  const blocoDaDescricao = (
+    <div>
+      <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+        Descrição
+      </label>
+      {isEditing ? (
+        <Textarea
+          value={formData.description}
+          onChange={(e) => handleInputChange('description', e.target.value)}
+          placeholder="Descrição do objeto..."
+          className="mt-1 min-h-[100px] bg-muted/50"
+        />
+      ) : (
+        <p className="mt-1 text-sm text-foreground/80 leading-relaxed">
+          {selectedObject.description || 'Sem descrição disponível.'}
+        </p>
+      )}
+    </div>
+  );
 
   return (
     <div
@@ -193,10 +365,12 @@ export default function InfoPopup() {
       aria-label={selectedObject.name}
       tabIndex={-1}
       data-ficha
-      // No celular a ficha é uma folha na parte de baixo, acima dos controles: a cena continua visível em cima
-      className="fixed left-2 right-2 bottom-36 h-[44vh] sm:left-auto sm:right-4 sm:top-20 sm:bottom-20 sm:w-96 sm:h-auto z-50 animate-slide-in"
+      // No celular a ficha é uma folha na parte de baixo, no lugar dos controles: a cena continua visível em cima
+      // Com a lista também aberta, a barra de controles quebra em mais linhas: a ficha para acima dela
+      onKeyDown={(e) => { if (e.key === 'Escape' && !isEditing) closeInfoPopup(); }}
+      className={`fixed left-2 right-2 bottom-10 h-[48vh] sm:left-auto sm:right-4 sm:top-20 sm:bottom-20 sm:w-96 sm:h-auto z-50 animate-slide-in ${sidebarOpen ? 'md:max-lg:bottom-56 lg:max-xl:bottom-40 [@media(max-height:560px)]:!bottom-10 [@media(max-height:560px)]:!top-16' : ''}`}
     >
-      <div className="glass-panel h-full flex flex-col overflow-hidden">
+      <div className="glass-panel h-full flex flex-col overflow-hidden" style={{ background: 'hsl(var(--card) / 0.88)' }}>{/* com o Sol atrás, o vidro padrão deixava a letra miúda sem contraste */}
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-border/30">
           <div className="flex items-center gap-3">
@@ -227,7 +401,7 @@ export default function InfoPopup() {
                 size="icon"
                 onClick={handleSave}
                 disabled={isSaving || isUploading}
-                className="control-btn w-8 h-8"
+                className="control-btn w-10 h-10"
                 aria-label="Salvar alterações"
               >
                 {isSaving ? (
@@ -241,7 +415,7 @@ export default function InfoPopup() {
                 variant="ghost" 
                 size="icon"
                 onClick={() => setIsEditing(true)}
-                className="control-btn w-8 h-8"
+                className="control-btn w-10 h-10"
                 aria-label="Editar ficha"
               >
                 <Edit3 className="w-4 h-4" />
@@ -251,7 +425,7 @@ export default function InfoPopup() {
               variant="ghost" 
               size="icon"
               onClick={closeInfoPopup}
-              className="control-btn w-8 h-8"
+              className="control-btn w-10 h-10"
               aria-label="Fechar ficha"
             >
               <X className="w-4 h-4" />
@@ -262,9 +436,14 @@ export default function InfoPopup() {
         {/* Content */}
         <ScrollArea className="flex-1 custom-scrollbar" viewportProps={{ tabIndex: 0 }}>
           <div className="p-4 space-y-4">
-            {/* Image */}
-            <div className="relative aspect-[3/1] sm:aspect-video rounded-lg overflow-hidden bg-muted/30">
-              {displayImage && displayImage !== fotoQuebrada ? (
+            {/* Foto do corpo. Sem foto (ou com a foto fora do ar) não sobra bloco vazio na leitura. No celular a foto sai
+                da ficha de leitura, para o módulo caber na folha. Na edição o bloco sempre aparece: é onde se envia a imagem */}
+            {(temFoto || isEditing) && (
+            <div
+              data-testid="ficha-foto"
+              className={cn("relative aspect-[3/1] sm:aspect-video rounded-lg overflow-hidden bg-muted/30", !isEditing && "hidden sm:block")}
+            >
+              {temFoto ? (
                 <img 
                   src={displayImage} 
                   alt={selectedObject.name}
@@ -287,12 +466,13 @@ export default function InfoPopup() {
                     type="file" 
                     accept="image/*"
                     onChange={handleImageUpload}
-                    className="hidden"
+                    className="sr-only"
                   />
                 </label>
               )}
             </div>
-            
+            )}
+
             {/* Type Badge */}
             <div className="flex items-center gap-2">
               <Badge variant="outline">
@@ -304,7 +484,7 @@ export default function InfoPopup() {
                   className={cn(
                     selectedObject.customFields.status === 'active' 
                       ? 'bg-[#F3AE3E]/20 text-[#F3AE3E] border-[#F3AE3E]/30'
-                      : 'bg-[#818181]/20 text-[#818181] border-[#818181]/30'
+                      : 'bg-[#818181]/20 text-[#B4B4B4] border-[#818181]/30'
                   )}
                 >
                   {STATUS_PT[selectedObject.customFields.status] || selectedObject.customFields.status}
@@ -317,128 +497,12 @@ export default function InfoPopup() {
               )}
             </div>
             
-            {/* Description */}
-            <div>
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                Descrição
-              </label>
-              {isEditing ? (
-                <Textarea
-                  value={formData.description}
-                  onChange={(e) => handleInputChange('description', e.target.value)}
-                  placeholder="Descrição do objeto..."
-                  className="mt-1 min-h-[100px] bg-muted/50"
-                />
-              ) : (
-                <p className="mt-1 text-sm text-foreground/80 leading-relaxed">
-                  {selectedObject.description || 'Sem descrição disponível.'}
-                </p>
-              )}
-            </div>
-            
+            {/* Corpo que é módulo da B4 abre pelo módulo; os demais (as duas naves) abrem pela descrição */}
+            {ehModuloB4 ? blocoDoModulo : blocoDaDescricao}
+
             <Separator className="bg-border/30" />
-            
-            {/* Custom Fields - Module Info */}
-            <div className="space-y-3">
-              <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                <Server className="w-3 h-3" />
-                Informações do Módulo
-              </h3>
-              
-              {/* Module Name */}
-              <div>
-                <label className="text-xs text-muted-foreground">Nome do Módulo</label>
-                {isEditing ? (
-                  <Input
-                    value={formData.customFields.moduleName}
-                    onChange={(e) => handleCustomFieldChange('moduleName', e.target.value)}
-                    placeholder="Ex: User Interface"
-                    className="mt-1 h-8 bg-muted/50"
-                  />
-                ) : (
-                  <div className="mt-1 text-sm font-medium flex items-center gap-2">
-                    {campos.moduleName || '-'}
-                    {campos.exemplo && (
-                      <Badge
-                        variant="outline"
-                        className="text-[10px] font-normal text-muted-foreground"
-                        title="Nome ilustrativo: a lista real de módulos da B4 ainda não foi informada."
-                        data-testid="modulo-exemplo"
-                      >
-                        exemplo
-                      </Badge>
-                    )}
-                  </div>
-                )}
-              </div>
-              
-              {/* API Type: sem valor, só aparece para quem está editando */}
-              {(isEditing || campos.apiType) && (
-              <div>
-                <label className="text-xs text-muted-foreground">Tipo de API</label>
-                {isEditing ? (
-                  <Input
-                    value={formData.customFields.apiType}
-                    onChange={(e) => handleCustomFieldChange('apiType', e.target.value)}
-                    placeholder="Ex: REST, GraphQL"
-                    className="mt-1 h-8 bg-muted/50"
-                  />
-                ) : (
-                  <p className="mt-1 text-sm">
-                    {campos.apiType}
-                  </p>
-                )}
-              </div>
-              )}
-              
-              {/* Endpoints */}
-              {(isEditing || formData.customFields.endpoints.length > 0) && (
-              <div>
-                <label className="text-xs text-muted-foreground flex items-center gap-1">
-                  <ExternalLink className="w-3 h-3" />
-                  Endpoints
-                </label>
-                <div className="mt-1 space-y-1">
-                  {formData.customFields.endpoints.map((endpoint, index) => (
-                    <div 
-                      key={index}
-                      className="flex items-center gap-2 p-2 bg-muted/30 rounded text-xs font-mono"
-                    >
-                      <span className="flex-1 truncate">{endpoint}</span>
-                      {isEditing && (
-                        <button 
-                          onClick={() => handleRemoveEndpoint(index)}
-                          className="text-destructive hover:text-destructive/80"
-                          aria-label={`Remover ${endpoint}`}
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  
-                  {isEditing && (
-                    <div className="flex gap-2 mt-2">
-                      <Input
-                        value={newEndpoint}
-                        onChange={(e) => setNewEndpoint(e.target.value)}
-                        placeholder="/api/endpoint"
-                        className="h-8 flex-1 bg-muted/50 font-mono text-xs"
-                        onKeyPress={(e) => e.key === 'Enter' && handleAddEndpoint()}
-                      />
-                      <Button 
-                        size="sm" 
-                        onClick={handleAddEndpoint}
-                        className="h-8"
-                      >
-                        Adicionar
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              </div>
-              )}
-            </div>
+
+            {ehModuloB4 ? blocoDaDescricao : (campos.moduleName || campos.endpoints?.length > 0 || isEditing) && blocoDoModulo}
             
             {/* Orbital Parameters */}
             {selectedObject.orbitRadius && (

@@ -4,14 +4,14 @@ import Header from './components/ui/Header';
 import Sidebar from './components/ui/Sidebar';
 import ControlsPanel from './components/ui/ControlsPanel';
 import InfoPopup from './components/ui/InfoPopup';
-import AuroraPanel from './components/ui/AuroraPanel';
+import Viagem from './components/ui/Viagem';
 import CinematicIntro from './components/ui/CinematicIntro';
 import { Toaster } from './components/ui/sonner';
 import { useSolarSystemStore } from './store/solarSystemStore';
 
 function App() {
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const { fetchObjects, fetchScene, isLoading, error, sidebarOpen, useOfflineFallback, auroraPanelOpen } = useSolarSystemStore();
+  const { fetchObjects, fetchScene, isLoading, error, sidebarOpen, useOfflineFallback, viagem, sceneReady } = useSolarSystemStore();
 
   useEffect(() => {
     fetchObjects();
@@ -29,6 +29,9 @@ function App() {
     if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
     else document.exitFullscreen();
   };
+
+  // Durante o convite e o voo só existe a cena: menus e fichas voltam quando a exploração é liberada
+  const soACena = viagem === 'voando' || (viagem === 'convite' && sceneReady);
 
   if (error) {
     return (
@@ -48,7 +51,8 @@ function App() {
     <div className="w-screen h-screen overflow-hidden bg-background" style={{ background: '#000000' }}>
       <CinematicIntro />
 
-      <Header isFullscreen={isFullscreen} toggleFullscreen={toggleFullscreen} />
+      <h1 className="sr-only">Grupo B4: a operação de crédito em um sistema solar</h1>
+      {!soACena && <Header isFullscreen={isFullscreen} toggleFullscreen={toggleFullscreen} />}
 
       {useOfflineFallback && (
         <div className="absolute top-16 left-1/2 -translate-x-1/2 z-20 w-max max-w-[calc(100vw-1rem)] flex items-center gap-3 px-4 py-2 rounded-lg text-sm shadow-lg" style={{ background: 'rgba(243, 174, 62, 0.15)', color: '#F3AE3E', border: '1px solid rgba(243, 174, 62, 0.4)' }}>
@@ -58,33 +62,27 @@ function App() {
       )}
 
       {/* A lateral só empurra a cena em tela larga; no celular ela abre por cima */}
-      <main className={`absolute inset-0 transition-all duration-300 pt-14 ${sidebarOpen ? 'md:pl-72' : 'pl-0'}`} style={{ background: '#000000' }}>
+      <main className={`absolute inset-0 ${soACena ? '' : `pt-14 ${sidebarOpen ? 'md:pl-72' : 'pl-0'}`}`} style={{ background: '#000000' }}>
         <div className="w-full h-full" style={{ background: '#000000' }}>
           {!isLoading && <SolarSystemPhotorealistic />}
         </div>
       </main>
 
-      <Sidebar />
-      <ControlsPanel />
-      <InfoPopup />
-      {auroraPanelOpen && <AuroraPanel />}
+      {!soACena && <><Sidebar /><ControlsPanel /><InfoPopup /></>}
+      <Viagem />
 
       <Toaster position="top-right" toastOptions={{ className: 'glass-panel border-border/50' }} />
 
       {/* No celular ficam só os créditos das texturas e dos modelos, que a licença pede; o resto não cabe numa linha */}
-      <footer className="fixed bottom-0 left-0 right-0 py-2 text-center text-[10px] sm:text-xs whitespace-nowrap pointer-events-none z-10" style={{ color: '#81818180' }}>
-        <span className="px-3 sm:px-4 py-1 rounded-full backdrop-blur-sm" style={{ background: '#05070B80' }}>
-          <span className="hidden sm:inline">
-            <a href={process.env.REACT_APP_VIEW_ONLINE_URL || (typeof window !== 'undefined' ? window.location.origin : '#')} target="_blank" rel="noopener noreferrer" className="hover:underline pointer-events-auto" style={{ color: '#F3AE3E90' }} title="Abrir a aplicação em produção (imagem online real)">Ver imagem online real</a>
-            {' '}&middot;{' '}
-          </span>
-          Texturas:{' '}
-          <a href="https://www.solarsystemscope.com" target="_blank" rel="noopener noreferrer" className="hover:underline pointer-events-auto" style={{ color: '#F3AE3E90' }}>Solar System Scope</a>
-          {' '}&middot;{' '}
-          <a href="https://nasa3d.arc.nasa.gov" target="_blank" rel="noopener noreferrer" className="hover:underline pointer-events-auto" style={{ color: '#F3AE3E90' }}>NASA 3D Resources</a>
-          <span className="hidden sm:inline">{' '}&middot; Powered by B4 Group</span>
+      {!soACena && <footer className="fixed bottom-0 left-0 right-0 py-2 text-center text-xs whitespace-nowrap pointer-events-none z-10" style={{ color: '#B4B4B4' }}>
+        <span className="px-3 sm:px-4 py-1 rounded-full backdrop-blur-sm" style={{ background: '#05070BCC' }}>
+          Mapas e modelos:{' '}
+          <a href="https://science.nasa.gov" target="_blank" rel="noopener noreferrer" className="hover:underline pointer-events-auto" style={{ color: '#F3AE3E' }}>NASA</a>
+          {' '}e{' '}
+          <a href="https://www.solarsystemscope.com" target="_blank" rel="noopener noreferrer" className="hover:underline pointer-events-auto" style={{ color: '#F3AE3E' }}>Solar System Scope</a>
+          <span className="hidden sm:inline">{' '}&middot; A NASA não participa deste site nem o endossa &middot; Grupo B4</span>
         </span>
-      </footer>
+      </footer>}
     </div>
   );
 }

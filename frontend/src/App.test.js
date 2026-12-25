@@ -49,10 +49,10 @@ const abrirEmEdicao = () => {
 describe('main', () => {
   test('em tela larga reserva o espaco da barra lateral aberta e ocupa tudo quando ela fecha', () => {
     const main = container.querySelector('main');
-    expect(main.className).toBe('absolute inset-0 transition-all duration-300 pt-14 md:pl-72');
+    expect(main.className).toBe('absolute inset-0 pt-14 md:pl-72');
 
     clicar(porTestId('sidebar-toggle'));
-    expect(main.className).toBe('absolute inset-0 transition-all duration-300 pt-14 pl-0');
+    expect(main.className).toBe('absolute inset-0 pt-14 pl-0');
   });
 });
 
@@ -161,6 +161,79 @@ describe('Sidebar', () => {
     expect(porTestId('aviso-modulos-exemplo')).not.toBeNull();
   });
 
+  test('a busca acha o corpo pelo que o modulo faz e pelo gate da esteira', () => {
+    const lua = { id: 'lua', sceneKey: 'Moon', name: 'Lua', type: 'satellite', customFields: { moduleName: 'Birô de Crédito', papel: 'Fonte oficial de score e protestos.', esteira: 'G2 · Informação de Mercado' } };
+    act(() => useSolarSystemStore.getState().setObjects([terra, lua]));
+
+    act(() => useSolarSystemStore.getState().setSearchQuery('protestos'));
+    expect(porTestId('sidebar-item-Moon')).not.toBeNull();
+    expect(porTestId('sidebar-item-Earth')).toBeNull();
+
+    act(() => useSolarSystemStore.getState().setSearchQuery('g2'));
+    expect(porTestId('sidebar-item-Moon')).not.toBeNull();
+    expect(porTestId('sidebar-item-Earth')).toBeNull();
+  });
+
+  describe('painel da esteira', () => {
+    const esteira = [
+      { id: 'G2', rotulo: 'G2', nome: 'Pré-análise', area: 'Informação de Mercado + Compliance', bloco: 'Middle-Office', texto: 'Conhecer o cliente.' },
+      { id: 'G8', rotulo: 'G8', nome: 'Liquidação', area: 'Financeiro', bloco: 'Back-Office', texto: 'O fundo paga o cedente.' },
+    ];
+    const lua = { id: 'lua', sceneKey: 'Moon', name: 'Lua', type: 'satellite', customFields: { moduleName: 'Birô de Crédito', gates: ['G2', 'G10'] } };
+    const preparar = () => act(() => useSolarSystemStore.setState({ objects: [terra, lua], esteira }));
+
+    test('sem esteira nos dados (modo com backend), o painel nao aparece', () => {
+      act(() => useSolarSystemStore.getState().setObjects([terra, lua]));
+      expect(porTestId('esteira')).toBeNull();
+    });
+
+    test('mostra um botao por etapa, na ordem dos dados', () => {
+      preparar();
+      const botoes = [...container.querySelectorAll('[data-testid^="gate-G"]')];
+      expect(botoes.map((b) => b.textContent)).toEqual(['G2', 'G8']);
+      expect(botoes.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false']);
+    });
+
+    test('escolher uma etapa mostra o texto dela e deixa na lista so os corpos que entram ali', () => {
+      preparar();
+      clicar(porTestId('gate-G2'));
+
+      expect(porTestId('gate-G2').getAttribute('aria-pressed')).toBe('true');
+      expect(porTestId('gate-ativo').textContent).toContain('G2 · Pré-análise');
+      expect(porTestId('gate-ativo').textContent).toContain('Informação de Mercado + Compliance');
+      expect(porTestId('gate-ativo').textContent).toContain('Conhecer o cliente.');
+      expect(porTestId('sidebar-item-Moon')).not.toBeNull();
+      expect(porTestId('sidebar-item-Earth')).toBeNull();
+    });
+
+    test('etapa sem corpo no mapa diz isso, em vez de deixar a lista vazia sem explicacao', () => {
+      preparar();
+      clicar(porTestId('gate-G8'));
+
+      expect(porTestId('gate-ativo').textContent).toContain('Esta etapa não tem planeta próprio no mapa.');
+      expect(container.querySelectorAll('[data-testid^="sidebar-item-"]')).toHaveLength(0);
+    });
+
+    test('clicar de novo na etapa ativa solta o filtro e a lista volta inteira', () => {
+      preparar();
+      clicar(porTestId('gate-G2'));
+      clicar(porTestId('gate-G2'));
+
+      expect(porTestId('gate-ativo')).toBeNull();
+      expect(porTestId('sidebar-item-Earth')).not.toBeNull();
+      expect(porTestId('sidebar-item-Moon')).not.toBeNull();
+    });
+  });
+
+  test('campo fora do formato nos dados (numero no lugar de texto) nao derruba a busca', () => {
+    const torto = { id: 'x', sceneKey: 'Moon', name: 'Lua', type: 'satellite', customFields: { moduleName: 'Birô de Crédito', esteira: 5, papel: ['G5'] } };
+    act(() => useSolarSystemStore.getState().setObjects([terra, torto]));
+    act(() => useSolarSystemStore.getState().setSearchQuery('g5'));
+
+    expect(porTestId('sidebar')).not.toBeNull();
+    expect(porTestId('sidebar-item-Moon')).toBeNull();
+  });
+
   test('no celular, escolher um item fecha a lista para a cena aparecer', () => {
     const largura = window.innerWidth;
     window.innerWidth = 390;
@@ -208,16 +281,92 @@ describe('ficha so de leitura (dados do arquivo do site)', () => {
     expect(ficha().querySelector('[data-testid="modulo-exemplo"]')).toBeNull();
   });
 
-  test('a foto do planeta vem pela chave da cena, mesmo com o nome em portugues', () => {
-    abrir({ id: 'terra', sceneKey: 'Earth', name: 'Terra', type: 'planet', customFields: {} });
-    expect(ficha().querySelector('img')?.getAttribute('src')).toContain('Blue_Marble');
+  test('mostra o que o modulo faz, onde entra na esteira e como se liga ao FX', () => {
+    abrir({ id: 'lua', sceneKey: 'Moon', name: 'Lua', type: 'satellite', customFields: { moduleName: 'Birô de Crédito', papel: 'Fonte oficial de score.', esteira: 'G2 · Informação de Mercado', ligacao: 'Alimenta o FX de forma automática.' } });
+
+    expect(porTestId('modulo-papel').textContent).toBe('O que fazFonte oficial de score.');
+    expect(porTestId('modulo-esteira').textContent).toBe('Área e etapaG2 · Informação de Mercado');
+    expect(porTestId('modulo-ligacao').textContent).toBe('Ligação com o FXAlimenta o FX de forma automática.');
   });
 
-  test('foto que nao carrega da lugar ao desenho de reserva, sem icone de imagem quebrada', () => {
+  test('o modulo da B4 vem antes da descricao do corpo celeste', () => {
+    abrir({ id: 'lua', sceneKey: 'Moon', name: 'Lua', type: 'satellite', description: 'O satélite natural da Terra.', customFields: { moduleName: 'Birô de Crédito', papel: 'Fonte oficial de score.' } });
+
+    const texto = ficha().textContent;
+    expect(texto.indexOf('Fonte oficial de score.')).toBeGreaterThan(-1);
+    expect(texto.indexOf('Fonte oficial de score.')).toBeLessThan(texto.indexOf('O satélite natural da Terra.'));
+  });
+
+  test('corpo que nao e modulo da B4 continua com a descricao primeiro', () => {
+    abrir({ id: 'aurora-7', sceneKey: 'Aurora 7', name: 'Aurora 7', type: 'satellite', description: 'Cápsula do voo de 1962.', customFields: { moduleName: 'Nave B4 ERD-FX' } });
+
+    const texto = ficha().textContent;
+    expect(texto.indexOf('Cápsula do voo de 1962.')).toBeGreaterThan(-1);
+    expect(texto.indexOf('Cápsula do voo de 1962.')).toBeLessThan(texto.indexOf('Nave B4 ERD-FX'));
+  });
+
+  test('campo do modulo que nao e texto nao aparece nem derruba a ficha', () => {
+    abrir({ id: 'lua', sceneKey: 'Moon', name: 'Lua', type: 'satellite', customFields: { moduleName: 'Birô de Crédito', papel: { texto: 'x' }, esteira: ['G2'], ligacao: 'Alimenta o FX.' } });
+
+    expect(porTestId('modulo-papel')).toBeNull();
+    expect(porTestId('modulo-esteira')).toBeNull();
+    expect(porTestId('modulo-ligacao').textContent).toBe('Ligação com o FXAlimenta o FX.');
+  });
+
+  test('no celular a foto sai da ficha de leitura, para o modulo caber; na edicao ela fica, porque e onde se envia a imagem', () => {
+    abrir(objeto);
+    expect(porTestId('ficha-foto').className).toContain('hidden sm:block');
+
+    comBackend();
+    editar();
+    expect(porTestId('ficha-foto').className).not.toContain('hidden sm:block');
+  });
+
+  test('a ficha da Academia lista os cursos, com a quantidade de modulos e a pergunta de cada um', () => {
+    const curso = (id, dados) => ({ id, sceneKey: id, name: id, type: 'curso', customFields: { curso: dados } });
+    const cursos = [curso('a', { nome: 'Antifraude', modulos: 7, grupo: 'por área', area: 'Mars', link: 'https://portal/a.html', pergunta: 'Como confirmar se o recebível é real?' }), curso('b', { nome: 'Fundamentos de FIDC', modulos: 11, grupo: 'toda a equipe', area: 'Earth' })];
+    act(() => useSolarSystemStore.setState({ objects: cursos, academia: { link: 'https://portal/' } }));
+    abrir({ id: 'aurora-7', sceneKey: 'Aurora 7', name: 'Aurora 7', type: 'satellite', customFields: { moduleName: 'Academia B4', papel: 'Trilha de formação.' } });
+
+    const itens = [...porTestId('modulo-cursos').querySelectorAll('li')].map((li) => li.textContent);
+    expect(itens).toEqual(['Antifraude7 módulos · por áreaComo confirmar se o recebível é real?Fazer o curso ', 'Fundamentos de FIDC11 módulos · toda a equipe']);
+    expect(porTestId('fazer-curso').href).toBe('https://portal/a.html');
+
+    // o satélite do curso abre só o dele
+    abrir(cursos[1]);
+    expect([...porTestId('modulo-cursos').querySelectorAll('li')]).toHaveLength(1);
+    expect(porTestId('fazer-curso')).toBeNull();
+  });
+
+  test('corpo sem esses textos nao ganha linhas vazias na ficha', () => {
+    abrir({ id: 'aurora-7', sceneKey: 'Aurora 7', name: 'Aurora 7', type: 'satellite', customFields: { moduleName: 'Nave B4 ERD-FX' } });
+
+    expect(porTestId('modulo-papel')).toBeNull();
+    expect(porTestId('modulo-esteira')).toBeNull();
+    expect(porTestId('modulo-ligacao')).toBeNull();
+    expect(porTestId('modulo-cursos')).toBeNull();
+  });
+
+  test('a foto do planeta vem pela chave da cena, mesmo com o nome em portugues', () => {
+    abrir({ id: 'terra', sceneKey: 'Earth', name: 'Terra', type: 'planet', customFields: {} });
+    expect(ficha().querySelector('img')?.getAttribute('src')).toBe('/textures/fichas/Earth.webp');
+  });
+
+  test('foto que nao carrega some da ficha: nem icone de imagem quebrada, nem bloco vazio', () => {
     abrir({ id: 'terra', sceneKey: 'Earth', name: 'Terra', type: 'planet', customFields: {} });
     act(() => ficha().querySelector('img').dispatchEvent(new Event('error')));
 
     expect(ficha().querySelector('img')).toBeNull();
+    expect(porTestId('ficha-foto')).toBeNull();
+  });
+
+  test('corpo sem foto nao ganha bloco vazio na leitura; na edicao o bloco aparece, para enviar a imagem', () => {
+    abrir({ id: 'aurora-7', sceneKey: 'Aurora 7', name: 'Aurora 7', type: 'satellite', customFields: { moduleName: 'Academia B4' } });
+    expect(porTestId('ficha-foto')).toBeNull();
+
+    comBackend();
+    editar();
+    expect(porTestId('ficha-foto')).not.toBeNull();
     expect(ficha().querySelector('svg.lucide-globe')).not.toBeNull();
   });
 
@@ -468,16 +617,84 @@ describe('Header', () => {
   });
 });
 
-describe('AuroraPanel', () => {
-  test('abre pelo estado auroraPanelOpen e fecha pelo botao', () => {
-    expect(porTestId('aurora-panel')).toBeNull();
+test('a velocidade desce ate 0,1 e volta a subir de meio em meio', () => {
+  const vezes = (n, id) => { for (let i = 0; i < n; i += 1) clicar(porTestId(id)); return useSolarSystemStore.getState().timeSpeed; };
+  expect(vezes(3, 'speed-down')).toBe(0.1);
+  expect(vezes(1, 'speed-up')).toBe(0.5);
+  expect(vezes(1, 'speed-up')).toBe(1);
+  expect(vezes(20, 'speed-up')).toBe(5);
+});
 
-    act(() => useSolarSystemStore.getState().setAuroraPanelOpen(true));
-    expect(porTestId('aurora-panel').textContent).toContain('Aurora 7');
-    expect(porTestId('aurora-panel-close-button').textContent).toContain('FECHAR');
+test('busca sem resultado avisa na lista', () => {
+  act(() => useSolarSystemStore.setState({ sidebarOpen: true, searchQuery: ' xyz ' }));
+  expect(porTestId('busca-vazia').textContent).toContain('xyz');
+});
 
-    clicar(porTestId('aurora-panel-close-button'));
-    expect(porTestId('aurora-panel')).toBeNull();
-    expect(useSolarSystemStore.getState().auroraPanelOpen).toBe(false);
+describe('Viagem guiada', () => {
+  let tocar;
+  beforeEach(() => {
+    tocar = jest.spyOn(window.HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    jest.spyOn(window.HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  });
+  const cenaPronta = () => act(() => useSolarSystemStore.setState({ sceneReady: true, navePronta: true }));
+
+  test('o convite espera a cena e esconde os menus', () => {
+    expect(porTestId('viagem-convite')).toBeNull();
+    cenaPronta();
+    expect(porTestId('viagem-convite').textContent).toContain('Embarque na Aurora 7');
+    expect(porTestId('app-header')).toBeNull();
+    expect(document.activeElement).toBe(porTestId('viagem-convite'));
+  });
+
+  test('enquanto a nave nao chega, so da para explorar direto', () => {
+    act(() => useSolarSystemStore.setState({ sceneReady: true }));
+    expect(porTestId('embarcar-com-som').disabled).toBe(true);
+    // Quem ja foi com o teclado ate "Explorar direto" continua nele quando a nave fica pronta
+    porTestId('pular-viagem').focus();
+    act(() => useSolarSystemStore.setState({ navePronta: true }));
+    expect(document.activeElement).toBe(porTestId('pular-viagem'));
+  });
+
+  test('o foco da a volta dentro do convite e Esc explora direto', () => {
+    cenaPronta();
+    const tecla = (key, extra) => act(() => { document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra })); });
+    porTestId('pular-viagem').focus();
+    tecla('Tab'); expect(document.activeElement).toBe(porTestId('embarcar-com-som'));
+    tecla('Tab', { shiftKey: true }); expect(document.activeElement).toBe(porTestId('pular-viagem'));
+    tecla('Escape'); expect(porTestId('viagem-convite')).toBeNull();
+    expect(document.activeElement).toBe(porTestId('rever-viagem'));
+  });
+
+  test('sem 3D nao ha como embarcar', () => {
+    act(() => useSolarSystemStore.setState({ viagem: 'livre', sem3D: true }));
+    expect(porTestId('rever-viagem')).toBeNull();
+  });
+
+  test('embarcar com som toca a trilha; sem som, nao', () => {
+    cenaPronta();
+    clicar(porTestId('embarcar-sem-som'));
+    expect(tocar).not.toHaveBeenCalled();
+    expect(porTestId('viagem-voo')).not.toBeNull();
+    clicar(porTestId('viagem-sair'));
+    act(() => useSolarSystemStore.getState().convidarParaViagem());
+    clicar(porTestId('embarcar-com-som'));
+    expect(tocar).toHaveBeenCalledTimes(1);
+  });
+
+  test('Esc pula a viagem, devolve os menus e avisa que a exploracao esta liberada', () => {
+    cenaPronta();
+    clicar(porTestId('embarcar-sem-som'));
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+    expect(useSolarSystemStore.getState().viagem).toBe('livre');
+    expect(porTestId('app-header')).not.toBeNull();
+    expect(porTestId('viagem-dica').textContent).toContain('Exploração liberada');
+  });
+
+  test('explorar direto nao passa pela viagem e o botao do topo chama o convite de novo', () => {
+    cenaPronta();
+    clicar(porTestId('pular-viagem'));
+    expect(porTestId('viagem-dica')).toBeNull();
+    clicar(porTestId('rever-viagem'));
+    expect(porTestId('viagem-convite')).not.toBeNull();
   });
 });

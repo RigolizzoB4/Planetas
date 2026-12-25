@@ -32,10 +32,10 @@ export default function CinematicIntro() {
           }} />
         ))}
       </div>
-      <div className="cin-loader">
+      <div className="cin-loader" role="status">
         <div className="cin-loader__sun" />
         <div className="cin-loader__ring" />
-        <p className="cin-loader__text">Inicializando sistema solar...</p>
+        <p className="cin-loader__text">Carregando o sistema solar...</p>
       </div>
     </div>
   );

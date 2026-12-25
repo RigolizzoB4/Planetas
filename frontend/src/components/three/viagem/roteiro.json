@@ -1,0 +1,462 @@
+{
+ "comoEditar": "Mudou um texto de fala? Rode tools/viagem/gerar_audio.sh: ele grava a narração de novo e atualiza os tempos em tempos.json. Fala que começa com travessão é de outra pessoa, pelo telefone. Um capítulo mal dito sai diferente com outro número em semente (sem ele, é 7). A legenda mostra uma frase por vez. Em itens, cada linha acende na tela do painel quando a Dora diz a palavra indicada: [texto, número da fala, palavra]; um quarto campo deixa a caixa por marcar, para o que só acontece se for preciso. A fábrica da história é um exemplo, não um cliente.",
+ "abertura": {
+  "titulo": "A TRAVESSIA",
+  "paragrafos": [
+   "Uma fábrica vendeu tudo o que produziu.",
+   "O comprador só paga em noventa dias. Os salários vencem na sexta."
+  ]
+ },
+ "capitulos": [
+  {
+   "id": "prologo",
+   "corpo": null,
+   "gates": [],
+   "area": "Aurora 7",
+   "titulo": "A travessia",
+   "respiro": 2.4,
+   "fim": 1.1,
+   "falas": [
+    "Uma fábrica vendeu tudo o que produziu.",
+    "O comprador só paga em noventa dias. Os salários vencem na sexta.",
+    "Entre uma data e outra, existe um vazio.",
+    "É esse vazio que o Grupo B4 atravessa."
+   ],
+   "pausas": [
+    0.45,
+    1.75,
+    0.6
+   ],
+   "semente": 3
+  },
+  {
+   "id": "chegada",
+   "corpo": null,
+   "gates": [],
+   "area": "Aurora 7",
+   "titulo": "A carga",
+   "respiro": 1.0,
+   "fim": 2.9,
+   "falas": [
+    "A carga de hoje é uma luz: uma venda que ainda não virou dinheiro.",
+    "A fábrica não pode esperar."
+   ],
+   "pausas": [
+    0.7
+   ]
+  },
+  {
+   "id": "cabine",
+   "corpo": "Sun",
+   "gates": [],
+   "area": "Cabine",
+   "titulo": "Boas-vindas a bordo",
+   "respiro": 1.6,
+   "fim": 1.7,
+   "falas": [
+    "Boas-vindas a bordo. Eu sou a Dora, a voz da Aurora 7.",
+    "Nossa missão é levar o dinheiro dessa venda à fábrica até sexta."
+   ]
+  },
+  {
+   "id": "fx",
+   "corpo": "Sun",
+   "gates": [],
+   "area": "FX",
+   "titulo": "O centro das operações",
+   "respiro": 0.7,
+   "fim": 1.1,
+   "falas": [
+    "À frente, o FX: o sistema por onde passa cada operação.",
+    "Cada parada é uma área do Grupo B4."
+   ],
+   "itens": [
+    [
+     "Comercial",
+     1,
+     "Cada"
+    ],
+    [
+     "Crédito",
+     1,
+     "parada"
+    ],
+    [
+     "Checagem",
+     1,
+     "é uma"
+    ],
+    [
+     "Mesa de Operações",
+     1,
+     "uma"
+    ],
+    [
+     "Monitoramento",
+     1,
+     "área"
+    ],
+    [
+     "Controladoria e RI",
+     1,
+     "do Grupo"
+    ],
+    [
+     "Academia B4",
+     1,
+     "B4"
+    ]
+   ]
+  },
+  {
+   "id": "comercial",
+   "corpo": "Mercury",
+   "gates": [
+    "G0-G1"
+   ],
+   "area": "Comercial",
+   "titulo": "O primeiro contato",
+   "respiro": 1.4,
+   "fim": 0.6,
+   "falas": [
+    "Em Mercúrio, a operação começa.",
+    "O Comercial visita a fábrica, conhece o negócio e reúne os documentos.",
+    "Faltam três dias."
+   ],
+   "itens": [
+    [
+     "Visita à fábrica",
+     1,
+     "visita"
+    ],
+    [
+     "Perfil do negócio",
+     1,
+     "conhece"
+    ],
+    [
+     "Documentos reunidos",
+     1,
+     "reúne"
+    ]
+   ],
+   "pausas": [
+    0.45,
+    3.0
+   ]
+  },
+  {
+   "id": "credito",
+   "corpo": "Moon",
+   "gates": [
+    "G2",
+    "G3",
+    "G3.5",
+    "G4"
+   ],
+   "area": "Crédito",
+   "titulo": "Dá para confiar?",
+   "respiro": 1.4,
+   "fim": 3.3,
+   "falas": [
+    "Dá para confiar? Pressa pode ser sinal de problema.",
+    "O Crédito pesquisa a fábrica, mede o risco e propõe um limite.",
+    "Quem decide é o comitê.",
+    "Fábrica aprovada. Contrato assinado."
+   ],
+   "itens": [
+    [
+     "Consulta às bases",
+     1,
+     "pesquisa"
+    ],
+    [
+     "Análise de risco",
+     1,
+     "mede"
+    ],
+    [
+     "Proposta de limite",
+     1,
+     "propõe"
+    ],
+    [
+     "Comitê",
+     2,
+     "comitê"
+    ],
+    [
+     "Contrato",
+     3,
+     "Contrato"
+    ]
+   ],
+   "pausas": [
+    0.45,
+    0.9,
+    2.6
+   ]
+  },
+  {
+   "id": "checagem",
+   "corpo": "Mars",
+   "gates": [
+    "G5"
+   ],
+   "area": "Checagem · Comprador",
+   "titulo": "Quem vai pagar?",
+   "respiro": 2.0,
+   "fim": 0.6,
+   "falas": [
+    "Atenção. Outra luz, igual à nossa.",
+    "A Checagem confere.",
+    "Essa é de outra empresa, e ninguém comprou. É nota fria: uma venda que nunca existiu.",
+    "A Checagem também avalia quem comprou da fábrica. É ele quem paga, no dia noventa.",
+    "Conferir custou dois dias. Falta um."
+   ],
+   "itens": [
+    [
+     "Nota fiscal",
+     1,
+     "confere"
+    ],
+    [
+     "Capacidade de pagamento",
+     3,
+     "avalia"
+    ],
+    [
+     "Relação com a fábrica",
+     3,
+     "comprou"
+    ]
+   ],
+   "pausas": [
+    2.6,
+    0.9,
+    0.8,
+    3.0
+   ]
+  },
+  {
+   "id": "mesa",
+   "corpo": "Jupiter",
+   "gates": [
+    "G6",
+    "G7",
+    "G8"
+   ],
+   "area": "Mesa de Operações",
+   "titulo": "A hora do dinheiro",
+   "respiro": 3.4,
+   "fim": 2.7,
+   "falas": [
+    "Em Júpiter, a Mesa de Operações acerta quanto a fábrica recebe hoje. E leva a venda a um fundo que reúne investidores.",
+    "O Grupo B4 liga a fábrica ao fundo.",
+    "O fundo aprova e compra essa luz.",
+    "Paga menos que a nota, mas paga hoje.",
+    "Isso se chama antecipação de recebíveis.",
+    "Na sexta, o salário sai em dia."
+   ],
+   "pausas": [
+    0.5,
+    0.6,
+    0.5,
+    0.6,
+    3.0
+   ],
+   "itens": [
+    [
+     "Condições da operação",
+     0,
+     "acerta"
+    ],
+    [
+     "Aprovação da gestora",
+     2,
+     "aprova"
+    ],
+    [
+     "Pagamento à vista",
+     3,
+     "paga hoje"
+    ]
+   ]
+  },
+  {
+   "id": "entrega",
+   "corpo": "Saturn",
+   "gates": [
+    "G9"
+   ],
+   "area": "Checagem · Entrega",
+   "titulo": "Chegou tudo certo?",
+   "respiro": 1.0,
+   "fim": 3.6,
+   "falas": [
+    "Agora, quem espera é o fundo. O risco é o comprador não pagar.",
+    "A mercadoria chegou, e a Checagem liga para ele. Tudo certo?",
+    "— Tudo certo. Dia noventa, eu pago ao fundo."
+   ],
+   "itens": [
+    [
+     "Ligação ao comprador",
+     1,
+     "liga"
+    ],
+    [
+     "Entrega confirmada",
+     2,
+     "Tudo"
+    ]
+   ],
+   "pausas": [
+    0.5,
+    0.55
+   ]
+  },
+  {
+   "id": "monitoramento",
+   "corpo": "Uranus",
+   "gates": [
+    "G10",
+    "G11",
+    "G12"
+   ],
+   "area": "Monitoramento",
+   "titulo": "Sempre de vigia",
+   "respiro": 1.4,
+   "fim": 0.8,
+   "falas": [
+    "São noventa dias de espera.",
+    "E alguém precisa ficar de vigia.",
+    "O Monitoramento acompanha todas as luzes.",
+    "Dia noventa.",
+    "Uma delas não foi paga.",
+    "É a nossa.",
+    "A Cobrança liga.",
+    "— Atrasei. Amanhã eu pago.",
+    "Se ele não pagar, entra a Recuperação."
+   ],
+   "itens": [
+    [
+     "Carteira acompanhada",
+     2,
+     "acompanha"
+    ],
+    [
+     "Alerta de atraso",
+     4,
+     "Uma"
+    ],
+    [
+     "Cobrança",
+     6,
+     "Cobrança"
+    ],
+    [
+     "Recuperação",
+     8,
+     "Recuperação",
+     "se precisar"
+    ]
+   ],
+   "pausas": [
+    0.6,
+    0.45,
+    0.7,
+    2.0,
+    1.2,
+    2.4,
+    1.0,
+    0.5
+   ]
+  },
+  {
+   "id": "ri",
+   "corpo": "Pluto",
+   "gates": [
+    "G13",
+    "G14"
+   ],
+   "area": "Controladoria e RI",
+   "titulo": "A conta fecha?",
+   "respiro": 0.9,
+   "fim": 1.5,
+   "falas": [
+    "Dia noventa e dois.",
+    "O comprador paga o valor cheio, direto para o fundo.",
+    "Virou dinheiro.",
+    "A diferença cobre custos e perdas. O que sobra é dos investidores.",
+    "A Controladoria confere os números, e a Relação com Investidores atende a cada um."
+   ],
+   "itens": [
+    [
+     "Contabilidade",
+     3,
+     "diferença"
+    ],
+    [
+     "Controladoria",
+     4,
+     "Controladoria"
+    ],
+    [
+     "Quem investe",
+     4,
+     "atende"
+    ]
+   ],
+   "pausas": [
+    0.7,
+    3.0,
+    1.4,
+    0.6
+   ]
+  },
+  {
+   "id": "academia",
+   "corpo": "Earth",
+   "gates": [],
+   "area": "Academia B4",
+   "titulo": "Quem prepara a tripulação",
+   "respiro": 1.1,
+   "fim": 2.0,
+   "falas": [
+    "Quem prepara a tripulação é a Academia B4. Sete cursos, um em cada satélite."
+   ]
+  },
+  {
+   "id": "registro",
+   "corpo": null,
+   "gates": [],
+   "area": "Aurora 7",
+   "titulo": "Travessia feita",
+   "respiro": 0.8,
+   "fim": 1.7,
+   "falas": [
+    "Salário pago, fundo pago, travessia feita.",
+    "Há mais de vinte e cinco anos, o Grupo B4 faz essa travessia."
+   ],
+   "pausas": [
+    0.9
+   ]
+  },
+  {
+   "id": "livre",
+   "corpo": null,
+   "gates": [],
+   "area": "Aurora 7",
+   "titulo": "Agora o comando é seu",
+   "respiro": 1.2,
+   "fim": 3.6,
+   "falas": [
+    "Outra luz acaba de chegar. Agora, o comando é seu.",
+    "Por qual parada você começa?"
+   ],
+   "pausas": [
+    0.9
+   ]
+  }
+ ]
+}

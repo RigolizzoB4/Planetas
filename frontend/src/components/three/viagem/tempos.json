@@ -1,0 +1,1297 @@
+{
+ "total": 233.28,
+ "capitulos": [
+  {
+   "id": "prologo",
+   "inicio": 0.0,
+   "fim": 18.45,
+   "falas": [
+    {
+     "t": 2.4,
+     "fim": 4.62,
+     "texto": "Uma fábrica vendeu tudo o que produziu.",
+     "frases": [
+      {
+       "t": 2.42,
+       "fim": 4.48,
+       "texto": "Uma fábrica vendeu tudo o que produziu."
+      }
+     ],
+     "palavras": [
+      2.42,
+      2.68,
+      3.14,
+      3.54,
+      3.72,
+      3.78,
+      3.92
+     ]
+    },
+    {
+     "t": 5.07,
+     "fim": 9.5,
+     "texto": "O comprador só paga em noventa dias. Os salários vencem na sexta.",
+     "frases": [
+      {
+       "t": 5.13,
+       "fim": 7.32,
+       "texto": "O comprador só paga em noventa dias."
+      },
+      {
+       "t": 7.69,
+       "fim": 9.36,
+       "texto": "Os salários vencem na sexta."
+      }
+     ],
+     "palavras": [
+      5.15,
+      5.23,
+      5.81,
+      6.05,
+      6.31,
+      6.37,
+      6.85,
+      7.69,
+      7.83,
+      8.37,
+      8.73,
+      8.96
+     ]
+    },
+    {
+     "t": 11.25,
+     "fim": 13.95,
+     "texto": "Entre uma data e outra, existe um vazio.",
+     "frases": [
+      {
+       "t": 11.31,
+       "fim": 13.81,
+       "texto": "Entre uma data e outra, existe um vazio."
+      }
+     ],
+     "palavras": [
+      11.35,
+      11.57,
+      11.75,
+      12.03,
+      12.17,
+      12.87,
+      13.23,
+      13.33
+     ]
+    },
+    {
+     "t": 14.55,
+     "fim": 17.35,
+     "texto": "É esse vazio que o Grupo B4 atravessa.",
+     "frases": [
+      {
+       "t": 14.61,
+       "fim": 17.23,
+       "texto": "É esse vazio que o Grupo B4 atravessa."
+      }
+     ],
+     "palavras": [
+      14.64,
+      14.76,
+      15.02,
+      15.48,
+      15.6,
+      15.68,
+      16.0,
+      16.58
+     ]
+    }
+   ]
+  },
+  {
+   "id": "chegada",
+   "inicio": 18.45,
+   "fim": 28.57,
+   "falas": [
+    {
+     "t": 19.45,
+     "fim": 23.38,
+     "texto": "A carga de hoje é uma luz: uma venda que ainda não virou dinheiro.",
+     "frases": [
+      {
+       "t": 19.47,
+       "fim": 23.24,
+       "texto": "A carga de hoje é uma luz: uma venda que ainda não virou dinheiro."
+      }
+     ],
+     "palavras": [
+      19.47,
+      19.57,
+      19.91,
+      20.03,
+      20.27,
+      20.35,
+      20.51,
+      21.21,
+      21.49,
+      21.83,
+      21.99,
+      22.29,
+      22.49,
+      22.83
+     ]
+    },
+    {
+     "t": 24.08,
+     "fim": 25.67,
+     "texto": "A fábrica não pode esperar.",
+     "frases": [
+      {
+       "t": 24.14,
+       "fim": 25.61,
+       "texto": "A fábrica não pode esperar."
+      }
+     ],
+     "palavras": [
+      24.17,
+      24.31,
+      24.73,
+      24.93,
+      25.17
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cabine",
+   "inicio": 28.57,
+   "fim": 40.03,
+   "falas": [
+    {
+     "t": 30.17,
+     "fim": 34.19,
+     "texto": "Boas-vindas a bordo. Eu sou a Dora, a voz da Aurora 7.",
+     "frases": [
+      {
+       "t": 30.19,
+       "fim": 31.23,
+       "texto": "Boas-vindas a bordo."
+      },
+      {
+       "t": 31.67,
+       "fim": 34.05,
+       "texto": "Eu sou a Dora, a voz da Aurora 7."
+      }
+     ],
+     "palavras": [
+      30.19,
+      30.77,
+      30.89,
+      31.67,
+      31.83,
+      32.01,
+      32.09,
+      32.67,
+      32.79,
+      33.07,
+      33.21,
+      33.65
+     ]
+    },
+    {
+     "t": 34.64,
+     "fim": 38.33,
+     "texto": "Nossa missão é levar o dinheiro dessa venda à fábrica até sexta.",
+     "frases": [
+      {
+       "t": 34.7,
+       "fim": 38.19,
+       "texto": "Nossa missão é levar o dinheiro dessa venda à fábrica até sexta."
+      }
+     ],
+     "palavras": [
+      34.71,
+      35.01,
+      35.37,
+      35.47,
+      35.89,
+      35.99,
+      36.33,
+      36.69,
+      36.97,
+      37.13,
+      37.59,
+      37.87
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx",
+   "inicio": 40.03,
+   "fim": 48.62,
+   "falas": [
+    {
+     "t": 40.73,
+     "fim": 44.84,
+     "texto": "À frente, o FX: o sistema por onde passa cada operação.",
+     "frases": [
+      {
+       "t": 40.76,
+       "fim": 44.7,
+       "texto": "À frente, o FX: o sistema por onde passa cada operação."
+      }
+     ],
+     "palavras": [
+      40.76,
+      40.88,
+      41.38,
+      41.48,
+      42.47,
+      42.59,
+      43.01,
+      43.17,
+      43.43,
+      43.87,
+      44.11
+     ]
+    },
+    {
+     "t": 45.29,
+     "fim": 47.52,
+     "texto": "Cada parada é uma área do Grupo B4.",
+     "frases": [
+      {
+       "t": 45.35,
+       "fim": 47.52,
+       "texto": "Cada parada é uma área do Grupo B4."
+      }
+     ],
+     "palavras": [
+      45.35,
+      45.65,
+      46.1,
+      46.18,
+      46.38,
+      46.58,
+      46.7,
+      47.02
+     ]
+    }
+   ]
+  },
+  {
+   "id": "comercial",
+   "inicio": 48.62,
+   "fim": 61.53,
+   "falas": [
+    {
+     "t": 50.02,
+     "fim": 52.07,
+     "texto": "Em Mercúrio, a operação começa.",
+     "frases": [
+      {
+       "t": 50.04,
+       "fim": 51.93,
+       "texto": "Em Mercúrio, a operação começa."
+      }
+     ],
+     "palavras": [
+      50.04,
+      50.14,
+      50.76,
+      50.84,
+      51.38
+     ]
+    },
+    {
+     "t": 52.52,
+     "fim": 56.69,
+     "texto": "O Comercial visita a fábrica, conhece o negócio e reúne os documentos.",
+     "frases": [
+      {
+       "t": 52.58,
+       "fim": 56.55,
+       "texto": "O Comercial visita a fábrica, conhece o negócio e reúne os documentos."
+      }
+     ],
+     "palavras": [
+      52.58,
+      52.66,
+      53.22,
+      53.56,
+      53.7,
+      54.22,
+      54.72,
+      54.78,
+      55.34,
+      55.4,
+      55.76,
+      55.86
+     ]
+    },
+    {
+     "t": 59.69,
+     "fim": 60.93,
+     "texto": "Faltam três dias.",
+     "frases": [
+      {
+       "t": 59.75,
+       "fim": 60.87,
+       "texto": "Faltam três dias."
+      }
+     ],
+     "palavras": [
+      59.77,
+      60.13,
+      60.43
+     ]
+    }
+   ]
+  },
+  {
+   "id": "credito",
+   "inicio": 61.53,
+   "fim": 81.2,
+   "falas": [
+    {
+     "t": 62.93,
+     "fim": 66.19,
+     "texto": "Dá para confiar? Pressa pode ser sinal de problema.",
+     "frases": [
+      {
+       "t": 62.94,
+       "fim": 63.86,
+       "texto": "Dá para confiar?"
+      },
+      {
+       "t": 64.2,
+       "fim": 66.05,
+       "texto": "Pressa pode ser sinal de problema."
+      }
+     ],
+     "palavras": [
+      62.94,
+      63.12,
+      63.3,
+      64.2,
+      64.56,
+      64.84,
+      65.06,
+      65.38,
+      65.52
+     ]
+    },
+    {
+     "t": 66.64,
+     "fim": 70.54,
+     "texto": "O Crédito pesquisa a fábrica, mede o risco e propõe um limite.",
+     "frases": [
+      {
+       "t": 66.7,
+       "fim": 70.4,
+       "texto": "O Crédito pesquisa a fábrica, mede o risco e propõe um limite."
+      }
+     ],
+     "palavras": [
+      66.72,
+      66.82,
+      67.26,
+      67.72,
+      67.84,
+      68.57,
+      68.85,
+      68.97,
+      69.29,
+      69.37,
+      69.79,
+      69.89
+     ]
+    },
+    {
+     "t": 71.44,
+     "fim": 72.77,
+     "texto": "Quem decide é o comitê.",
+     "frases": [
+      {
+       "t": 71.5,
+       "fim": 72.63,
+       "texto": "Quem decide é o comitê."
+      }
+     ],
+     "palavras": [
+      71.5,
+      71.68,
+      72.04,
+      72.08,
+      72.18
+     ]
+    },
+    {
+     "t": 75.37,
+     "fim": 77.9,
+     "texto": "Fábrica aprovada. Contrato assinado.",
+     "frases": [
+      {
+       "t": 75.43,
+       "fim": 76.54,
+       "texto": "Fábrica aprovada."
+      },
+      {
+       "t": 76.85,
+       "fim": 77.88,
+       "texto": "Contrato assinado."
+      }
+     ],
+     "palavras": [
+      75.5,
+      75.92,
+      76.86,
+      77.38
+     ]
+    }
+   ]
+  },
+  {
+   "id": "checagem",
+   "inicio": 81.2,
+   "fim": 107.87,
+   "falas": [
+    {
+     "t": 83.2,
+     "fim": 85.76,
+     "texto": "Atenção. Outra luz, igual à nossa.",
+     "frases": [
+      {
+       "t": 83.24,
+       "fim": 83.73,
+       "texto": "Atenção."
+      },
+      {
+       "t": 84.19,
+       "fim": 85.62,
+       "texto": "Outra luz, igual à nossa."
+      }
+     ],
+     "palavras": [
+      83.24,
+      84.22,
+      84.5,
+      84.86,
+      85.14,
+      85.22
+     ]
+    },
+    {
+     "t": 88.36,
+     "fim": 89.68,
+     "texto": "A Checagem confere.",
+     "frases": [
+      {
+       "t": 88.42,
+       "fim": 89.54,
+       "texto": "A Checagem confere."
+      }
+     ],
+     "palavras": [
+      88.44,
+      88.54,
+      89.0
+     ]
+    },
+    {
+     "t": 90.58,
+     "fim": 95.87,
+     "texto": "Essa é de outra empresa, e ninguém comprou. É nota fria: uma venda que nunca existiu.",
+     "frases": [
+      {
+       "t": 90.64,
+       "fim": 92.89,
+       "texto": "Essa é de outra empresa, e ninguém comprou."
+      },
+      {
+       "t": 93.26,
+       "fim": 95.73,
+       "texto": "É nota fria: uma venda que nunca existiu."
+      }
+     ],
+     "palavras": [
+      90.69,
+      90.91,
+      90.95,
+      91.13,
+      91.37,
+      92.07,
+      92.15,
+      92.47,
+      93.27,
+      93.37,
+      93.73,
+      94.31,
+      94.55,
+      94.85,
+      94.99,
+      95.21
+     ]
+    },
+    {
+     "t": 96.67,
+     "fim": 101.21,
+     "texto": "A Checagem também avalia quem comprou da fábrica. É ele quem paga, no dia noventa.",
+     "frases": [
+      {
+       "t": 96.73,
+       "fim": 99.11,
+       "texto": "A Checagem também avalia quem comprou da fábrica."
+      },
+      {
+       "t": 99.36,
+       "fim": 101.07,
+       "texto": "É ele quem paga, no dia noventa."
+      }
+     ],
+     "palavras": [
+      96.76,
+      96.84,
+      97.26,
+      97.56,
+      97.9,
+      98.08,
+      98.42,
+      98.6,
+      99.4,
+      99.55,
+      99.73,
+      99.95,
+      100.25,
+      100.39,
+      100.55
+     ]
+    },
+    {
+     "t": 104.21,
+     "fim": 107.27,
+     "texto": "Conferir custou dois dias. Falta um.",
+     "frases": [
+      {
+       "t": 104.27,
+       "fim": 106.14,
+       "texto": "Conferir custou dois dias."
+      },
+      {
+       "t": 106.63,
+       "fim": 107.23,
+       "texto": "Falta um."
+      }
+     ],
+     "palavras": [
+      104.28,
+      104.96,
+      105.36,
+      105.66,
+      106.68,
+      107.11
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mesa",
+   "inicio": 107.87,
+   "fim": 139.11,
+   "falas": [
+    {
+     "t": 111.27,
+     "fim": 119.01,
+     "texto": "Em Júpiter, a Mesa de Operações acerta quanto a fábrica recebe hoje. E leva a venda a um fundo que reúne investidores.",
+     "frases": [
+      {
+       "t": 111.29,
+       "fim": 115.56,
+       "texto": "Em Júpiter, a Mesa de Operações acerta quanto a fábrica recebe hoje."
+      },
+      {
+       "t": 116.01,
+       "fim": 118.87,
+       "texto": "E leva a venda a um fundo que reúne investidores."
+      }
+     ],
+     "palavras": [
+      111.29,
+      111.49,
+      112.09,
+      112.17,
+      112.47,
+      112.57,
+      113.17,
+      113.93,
+      114.17,
+      114.29,
+      114.79,
+      115.21,
+      116.03,
+      116.15,
+      116.43,
+      116.55,
+      116.89,
+      116.95,
+      117.15,
+      117.43,
+      117.61,
+      117.99
+     ]
+    },
+    {
+     "t": 119.51,
+     "fim": 122.1,
+     "texto": "O Grupo B4 liga a fábrica ao fundo.",
+     "frases": [
+      {
+       "t": 119.57,
+       "fim": 121.96,
+       "texto": "O Grupo B4 liga a fábrica ao fundo."
+      }
+     ],
+     "palavras": [
+      119.58,
+      119.7,
+      120.06,
+      120.78,
+      121.02,
+      121.14,
+      121.52,
+      121.7
+     ]
+    },
+    {
+     "t": 122.7,
+     "fim": 124.98,
+     "texto": "O fundo aprova e compra essa luz.",
+     "frases": [
+      {
+       "t": 122.76,
+       "fim": 124.85,
+       "texto": "O fundo aprova e compra essa luz."
+      }
+     ],
+     "palavras": [
+      122.78,
+      122.94,
+      123.2,
+      123.78,
+      123.92,
+      124.22,
+      124.5
+     ]
+    },
+    {
+     "t": 125.48,
+     "fim": 127.9,
+     "texto": "Paga menos que a nota, mas paga hoje.",
+     "frases": [
+      {
+       "t": 125.54,
+       "fim": 127.76,
+       "texto": "Paga menos que a nota, mas paga hoje."
+      }
+     ],
+     "palavras": [
+      125.54,
+      125.82,
+      126.14,
+      126.26,
+      126.34,
+      126.88,
+      127.12,
+      127.41
+     ]
+    },
+    {
+     "t": 128.5,
+     "fim": 131.15,
+     "texto": "Isso se chama antecipação de recebíveis.",
+     "frases": [
+      {
+       "t": 128.56,
+       "fim": 131.01,
+       "texto": "Isso se chama antecipação de recebíveis."
+      }
+     ],
+     "palavras": [
+      128.59,
+      128.85,
+      129.03,
+      129.29,
+      129.99,
+      130.11
+     ]
+    },
+    {
+     "t": 134.15,
+     "fim": 136.41,
+     "texto": "Na sexta, o salário sai em dia.",
+     "frases": [
+      {
+       "t": 134.21,
+       "fim": 136.27,
+       "texto": "Na sexta, o salário sai em dia."
+      }
+     ],
+     "palavras": [
+      134.22,
+      134.46,
+      135.02,
+      135.14,
+      135.64,
+      135.86,
+      136.03
+     ]
+    }
+   ]
+  },
+  {
+   "id": "entrega",
+   "inicio": 139.11,
+   "fim": 154.51,
+   "falas": [
+    {
+     "t": 140.11,
+     "fim": 143.82,
+     "texto": "Agora, quem espera é o fundo. O risco é o comprador não pagar.",
+     "frases": [
+      {
+       "t": 140.14,
+       "fim": 141.5,
+       "texto": "Agora, quem espera é o fundo."
+      },
+      {
+       "t": 141.89,
+       "fim": 143.68,
+       "texto": "O risco é o comprador não pagar."
+      }
+     ],
+     "palavras": [
+      140.14,
+      140.44,
+      140.64,
+      141.0,
+      141.04,
+      141.2,
+      141.9,
+      142.06,
+      142.48,
+      142.54,
+      142.64,
+      143.14,
+      143.3
+     ]
+    },
+    {
+     "t": 144.32,
+     "fim": 148.04,
+     "texto": "A mercadoria chegou, e a Checagem liga para ele. Tudo certo?",
+     "frases": [
+      {
+       "t": 144.38,
+       "fim": 147.18,
+       "texto": "A mercadoria chegou, e a Checagem liga para ele."
+      },
+      {
+       "t": 147.43,
+       "fim": 148.04,
+       "texto": "Tudo certo?"
+      }
+     ],
+     "palavras": [
+      144.41,
+      144.49,
+      145.11,
+      145.71,
+      145.79,
+      145.89,
+      146.45,
+      146.73,
+      146.97,
+      147.43,
+      147.74
+     ]
+    },
+    {
+     "t": 148.59,
+     "fim": 150.91,
+     "texto": "— Tudo certo. Dia noventa, eu pago ao fundo.",
+     "frases": [
+      {
+       "t": 148.59,
+       "fim": 149.2,
+       "texto": "— Tudo certo."
+      },
+      {
+       "t": 149.23,
+       "fim": 150.78,
+       "texto": "Dia noventa, eu pago ao fundo."
+      }
+     ],
+     "palavras": [
+      148.59,
+      148.87,
+      149.23,
+      149.41,
+      149.88,
+      150.04,
+      150.3,
+      150.48
+     ]
+    }
+   ]
+  },
+  {
+   "id": "monitoramento",
+   "inicio": 154.51,
+   "fim": 180.15,
+   "falas": [
+    {
+     "t": 155.91,
+     "fim": 157.53,
+     "texto": "São noventa dias de espera.",
+     "frases": [
+      {
+       "t": 155.95,
+       "fim": 157.39,
+       "texto": "São noventa dias de espera."
+      }
+     ],
+     "palavras": [
+      155.95,
+      156.11,
+      156.55,
+      156.81,
+      156.93
+     ]
+    },
+    {
+     "t": 158.13,
+     "fim": 160.26,
+     "texto": "E alguém precisa ficar de vigia.",
+     "frases": [
+      {
+       "t": 158.19,
+       "fim": 160.12,
+       "texto": "E alguém precisa ficar de vigia."
+      }
+     ],
+     "palavras": [
+      158.2,
+      158.32,
+      158.7,
+      159.2,
+      159.52,
+      159.66
+     ]
+    },
+    {
+     "t": 160.71,
+     "fim": 163.22,
+     "texto": "O Monitoramento acompanha todas as luzes.",
+     "frases": [
+      {
+       "t": 160.77,
+       "fim": 163.14,
+       "texto": "O Monitoramento acompanha todas as luzes."
+      }
+     ],
+     "palavras": [
+      160.77,
+      160.85,
+      161.59,
+      162.17,
+      162.51,
+      162.67
+     ]
+    },
+    {
+     "t": 163.92,
+     "fim": 164.86,
+     "texto": "Dia noventa.",
+     "frases": [
+      {
+       "t": 163.98,
+       "fim": 164.75,
+       "texto": "Dia noventa."
+      }
+     ],
+     "palavras": [
+      164.01,
+      164.21
+     ]
+    },
+    {
+     "t": 166.86,
+     "fim": 168.37,
+     "texto": "Uma delas não foi paga.",
+     "frases": [
+      {
+       "t": 166.92,
+       "fim": 168.23,
+       "texto": "Uma delas não foi paga."
+      }
+     ],
+     "palavras": [
+      166.97,
+      167.17,
+      167.49,
+      167.65,
+      167.9
+     ]
+    },
+    {
+     "t": 169.57,
+     "fim": 170.39,
+     "texto": "É a nossa.",
+     "frases": [
+      {
+       "t": 169.63,
+       "fim": 170.28,
+       "texto": "É a nossa."
+      }
+     ],
+     "palavras": [
+      169.67,
+      169.77,
+      169.87
+     ]
+    },
+    {
+     "t": 172.79,
+     "fim": 173.96,
+     "texto": "A Cobrança liga.",
+     "frases": [
+      {
+       "t": 172.85,
+       "fim": 173.82,
+       "texto": "A Cobrança liga."
+      }
+     ],
+     "palavras": [
+      172.89,
+      172.97,
+      173.53
+     ]
+    },
+    {
+     "t": 174.96,
+     "fim": 176.58,
+     "texto": "— Atrasei. Amanhã eu pago.",
+     "frases": [
+      {
+       "t": 174.99,
+       "fim": 175.5,
+       "texto": "— Atrasei."
+      },
+      {
+       "t": 175.8,
+       "fim": 176.58,
+       "texto": "Amanhã eu pago."
+      }
+     ],
+     "palavras": [
+      174.99,
+      175.84,
+      176.18,
+      176.32
+     ]
+    },
+    {
+     "t": 177.08,
+     "fim": 179.35,
+     "texto": "Se ele não pagar, entra a Recuperação.",
+     "frases": [
+      {
+       "t": 177.14,
+       "fim": 179.25,
+       "texto": "Se ele não pagar, entra a Recuperação."
+      }
+     ],
+     "palavras": [
+      177.21,
+      177.33,
+      177.49,
+      177.65,
+      178.27,
+      178.51,
+      178.59
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ri",
+   "inicio": 180.15,
+   "fim": 203.81,
+   "falas": [
+    {
+     "t": 181.05,
+     "fim": 182.47,
+     "texto": "Dia noventa e dois.",
+     "frases": [
+      {
+       "t": 181.11,
+       "fim": 182.33,
+       "texto": "Dia noventa e dois."
+      }
+     ],
+     "palavras": [
+      181.11,
+      181.35,
+      181.79,
+      181.89
+     ]
+    },
+    {
+     "t": 183.17,
+     "fim": 186.53,
+     "texto": "O comprador paga o valor cheio, direto para o fundo.",
+     "frases": [
+      {
+       "t": 183.23,
+       "fim": 186.39,
+       "texto": "O comprador paga o valor cheio, direto para o fundo."
+      }
+     ],
+     "palavras": [
+      183.23,
+      183.33,
+      183.93,
+      184.15,
+      184.23,
+      184.65,
+      185.39,
+      185.79,
+      185.95,
+      186.09
+     ]
+    },
+    {
+     "t": 189.53,
+     "fim": 190.57,
+     "texto": "Virou dinheiro.",
+     "frases": [
+      {
+       "t": 189.59,
+       "fim": 190.43,
+       "texto": "Virou dinheiro."
+      }
+     ],
+     "palavras": [
+      189.61,
+      189.97
+     ]
+    },
+    {
+     "t": 191.97,
+     "fim": 196.88,
+     "texto": "A diferença cobre custos e perdas. O que sobra é dos investidores.",
+     "frases": [
+      {
+       "t": 192.03,
+       "fim": 194.62,
+       "texto": "A diferença cobre custos e perdas."
+      },
+      {
+       "t": 194.95,
+       "fim": 196.74,
+       "texto": "O que sobra é dos investidores."
+      }
+     ],
+     "palavras": [
+      192.06,
+      192.16,
+      192.82,
+      193.26,
+      193.9,
+      194.04,
+      194.98,
+      195.04,
+      195.26,
+      195.6,
+      195.66,
+      195.86
+     ]
+    },
+    {
+     "t": 197.48,
+     "fim": 202.31,
+     "texto": "A Controladoria confere os números, e a Relação com Investidores atende a cada um.",
+     "frases": [
+      {
+       "t": 197.54,
+       "fim": 202.31,
+       "texto": "A Controladoria confere os números, e a Relação com Investidores atende a cada um."
+      }
+     ],
+     "palavras": [
+      197.57,
+      197.65,
+      198.43,
+      198.81,
+      198.95,
+      199.71,
+      199.81,
+      199.89,
+      200.41,
+      200.55,
+      201.35,
+      201.75,
+      201.85,
+      202.23
+     ]
+    }
+   ]
+  },
+  {
+   "id": "academia",
+   "inicio": 203.81,
+   "fim": 212.59,
+   "falas": [
+    {
+     "t": 204.91,
+     "fim": 210.59,
+     "texto": "Quem prepara a tripulação é a Academia B4. Sete cursos, um em cada satélite.",
+     "frases": [
+      {
+       "t": 204.92,
+       "fim": 207.78,
+       "texto": "Quem prepara a tripulação é a Academia B4."
+      },
+      {
+       "t": 208.17,
+       "fim": 210.43,
+       "texto": "Sete cursos, um em cada satélite."
+      }
+     ],
+     "palavras": [
+      204.92,
+      205.12,
+      205.54,
+      205.62,
+      206.43,
+      206.55,
+      206.63,
+      207.17,
+      208.25,
+      208.55,
+      209.23,
+      209.39,
+      209.51,
+      209.83
+     ]
+    }
+   ]
+  },
+  {
+   "id": "registro",
+   "inicio": 212.59,
+   "fim": 222.86,
+   "falas": [
+    {
+     "t": 213.39,
+     "fim": 216.41,
+     "texto": "Salário pago, fundo pago, travessia feita.",
+     "frases": [
+      {
+       "t": 213.43,
+       "fim": 216.27,
+       "texto": "Salário pago, fundo pago, travessia feita."
+      }
+     ],
+     "palavras": [
+      213.43,
+      213.89,
+      214.48,
+      214.82,
+      215.26,
+      215.9
+     ]
+    },
+    {
+     "t": 217.31,
+     "fim": 221.16,
+     "texto": "Há mais de vinte e cinco anos, o Grupo B4 faz essa travessia.",
+     "frases": [
+      {
+       "t": 217.37,
+       "fim": 221.16,
+       "texto": "Há mais de vinte e cinco anos, o Grupo B4 faz essa travessia."
+      }
+     ],
+     "palavras": [
+      217.41,
+      217.55,
+      217.85,
+      217.99,
+      218.23,
+      218.35,
+      218.72,
+      219.1,
+      219.2,
+      219.52,
+      220.2,
+      220.44,
+      220.68
+     ]
+    }
+   ]
+  },
+  {
+   "id": "livre",
+   "inicio": 222.86,
+   "fim": 233.28,
+   "falas": [
+    {
+     "t": 224.06,
+     "fim": 227.06,
+     "texto": "Outra luz acaba de chegar. Agora, o comando é seu.",
+     "frases": [
+      {
+       "t": 224.09,
+       "fim": 225.35,
+       "texto": "Outra luz acaba de chegar."
+      },
+      {
+       "t": 225.78,
+       "fim": 226.92,
+       "texto": "Agora, o comando é seu."
+      }
+     ],
+     "palavras": [
+      224.09,
+      224.35,
+      224.59,
+      224.87,
+      224.99,
+      225.82,
+      226.12,
+      226.2,
+      226.56,
+      226.72
+     ]
+    },
+    {
+     "t": 227.96,
+     "fim": 229.68,
+     "texto": "Por qual parada você começa?",
+     "frases": [
+      {
+       "t": 228.02,
+       "fim": 229.52,
+       "texto": "Por qual parada você começa?"
+      }
+     ],
+     "palavras": [
+      228.02,
+      228.16,
+      228.38,
+      228.78,
+      229.06
+     ]
+    }
+   ]
+  }
+ ]
+}

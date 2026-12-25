@@ -4,7 +4,7 @@ O Sol, os planetas e as luas do site são montados no Blender por script e expor
 seguindo a skill "Blender para site": material Principled BSDF com Image Texture, um GLB por corpo,
 malha em Meshopt e texturas em WebP.
 
-Resultado no site: `frontend/public/models/corpos/` (29 arquivos, 7,1 MB no total).
+Resultado no site: `frontend/public/models/corpos/` (37 arquivos, 10 MB no total) e `frontend/public/textures/alta/`, os mapas de 4096 x 2048 que a viagem usa de perto.
 O arquivo `sistema_solar_b4.blend` é gerado junto, com tudo organizado em coleções
 (Sol, Sol_Corte, Planetas, Luas) e as texturas empacotadas dentro dele.
 
@@ -31,11 +31,16 @@ blender -b -P montar_sistema_solar.py -- <pasta_texturas> <pasta_saida>
 | 2 | `montar_sistema_solar.py` | Monta os corpos no Blender, salva o `.blend` e exporta um GLB por corpo |
 | 3 | `otimizar_glb.sh` | glTF Transform: Meshopt na malha, WebP nas texturas; comprime também as sondas da NASA |
 | 4 | `recomprimir_alfa.mjs` | Recomprime as texturas com transparência (nuvens, anel de Saturno) |
+| 5 | `mapas_nasa.py` | Mapas de perto da viagem: cor e altura medidas por sondas, tiradas dos originais listados em [`fontes/ORIGEM.md`](fontes/ORIGEM.md) |
+| 6 | `trocar_texturas.py` | Põe esses mapas também dentro dos GLB da Lua, Marte, Mercúrio, Plutão e Terra |
+| 7 | `cor_de_tita.py` | Troca o falso colorido de Titã pela cor da névoa |
+| 8 | `aliviar_aurora.mjs` | Junta as peças da Aurora 7: de 222 para 11 desenhos por quadro, com o mesmo contorno |
+| 9 | `fotos_das_fichas.py` | As fotos das fichas, projetadas dos mesmos mapas |
 | extra | `render_previa.py` | Renderiza prévias no Cycles para conferir os corpos antes de ir para o site |
 
 ## De onde vem cada coisa
 
-- Sol, planetas, Lua e anel de Saturno: fotos do [Solar System Scope](https://www.solarsystemscope.com) (CC BY 4.0), em `frontend/public/textures/`.
+- Sol, planetas, Lua e anel de Saturno: fotos do [Solar System Scope](https://www.solarsystemscope.com) (CC BY 4.0), em `fontes/`: o site não as pede, então ficam fora da pasta pública.
 - Vênus: a camada de nuvens, que é o que se vê do espaço (`2k_venus_atmosphere.jpg`, também do Solar System Scope). O arquivo fica em `fontes/`, fora da pasta pública do site, com a origem anotada em [`fontes/ORIGEM.md`](fontes/ORIGEM.md).
 - Anéis finos de Júpiter, Urano e Netuno: cada planeta leva no GLB a peça `<Planeta>_Anel`, com os raios medidos de cada anel (tabela `ANEIS_FINOS` em `prep_texturas.py`, em km a partir do centro do planeta). Júpiter: halo e anel principal. Urano: os dez anéis estreitos, do 6 ao épsilon. Netuno: Galle, Le Verrier, Lassell, Arago e Adams.
 - Luas (Io, Europa, Ganimedes, Calisto, Titã, Encélado, Mimas, Reia, Titânia, Oberon, Miranda, Tritão, Caronte, Fobos, Deimos) e Plutão: mapas da NASA 3D Resources.
@@ -44,7 +49,11 @@ blender -b -P montar_sistema_solar.py -- <pasta_texturas> <pasta_saida>
 - Saturno: achatamento real dos polos e anéis do anel D ao anel A (1,11 a 2,33 raios).
 - Corte do Sol: núcleo até 0,25 do raio, zona radiativa até 0,70 e zona convectiva até a superfície.
 
-O que é derivado, e não medido: o relevo dos corpos rochosos e o brilho do oceano da Terra saem da própria foto;
+O que é medido: a altura de Lua, Marte, Mercúrio e Plutão, por altímetro ou par de fotos de sonda. No filme ela aparece
+exagerada (de 2,6 a 6,5 vezes), porque na proporção real não se notaria. O sul de Plutão nunca foi fotografado: ali o mapa
+repete o norte, escurecido.
+
+O que é derivado, e não medido: o relevo das outras luas e o brilho do oceano da Terra saem da própria foto;
 a textura das camadas internas do Sol é um desenho; o mapa antigo de Oberon tem uma faixa sem imagem,
 preenchida com a cor média do resto. Nos anéis finos, os raios são os medidos, mas a largura e o brilho são
 exagerados de propósito: os anéis estreitos de Urano e de Netuno têm de poucos km a cerca de 100 km de largura,
