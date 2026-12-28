@@ -1,175 +1,143 @@
-import React from "react";
-import { Search, Circle, Satellite, Sparkles, GraduationCap } from "lucide-react";
-import { Input } from "./input";
-import { ScrollArea } from "./scroll-area";
-import { Badge } from "./badge";
-import { useSolarSystemStore } from "../../store/solarSystemStore";
-import { cn } from "../../lib/utils";
-import { TIPO_PT, CAMPOS_DO_MODULO, casaBusca } from "../../lib/rotulos";
-import { corposDoGate } from "../../lib/esteira";
-import Esteira from "./Esteira";
-import { telaPequena } from "../../lib/tela";
+import React, { useEffect, useState } from 'react';
+import { Search } from 'lucide-react';
+import { Input } from './input';
+import { ScrollArea } from './scroll-area';
+import { useSolarSystemStore, findBySceneKey } from '../../store/solarSystemStore';
+import { cn } from '../../lib/utils';
+import { TIPO_PT, achado } from '../../lib/rotulos';
+import { telaPequena } from '../../lib/tela';
+import Esteira, { Etapa } from './Esteira';
 
-const typeIcons = {
-  sun: <Sparkles className="w-4 h-4" style={{ color: '#F3AE3E' }} />,
-  planet: <Circle className="w-4 h-4" style={{ color: '#B4B4B4' }} />,
-  satellite: <Satellite className="w-4 h-4" style={{ color: '#F3AE3E' }} />,
-  curso: <GraduationCap className="w-4 h-4" style={{ color: '#F3AE3E' }} />,
-  asteroid: <Circle className="w-4 h-4" style={{ color: '#B4B4B4' }} />
-};
+const PERGUNTAS = `${process.env.PUBLIC_URL || ''}/dados/perguntas.json`;
+const POR_VEZ = 12; // perguntas na tela: com uma palavra comum, seriam dezenas
 
-const typeBadgeStyle = {
-  sun: 'bg-[#F3AE3E]/15 text-[#F3AE3E] border-[#F3AE3E]/30',
-  planet: 'bg-[#B4B4B4]/15 text-[#B4B4B4] border-[#B4B4B4]/30',
-  satellite: 'bg-[#F3AE3E]/15 text-[#F3AE3E] border-[#F3AE3E]/30',
-  curso: 'bg-[#F3AE3E]/15 text-[#F3AE3E] border-[#F3AE3E]/30',
-  asteroid: 'bg-[#818181]/15 text-[#B4B4B4] border-[#818181]/30'
+// O que a busca lê de cada corpo. Campo que não é texto não casa nem derruba a busca (ver casaBusca)
+const textosDoCorpo = ({ name, type, description, customFields }) => {
+  const { moduleName, papel, ferramenta, curso } = customFields || {};
+  return [name, TIPO_PT[type], description, moduleName, papel, ferramenta, curso?.nome, curso?.pergunta, ...(Array.isArray(curso?.titulos) ? curso.titulos : [])];
 };
+const textosDaEtapa = ({ rotulo, nome, area, texto }) => [rotulo, nome, area, texto];
 
 export default function Sidebar() {
-  const {
-    sidebarOpen, searchQuery, setSearchQuery,
-    selectedObject, focarObjeto, toggleSidebar, objects, gateAtivo
-  } = useSolarSystemStore();
+  const { sidebarOpen, searchQuery, setSearchQuery, selectedObject, focarObjeto, toggleSidebar, closeInfoPopup, objects, esteira } = useSolarSystemStore();
+  const [perguntas, setPerguntas] = useState([]);
+  const busca = (searchQuery || '').trim();
+
+  // As perguntas dos cursos só são baixadas quando alguém busca. Sem elas, a busca segue com o resto
+  const faltam = Boolean(busca) && !perguntas.length;
+  useEffect(() => {
+    if (!faltam) return;
+    fetch(PERGUNTAS).then((r) => r.json()).then((porCurso) => setPerguntas(Object.entries(porCurso).flatMap(([curso, porCorpo]) => (
+      Object.entries(porCorpo).flatMap(([em, textos]) => textos.map((texto) => ({ texto, curso, em })))
+    )))).catch(() => {});
+  }, [faltam]);
+  // No celular, a ficha aberta cobriria metade da lista: quem abre a lista quer outra coisa
+  useEffect(() => { if (sidebarOpen && telaPequena()) closeInfoPopup(); }, [sidebarOpen, closeInfoPopup]);
+
+  if (!sidebarOpen) return null;
 
   // Clicar num item abre a ficha e leva a câmera até o corpo; no celular a gaveta fecha para a cena aparecer
-  const escolher = (obj) => {
+  const irPara = (obj) => {
     focarObjeto(obj);
     if (telaPequena()) toggleSidebar();
   };
-  const temModuloDeExemplo = objects.some((obj) => obj.customFields?.exemplo);
-
-  const groupedObjects = React.useMemo(() => {
-    const query = (searchQuery || '').trim();
-    // A busca olha o nome, o tipo, a descrição, o módulo e os textos do módulo (o que faz, gate da esteira, ligação com o FX)
-    const textosDe = (obj) => [
-      obj.name, obj.type, obj.description, obj.customFields?.moduleName, obj.customFields?.curso?.nome, obj.customFields?.curso?.pergunta,
-      ...CAMPOS_DO_MODULO.map(([campo]) => obj.customFields?.[campo]),
-    ];
-    // Com uma etapa da esteira escolhida, a lista fica só com os corpos que entram nela; a busca vale por cima
-    const daEtapa = gateAtivo ? corposDoGate(objects, gateAtivo) : objects;
-    const list = query
-      ? daEtapa.filter((obj) => textosDe(obj).some((texto) => casaBusca(texto, query)))
-      : daEtapa;
-    const groups = { sun: [], planet: [], satellite: [], curso: [], asteroid: [] };
-    list.forEach(obj => { if (groups[obj.type]) groups[obj.type].push(obj); });
-    return groups;
-  }, [objects, searchQuery, gateAtivo]);
-
-  if (!sidebarOpen) return null;
+  const corpos = busca ? objects.filter((obj) => achado(textosDoCorpo(obj), busca)) : objects;
+  const grupos = [['Planetas, luas e naves', corpos.filter(({ type }) => type !== 'curso')], ['Cursos da Academia', corpos.filter(({ type }) => type === 'curso')]];
+  const etapas = busca ? esteira.filter((etapa) => achado(textosDaEtapa(etapa), busca)) : [];
+  const respondidas = busca.length > 2 ? perguntas.filter(({ texto }) => achado([texto], busca)) : [];
+  const total = corpos.length + etapas.length + respondidas.length;
 
   return (
     <aside
       data-testid="sidebar"
+      aria-label="Lista"
+      tabIndex={-1}
       // No celular a gaveta fica por cima da barra de controles, que senão cobriria o fim da lista
-      className="fixed left-0 top-14 bottom-0 w-72 max-w-[85vw] glass-panel border-r border-border/30 z-50 md:z-40 animate-slide-in"
+      className="fixed left-0 top-14 bottom-0 w-72 max-w-[85vw] glass-panel rounded-none border-0 border-r border-border/30 z-50 outline-none animate-slide-in [@media(min-width:768px)_and_(min-height:500px)]:z-40"
     >
       <div className="flex flex-col h-full">
-        <div className="p-4 border-b border-border/30">
+        <div className="p-4 pb-3">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
             <Input
-              placeholder="Planeta, área, etapa ou curso"
-              aria-label="Buscar planeta, área, etapa ou curso"
+              type="search"
+              name="busca"
+              autoComplete="off"
+              placeholder="Área, curso, pergunta…"
+              aria-label="Buscar planeta, área, etapa, ferramenta, curso ou pergunta"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 bg-muted/50 border-border/50"
+              className="h-11 pl-9 bg-muted/50 border-border/50"
               data-testid="sidebar-search"
             />
           </div>
+          <p role="status" className={total ? 'sr-only' : 'mt-3 text-sm leading-relaxed'} data-testid="busca-status">
+            {busca && (total ? `${total} ${total === 1 ? 'resultado' : 'resultados'}` : `Nada encontrado para “${busca}”. Tente o nome de uma área, como Checagem, ou de um curso.`)}
+          </p>
         </div>
 
-        {/* O Radix embrulha o conteúdo num bloco "display: table", que cresce com o texto e anula as reticências:
-            como bloco comum, o nome comprido de um módulo encurta em vez de empurrar o selo para fora da lista */}
+        {/* O Radix embrulha o conteúdo num bloco "display: table", que cresce com o texto: como bloco comum, o nome comprido quebra a linha */}
         <ScrollArea className="flex-1 custom-scrollbar [&>[data-radix-scroll-area-viewport]>div]:!block">
-          <div className="p-4 space-y-6">
-            <Esteira />
-            {Object.values(groupedObjects).every((grupo) => !grupo.length) && searchQuery.trim() && (
-              <p role="status" className="text-sm" style={{ color: '#D6D5CF' }} data-testid="busca-vazia">Nada encontrado para “{searchQuery.trim()}”.</p>
+          <div className="space-y-5 px-4 pb-6">
+            {!busca && <div className="space-y-2"><Esteira esteira={esteira} objects={objects} irPara={irPara} /></div>}
+            {etapas.length > 0 && (
+              <Grupo titulo="Etapas e áreas de apoio">
+                {etapas.map((etapa) => <li key={etapa.id} className="px-3"><Etapa etapa={etapa} objects={objects} irPara={irPara} aberta={etapas.length < 3} /></li>)}
+              </Grupo>
             )}
-            {groupedObjects.sun.length > 0 && (
-              <ObjectGroup title="Estrela Central" objects={groupedObjects.sun} selectedObject={selectedObject} escolher={escolher} />
+            {grupos.map(([titulo, lista]) => lista.length > 0 && (
+              <Grupo key={titulo} titulo={titulo}>
+                {lista.map((obj) => <Item key={obj.id} objeto={obj} escolhido={selectedObject?.id === obj.id} onClick={() => irPara(obj)} />)}
+              </Grupo>
+            ))}
+            {respondidas.length > 0 && (
+              <Grupo titulo={`Perguntas dos cursos (${respondidas.length})`}>
+                {respondidas.slice(0, POR_VEZ).map(({ texto, curso, em }) => {
+                  const corpo = findBySceneKey(objects, em), doCurso = objects.find(({ id }) => id === curso);
+                  return corpo && (
+                    <li key={texto}>
+                      <button type="button" onClick={() => irPara(corpo)} data-testid="busca-pergunta" className="w-full rounded-md px-3 py-2 text-left hover:bg-muted/50">
+                        <span className="block text-sm">{texto}</span>
+                        <span className="block text-xs text-muted-foreground">{corpo.name}{doCurso && ` · curso ${doCurso.name}`}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+                {respondidas.length > POR_VEZ && <li className="px-3 py-2 text-xs text-muted-foreground">Escreva mais uma palavra para ver as outras.</li>}
+              </Grupo>
             )}
-            {groupedObjects.satellite.length > 0 && (
-              <ObjectGroup title={"Sat\u00e9lites"} objects={groupedObjects.satellite} selectedObject={selectedObject} escolher={escolher} />
-            )}
-            {groupedObjects.curso.length > 0 && (
-              <ObjectGroup title="Cursos da Academia" objects={groupedObjects.curso} selectedObject={selectedObject} escolher={escolher} />
-            )}
-            {groupedObjects.planet.length > 0 && (
-              <ObjectGroup title="Planetas" objects={groupedObjects.planet} selectedObject={selectedObject} escolher={escolher} />
+            {objects.some((obj) => obj.customFields?.exemplo) && (
+              <p className="text-xs text-muted-foreground" data-testid="aviso-modulos-exemplo">Nomes de módulo ilustrativos.</p>
             )}
           </div>
         </ScrollArea>
-
-        <div className="p-4 border-t border-border/30">
-          {temModuloDeExemplo && (
-            <p className="text-xs text-center mb-1" style={{ color: '#B4B4B4' }} data-testid="aviso-modulos-exemplo">
-              Nomes de módulo ilustrativos.
-            </p>
-          )}
-          <p className="text-sm text-center"><a href="https://www.b4.com.br" target="_blank" rel="noopener noreferrer" style={{ color: '#F3AE3E' }} className="inline-flex min-h-[40px] items-center hover:underline">Conheça o site do Grupo B4</a></p>
-          <p className="text-xs text-center" style={{ color: '#B4B4B4' }}>
-            Mapas e modelos: NASA, USGS e{' '}
-            <a href="https://www.solarsystemscope.com" target="_blank" rel="noopener noreferrer" style={{ color: '#F3AE3E' }} className="hover:underline">
-              Solar System Scope
-            </a>
-          </p>
-        </div>
       </div>
     </aside>
   );
 }
 
-function ObjectGroup({ title, objects, selectedObject, escolher }) {
+function Grupo({ titulo, children }) {
   return (
-    <div>
-      <h2 className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: '#B4B4B4' }}>
-        {title}
-      </h2>
-      <div className="space-y-1">
-        {objects.map(obj => (
-          <ObjectItem key={obj.id} object={obj} isSelected={selectedObject?.id === obj.id} onClick={() => escolher(obj)} />
-        ))}
-      </div>
-    </div>
+    <section>
+      <h2 className="mb-1 font-sans text-sm font-medium text-muted-foreground">{titulo}</h2>
+      <ul className="-mx-3">{children}</ul>
+    </section>
   );
 }
 
-function ObjectItem({ object, isSelected, onClick }) {
-  const indicatorColor = object.type === 'sun' ? '#F3AE3E' : '#B4B4B4';
-
+function Item({ objeto, escolhido, onClick }) {
   return (
-    <button
-      onClick={onClick}
-      aria-current={isSelected || undefined}
-      data-testid={`sidebar-item-${object.sceneKey || object.name}`}
-      className={cn(
-        "w-full min-h-[44px] flex items-center gap-3 p-2 rounded-lg transition-all duration-200",
-        "hover:bg-muted/50 group",
-        isSelected && "bg-[#F3AE3E]/10 border border-[#F3AE3E]/25"
-      )}
-    >
-      <div
-        className="w-3 h-3 rounded-full flex-shrink-0"
-        style={{ backgroundColor: indicatorColor, boxShadow: `0 0 8px ${indicatorColor}30` }}
-      />
-      <div className="flex-1 text-left min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-medium line-clamp-2" style={{ color: '#EDEDEA' }}>
-            {object.name}
-          </span>
-          {typeIcons[object.type]}
-        </div>
-        {object.customFields?.moduleName && (
-          <span className="text-xs line-clamp-2" style={{ color: '#B4B4B4' }}>
-            {object.customFields.moduleName}
-          </span>
-        )}
-      </div>
-      <Badge variant="outline" className={cn("text-xs flex-shrink-0", typeBadgeStyle[object.type])}>
-        {TIPO_PT[object.type] || object.type}
-      </Badge>
-    </button>
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-current={escolhido || undefined}
+        data-testid={`sidebar-item-${objeto.sceneKey || objeto.name}`}
+        className={cn('w-full min-h-[44px] rounded-md px-3 py-1.5 text-left transition-colors hover:bg-muted/50', escolhido && 'bg-[#F3AE3E]/15')}
+      >
+        <span className="block text-sm font-medium">{objeto.name}</span>
+        {objeto.customFields?.moduleName && <span className="block text-xs text-muted-foreground">{objeto.customFields.moduleName}</span>}
+      </button>
+    </li>
   );
 }

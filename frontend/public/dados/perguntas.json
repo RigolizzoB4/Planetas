@@ -1,0 +1,229 @@
+{
+ "curso-fidc": {
+  "Sun": [
+   "O que é um direito creditório?"
+  ],
+  "Jupiter": [
+   "O que é um FIDC?",
+   "Quem é o sacado?",
+   "O que é a cessão?",
+   "O que é risco de concentração, e como o fundo se defende dele?",
+   "Quarenta por cento em um comprador ou duzentos pequenos: que fundo aguenta mais?",
+   "O que quer dizer “multicedente e multissacado”?",
+   "O que é o deságio?",
+   "Por que gestor, custodiante e administrador são separados?",
+   "Qual é a diferença entre FIDC e factoring?",
+   "O que é o ativo e o que é o passivo de um FIDC?",
+   "Qual cota absorve as primeiras perdas?",
+   "Carteira de 100, com 20 de subordinada e 12 de perda: quem perde?",
+   "Por que quem origina costuma ficar com a cota subordinada?",
+   "Que norma rege os FIDCs?",
+   "O que a Resolução CVM 175 mudou nos FIDCs?",
+   "O fundo pode comprar crédito de parte relacionada a ele?",
+   "Como resumir o fundo em uma frase?",
+   "Qual é o papel do Grupo B4 no fundo?"
+  ],
+  "Titan": [
+   "O que é o contrato-mãe?",
+   "Por quais etapas a proposta passa antes de a empresa operar?",
+   "O Comitê aprovou, mas falta a conta no custodiante. A empresa opera?"
+  ],
+  "Uranus": [
+   "O cedente traz operações ruins e não honra a recompra. Que risco é esse?"
+  ],
+  "Venus": [
+   "Qual é a diferença entre recebível performado e não performado?"
+  ],
+  "Mars": [
+   "Por que fraude não é tratada como risco de crédito?",
+   "Em que momento da operação entra a Checagem?"
+  ],
+  "Neptune": [
+   "O comprador não paga no vencimento. O que acontece?"
+  ],
+  "Earth": [
+   "Em que ordem fazer os três primeiros cursos?"
+  ]
+ },
+ "curso-credito": {
+  "Mercury": [
+   "Cliente novo precisa de visita antes da proposta?"
+  ],
+  "Moon": [
+   "Quem decide a concessão de crédito no Grupo B4?",
+   "O que é a tranche?",
+   "Quando o Comitê de Crédito se reúne?",
+   "Qual é o quórum mínimo do Comitê?",
+   "Quem apresenta a proposta ao Comitê, e quem dá o parecer?",
+   "Onde fica registrada a decisão do Comitê?",
+   "O que exige um limite extraordinário?",
+   "Qual é o faturamento mínimo para ser cliente?",
+   "O limite é de quanto do faturamento médio mensal?",
+   "O cliente fatura R$ 5 milhões por mês. Qual é o limite máximo?",
+   "Quais são o prazo máximo dos títulos e o prazo médio da carteira?",
+   "Que setores são vetados?",
+   "Posto de gasolina pode ser cliente?",
+   "Quem move ação contra o Grupo pode ser cliente?",
+   "Depois de quanto tempo uma proposta recusada pode voltar?",
+   "A proposta ficou noventa dias aberta sem ir ao Comitê. O que acontece?",
+   "Quando o extralimite não é aceito?",
+   "Uma exposição de R$ 6,5 milhões: quem decide?",
+   "A partir de que valor a decisão sobe do Comitê ao Conselho?",
+   "Uma operação pequena está fora da política de crédito. O que acontece?",
+   "Operação de R$ 6 milhões com dúvida de lastro: o que fazer?",
+   "O que é proibição absoluta no crédito?"
+  ],
+  "Jupiter": [
+   "Qual é o limite padrão de concentração por comprador?",
+   "Até onde a Mesa pode aceitar concentração, e com que condição?",
+   "Concentração acima de 20% do limite exige o quê?",
+   "Um comprador com R$ 180 mil em um limite de R$ 1 milhão: como tratar?"
+  ]
+ },
+ "curso-etica": {
+  "Mercury": [
+   "Dá para pular uma etapa da proposta?"
+  ],
+  "Moon": [
+   "O que se espera de cada um contra a lavagem de dinheiro?"
+  ],
+  "Titan": [
+   "O que é conflito de interesses?",
+   "Usar para si uma decisão do Comitê antes da divulgação é o quê?",
+   "Concorrer com o Grupo B4 em atividade paralela é o quê?",
+   "O que fazer diante de um possível conflito de interesses?",
+   "Qual é o primeiro passo para saber se uma conduta é adequada?",
+   "E se a resposta a um dos três passos for “não”?",
+   "Para quem vale o Código de Ética?",
+   "O Código vale igual para todos os cargos?",
+   "Não conhecer o Código isenta alguém?",
+   "Quem supervisiona o Código de Ética?",
+   "De quanto em quanto tempo o Código é revisado?",
+   "O que mudou na versão de 2026 do Código?",
+   "Qual é a missão do Grupo B4?",
+   "Qual é um dos sete valores do Grupo B4?",
+   "Quais são os deveres de conduta no ambiente de trabalho?",
+   "O que o Código proíbe dentro da empresa?",
+   "O que é proibido na relação com fornecedores?",
+   "Por que preferir fornecedor com responsabilidade social?",
+   "Qual é a regra na relação com órgãos públicos?",
+   "Que práticas de responsabilidade social o Código cita?",
+   "Como comunicar uma suspeita de atividade ilegal dentro da empresa?",
+   "O relato no Canal de Ética pode ser anônimo?",
+   "O desvio de um superior também pode ser relatado?",
+   "Quem trata uma denúncia contra a Diretoria?",
+   "O que acontece com relato falso, de má-fé?",
+   "Quais são as penalidades por desvio do Código?"
+  ],
+  "Earth": [
+   "Qual é o dever do Grupo B4 com o desenvolvimento das pessoas?"
+  ]
+ },
+ "curso-conselho": {
+  "Moon": [
+   "Qual é um dos princípios da governança do Grupo B4?",
+   "Decidir sozinho, fora da alçada, e acertar: tem problema?",
+   "O que é a regra de materialidade?"
+  ],
+  "Titan": [
+   "O que faz quem tem conflito de interesses antes da votação?",
+   "O que é se abster em uma matéria?"
+  ],
+  "Earth": [
+   "Quem cuida da estratégia e das decisões relevantes do Grupo B4?",
+   "O que é transparência, nos princípios do IBGC?",
+   "O sigilo do conselheiro acaba com o mandato?",
+   "O que acontece com quem descumpre a política de governança?",
+   "Quanto dura o mandato no Conselho?",
+   "Quando o Conselho se reúne?",
+   "Com quanta antecedência a pauta do Conselho é enviada?",
+   "Que matérias exigem dois terços dos votos?",
+   "E se a votação do Conselho empatar?",
+   "O CEO vota em crédito e risco?",
+   "Um investimento de R$ 3,5 milhões, dentro do orçamento: quem aprova?",
+   "A partir de que valor o investimento sobe aos acionistas?",
+   "Contrato de vinte e quatro meses: quem aprova?",
+   "Contratar a empresa de um sócio: quem aprova?",
+   "Quem aprova a contratação de um cargo tático?",
+   "Desligar alguém da área de Crédito exige o quê?",
+   "Como o CEO presta contas ao Conselho?"
+  ]
+ },
+ "curso-checagem": {
+  "Venus": [
+   "Por que exigir o XML, e não o PDF da nota?",
+   "Nota de remessa em consignação é venda?",
+   "Nota de remessa para demonstração vale como venda?",
+   "O nome é igual, mas a raiz do CNPJ é outra. É o mesmo comprador?",
+   "O que a Checagem exige em um título de serviço?",
+   "Qual é a melhor prova pública de que a venda existe?",
+   "O que a duplicata escritural muda?",
+   "Que números do birô comparar com o título?",
+   "O cadastro está limpo, mas o título passa da maior fatura paga. O que é isso?",
+   "O que significa um perfil só com relações recentes?",
+   "Quantos sinais formam um padrão de fraude?"
+  ],
+  "Mars": [
+   "Alguém liga dizendo ser o financeiro do comprador. Isso vale?",
+   "Por que pedir que o comprador dite a nota, o valor e o vencimento?",
+   "Que resposta sobre a entrega é sinal de alerta?",
+   "Confirmação por WhatsApp vale?",
+   "Como confirmar por e-mail?",
+   "A resposta veio em sete minutos, de um domínio quase igual. O que fazer?",
+   "O cliente avisa que o financeiro do comprador mudou. O que fazer?",
+   "Qual é a pressão mais comum em um golpe?",
+   "Reconhecer a voz do contato basta?",
+   "O que os golpes reais têm em comum?",
+   "Por que o CNPJ clonado passa na consulta?",
+   "O que a Checagem entrega para quem decide?",
+   "Qual é a fonte de telefone mais confiável?",
+   "Que combinação de sócios é o alerta mais forte?",
+   "O que entrega o sacado cooperativo?",
+   "Pedido por um domínio quase igual ao oficial: o que concluir?",
+   "Como um bom cliente vira fraudador?",
+   "O comprador novo só tem o telefone que veio no borderô. Como classificar?",
+   "Como responder à pressão do Comercial?",
+   "Por que não devolver a suspeita ao Comercial?",
+   "O que registrar em uma confirmação?",
+   "O comprador reconhece um valor menor. O título opera?",
+   "Suspeita de fraude em um título: o que para?"
+  ],
+  "Uranus": [
+   "Como se mede a concentração por comprador?",
+   "O que é o padrão “escada”?",
+   "Vários títulos logo abaixo da alçada: o que isso sugere?",
+   "Compradores novos, todos confirmados pela planilha do cliente. O que fazer?"
+  ]
+ },
+ "curso-antifraude": {
+  "Venus": [
+   "O que um título precisa ter para o lastro ser reconhecido?",
+   "O que quer dizer o código 100 no XML da nota?",
+   "O XML é verdadeiro. Por que conferir valor e duplicata?",
+   "O que o conhecimento de transporte prova?",
+   "O cliente antigo promete os XMLs para depois. Dá para liberar?",
+   "O que é o golpe da dupla cessão?",
+   "O que impede vender o mesmo título a dois fundos?",
+   "Por que nunca guardar o certificado digital do cliente?",
+   "A empresa está ativa na Receita, mas com a inscrição estadual baixada. E agora?",
+   "O domínio do e-mail tem dez dias. Como ler isso?"
+  ],
+  "Mars": [
+   "Que comportamento é mais suspeito na ligação de confirmação?",
+   "Por que o telefone não pode vir do cedente?",
+   "Há dúvida de fraude em uma operação boa. O que fazer?",
+   "Nada reprova a operação, mas o jeito dela incomoda. O que fazer?",
+   "Como reconhecer um sacado fantasma?",
+   "O cedente e o sacado têm um sócio em comum. O que isso significa?",
+   "Por que o bom histórico não dispensa a checagem?",
+   "Só há o telefone que o cliente passou, e confirmaram tudo. Como registrar?",
+   "Por que uma confirmação falsa é pior que nenhuma?"
+  ],
+  "Uranus": [
+   "A nota foi cancelada depois da compra. O que aprender com isso?",
+   "O comprador registrou “desconhecimento da operação” na SEFAZ. E agora?",
+   "Dois CNPJs com a mesma raiz: como somar a exposição?",
+   "O volume dobra com cinco compradores novos. O que esse padrão sugere?"
+  ]
+ }
+}
