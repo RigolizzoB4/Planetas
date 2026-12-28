@@ -2,6 +2,7 @@
 // matéria que representa: o dourado vira manta térmica amassada, o azulado vira célula solar com a malha de contatos, o
 // cinza vira metal pintado e usado. Todos refletem o mesmo estúdio, virado para o Sol de onde a peça estiver.
 import * as THREE from 'three';
+import { Pass } from 'three/examples/jsm/postprocessing/Pass';
 
 // O grão do filme, no último passo da imagem: quebra os degraus de 8 bits no preto do espaço. Na exploração vale 0
 export const grao = { uGrao: { value: 0 }, uQuadro: { value: 0 } };
@@ -11,6 +12,46 @@ export function comGrao(saida) {
     .replace('void main() {', 'uniform float uGrao, uQuadro; float sorte(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }\nvoid main() {')
     .replace(/\}\s*$/, 'vec2 onde = gl_FragCoord.xy + mod(uQuadro * vec2(37.0, 71.0), vec2(911.0, 733.0)); gl_FragColor.rgb += uGrao * (sorte(onde) + sorte(onde + 19.7) - 1.0);\n}');
   return saida;
+}
+
+// A cor do filme: vinheta, sombras (uLift), gama e ganho. No mesmo passo que leva a imagem à tela, é um desenho de tela cheia a menos por quadro
+export function comFiltro(saida, filtro) {
+  Object.assign(saida.uniforms, filtro);
+  saida.material.fragmentShader = saida.material.fragmentShader
+    .replace('void main() {', 'uniform vec3 uLift, uGain; uniform float uGamma;\nvoid main() {')
+    .replace('gl_FragColor = texture2D( tDiffuse, vUv );', `gl_FragColor = texture2D( tDiffuse, vUv );
+      gl_FragColor.rgb = pow(max(gl_FragColor.rgb + uLift, 0.0), vec3(uGamma)) * uGain * mix(1.0, 0.65, smoothstep(0.2, 1.0, distance(vUv, vec2(0.5))));`);
+  return saida;
+}
+
+// Num mundo (./mundos), o lado escuro de um planeta termina num céu claro que só é pintado depois: na cena, os dois são pretos, e o SMAA não veria a beira. Ela está no alfa
+export function verAlfa(smaa) {
+  smaa.materialEdges.fragmentShader = smaa.materialEdges.fragmentShader.replace(/texture2D\( colorTex, ([^)]+?) \)\.rgb/g, 'comAlfa( texture2D( colorTex, $1 ) )')
+    .replace('vec4 SMAAColorEdgeDetectionPS', 'vec3 comAlfa(vec4 c) { return c.rgb + c.a; }\n vec4 SMAAColorEdgeDetectionPS');
+  return smaa;
+}
+
+// No filme, a cena é desenhada com quatro amostras por ponto, e o SMAA cuida do que sobra: a beira de um planeta claro no preto não vira escada. As
+// amostras só servem à cena. O passe que sai daqui entra logo depois dela e, dele em diante, o alvo volta a guardar um valor por ponto: o brilho e a cor
+// gravavam quatro iguais, 8 dos 20 ms de um quadro numa placa Intel integrada. O three escolhe o que usar pelo valor de samples, a cada passe; e, ao juntar
+// as amostras, juntaria também as da profundidade, que ninguém lê depois
+export function criarAmostras(renderer, alvo) {
+  const passe = new Pass();
+  let quantas = 0;
+  passe.needsSwap = false;
+  passe.render = () => { alvo.samples = 0; };
+  return {
+    passe,
+    ligadas: () => quantas > 0,
+    ligar(sim) { if ((quantas > 0) === sim) return; quantas = sim ? 4 : 0; alvo.dispose(); }, // refeito, com ou sem elas, no próximo quadro
+    comecarQuadro() { alvo.samples = quantas; if (quantas) renderer.properties.get(alvo).__ignoreDepthValues = true; },
+    // A cabine é desenhada por cima da cena, em outro passe: as amostras são juntadas uma vez só, depois dela. O three as junta no fim de cada desenho se samples não for 0
+    juntarDepoisDe(outro, cena) {
+      const desenhar = outro.render.bind(outro);
+      cena.onBeforeRender = () => { if (outro.enabled && renderer.getRenderTarget() === alvo) alvo.samples = 0; };
+      outro.render = (...a) => { alvo.samples = quantas; desenhar(...a); };
+    }
+  };
 }
 
 // O estúdio, com a luz principal no +x: branca e dura; por trás, a contraluz quente; por baixo, o que o planeta devolve

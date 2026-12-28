@@ -1,148 +1,69 @@
-import React from 'react';
-import {
-  Play, Pause, SkipBack, SkipForward,
-  Eye, EyeOff, Layers, Grid3X3, Box,
-  RotateCcw, Globe, Sun, Target, Orbit, ScanEye
-} from 'lucide-react';
-import { Button } from './button';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip';
+import React, { useEffect, useState } from 'react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Ellipsis, Minus, Pause, Play, Plus, Tag } from 'lucide-react';
 import { useSolarSystemStore } from '../../store/solarSystemStore';
 import { cn } from '../../lib/utils';
-import { PRESET_PT } from '../../lib/rotulos';
+import { fazerGesto, GESTOS } from '../../lib/gestos';
 
-const presetIcons = {
-  'Overview': Globe,
-  'Sun Focus': Sun,
-  'Earth Focus': Target,
-  'Satellite Ring': Orbit,
-  'Top View': ScanEye,
-  'Olho de Deus': Eye
-};
-const cameraPresets = Object.keys(presetIcons);
+const LIGADO = 'bg-[#F3AE3E]/15 text-[#F3AE3E]', FOCO = 'transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FFE08F]';
 
-// De meio em meio: do piso (0,1) a subida volta para 0,5, e não para 0,6
-const passoAcima = (v) => Math.floor(v * 2 + 1.01) / 2;
-const passoAbaixo = (v) => Math.ceil(v * 2 - 1.01) / 2;
+// O nome fica sempre à vista, embaixo do desenho: no toque não existe "apontar"
+function Comando({ Icone, ligado, children, ...resto }) {
+  return (
+    <button type="button" aria-pressed={ligado} className={cn('flex min-h-[52px] min-w-[62px] flex-col items-center justify-center gap-1 rounded-md px-1.5 text-xs leading-none', FOCO, 'aria-expanded:bg-white/10', ligado && LIGADO)} {...resto}>
+      <Icone className="h-5 w-5" aria-hidden="true" />{children}
+    </button>
+  );
+}
+const Opcao = ({ ligado, children, ...resto }) => (
+  <button type="button" aria-pressed={ligado} className={cn('min-h-[44px] rounded-md px-3 text-sm', FOCO, ligado && LIGADO)} {...resto}>{children}</button>
+);
+
+const GIROS = [['esquerda', 'Girar para a esquerda', ArrowLeft], ['direita', 'Girar para a direita', ArrowRight], ['cima', 'Ver mais de cima', ArrowUp], ['baixo', 'Ver mais de baixo', ArrowDown]];
 
 export default function ControlsPanel() {
   const {
-    timeSpeed, setTimeSpeed, isPaused, togglePause,
-    viewMode, setViewMode, showOrbits, toggleOrbits,
-    showLabels, toggleLabels, showCrossSectionSun, toggleCrossSectionSun,
-    cameraPreset, setCameraPreset, sidebarOpen, infoPopupOpen
+    isPaused, togglePause, showLabels, toggleLabels, showOrbits, toggleOrbits, showCrossSectionSun, toggleCrossSectionSun,
+    cameraPreset, setCameraPreset, sidebarOpen, infoPopupOpen, selectedObject, closeInfoPopup, sem3D
   } = useSolarSystemStore();
+  const [mais, setMais] = useState(false);
+  // Abrir uma ficha leva a câmera até o corpo, e fechar não a traz de volta: quem traz é o "Ver o sistema inteiro"
+  const [perto, setPerto] = useState(false);
+  useEffect(() => { if (selectedObject) { setPerto(true); setMais(false); } }, [selectedObject]);
+  if (sem3D) return null; // não há cena para comandar
 
+  const verTudo = () => { setCameraPreset('Overview'); closeInfoPopup(); setPerto(false); };
+  const deCima = cameraPreset === 'Top View';
+  // No celular, em pé ou deitado, a ficha aberta ocupa o lugar da barra. Com a lista aberta em tela larga, tudo se centra no que sobra
   return (
-    <TooltipProvider delayDuration={300}>
-      {/* Em tela estreita a barra quebra em duas linhas (tempo e vista em cima, câmeras embaixo) em vez de sair da tela */}
-      {/* Com a lista aberta, ela se centra no espaço que sobra; no celular, a ficha aberta ocupa o lugar dela */}
-      <div className={cn('fixed bottom-10 sm:bottom-6 -translate-x-1/2 z-40 w-max left-1/2 max-w-[calc(100vw-1rem)]', sidebarOpen && 'md:left-[calc(50%+9rem)] md:max-w-[calc(100vw-19rem)]', infoPopupOpen && 'max-sm:hidden', infoPopupOpen && sidebarOpen && '[@media(max-height:560px)]:hidden')} data-testid="controls-panel">
-        <div className="glass-panel p-2 sm:p-3 flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-4 gap-y-2">
-          {/* Time Controls */}
-          <div className="flex items-center gap-1 sm:gap-2 sm:pr-4 sm:border-r border-border/30">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" onClick={() => setTimeSpeed(Math.max(0.1, passoAbaixo(timeSpeed)))} className="control-btn w-10 h-10" data-testid="speed-down" aria-label="Diminuir velocidade">
-                  <SkipBack className="w-4 h-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Diminuir velocidade</TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" onClick={togglePause} className={cn("control-btn w-10 h-10", isPaused && "active")} data-testid="play-pause" aria-label={isPaused ? 'Reproduzir' : 'Pausar'}>
-                  {isPaused ? <Play className="w-5 h-5" /> : <Pause className="w-5 h-5" />}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{isPaused ? 'Reproduzir' : 'Pausar'}</TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" onClick={() => setTimeSpeed(Math.min(5, passoAcima(timeSpeed)))} className="control-btn w-10 h-10" data-testid="speed-up" aria-label="Aumentar velocidade">
-                  <SkipForward className="w-4 h-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Aumentar velocidade</TooltipContent>
-            </Tooltip>
-
-            <div className="flex flex-col items-center gap-1 ml-2">
-              <span className="hidden sm:inline text-xs" style={{ color: '#B4B4B4' }}>Velocidade</span>
-              <span className="text-sm font-mono" style={{ color: '#F3AE3E' }} data-testid="speed-display">{timeSpeed.toFixed(1)}x</span>
-            </div>
+    <>
+      {perto && (
+        <button type="button" onClick={verTudo} data-testid="ver-tudo" className={cn('glass-panel fixed left-2 top-16 z-40 flex min-h-[44px] items-center gap-2 px-3 text-sm sm:left-4', FOCO, sidebarOpen && '[@media(min-width:768px)_and_(min-height:500px)]:left-[19rem]')}>
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />Ver o sistema inteiro
+        </button>
+      )}
+      <div
+        data-testid="controls-panel"
+        onKeyDown={(e) => { if (e.key === 'Escape' && mais) { e.stopPropagation(); setMais(false); } }}
+        className={cn('fixed bottom-9 left-1/2 flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-col items-center gap-2', mais ? 'z-[55]' : 'z-40', sidebarOpen && '[@media(min-width:768px)_and_(min-height:500px)]:left-[calc(50%+9rem)]', infoPopupOpen && 'max-sm:hidden [@media(max-height:500px)]:hidden')}
+      >
+        {mais && (
+          <div id="mais-comandos" data-testid="mais-comandos" className="glass-panel flex max-w-full flex-wrap items-center justify-center gap-1 p-2">
+            {GIROS.map(([lado, nome, Icone]) => (
+              <Opcao key={lado} onClick={() => fazerGesto(GESTOS[lado])} aria-label={nome} title={nome} data-testid={`girar-${lado}`}><Icone className="h-5 w-5" aria-hidden="true" /></Opcao>
+            ))}
+            <Opcao ligado={deCima} onClick={() => setCameraPreset(deCima ? 'Overview' : 'Top View')} data-testid="vista-de-cima">Vista de cima</Opcao>
+            <Opcao ligado={showOrbits} onClick={toggleOrbits} data-testid="toggle-orbits">Órbitas</Opcao>
+            <Opcao ligado={showCrossSectionSun} onClick={toggleCrossSectionSun} data-testid="cross-section">Corte do Sol</Opcao>
           </div>
-
-          {/* View Controls */}
-          <div className="flex items-center gap-1 sm:gap-2 sm:pr-4 sm:border-r border-border/30">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" onClick={() => setViewMode(viewMode === '3D' ? '2D' : '3D')} className={cn("control-btn w-10 h-10", viewMode === '2D' && "active")} data-testid="view-mode" aria-label={`Modo ${viewMode === '3D' ? '2D' : '3D'}`}>
-                  {viewMode === '3D' ? <Box className="w-4 h-4" /> : <Grid3X3 className="w-4 h-4" />}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Modo {viewMode === '3D' ? '2D' : '3D'}</TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" onClick={toggleOrbits} className={cn("control-btn w-10 h-10", showOrbits && "active")} data-testid="toggle-orbits" aria-label={`${showOrbits ? 'Ocultar' : 'Mostrar'} Órbitas`}>
-                  <RotateCcw className="w-4 h-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{showOrbits ? 'Ocultar' : 'Mostrar'} Órbitas</TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" onClick={toggleLabels} className={cn("control-btn w-10 h-10", showLabels && "active")} data-testid="toggle-labels" aria-label={`${showLabels ? 'Ocultar' : 'Mostrar'} Rótulos`}>
-                  {showLabels ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{showLabels ? 'Ocultar' : 'Mostrar'} Rótulos</TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" onClick={toggleCrossSectionSun} className={cn("control-btn w-10 h-10", showCrossSectionSun && "active")} aria-pressed={showCrossSectionSun} data-testid="cross-section" aria-label="Corte do Sol">
-                  <Layers className="w-4 h-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Corte do Sol</TooltipContent>
-            </Tooltip>
-          </div>
-
-          {/* Camera Presets - Lucide icons, no emoji */}
-          <div className="flex items-center gap-1">
-            {cameraPresets.map((preset) => {
-              const Icon = presetIcons[preset];
-              return (
-                <Tooltip key={preset}>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setCameraPreset(preset)}
-                      data-testid={`preset-${preset.toLowerCase().replace(/\s/g, '-')}`}
-                      aria-label={PRESET_PT[preset]}
-                      aria-pressed={cameraPreset === preset}
-                      className={cn(
-                        "w-10 h-10 rounded-lg transition-all",
-                        cameraPreset === preset
-                          ? "bg-[#F3AE3E] text-[#05070B]"
-                          : "text-[#B4B4B4] hover:text-[#EDEDEA]"
-                      )}
-                    >
-                      <Icon className="w-4 h-4" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{PRESET_PT[preset]}</TooltipContent>
-                </Tooltip>
-              );
-            })}
-          </div>
+        )}
+        <div role="group" aria-label="Comandos da cena" className="glass-panel flex gap-0.5 p-1.5">
+          <Comando Icone={isPaused ? Play : Pause} onClick={togglePause} data-testid="play-pause">{isPaused ? 'Continuar' : 'Pausar'}</Comando>
+          <Comando Icone={Tag} ligado={showLabels} onClick={toggleLabels} data-testid="toggle-labels">Nomes</Comando>
+          <Comando Icone={Plus} onClick={() => fazerGesto(GESTOS.perto)} data-testid="aproximar">Aproximar</Comando>
+          <Comando Icone={Minus} onClick={() => fazerGesto(GESTOS.longe)} data-testid="afastar">Afastar</Comando>
+          <Comando Icone={Ellipsis} aria-expanded={mais} aria-controls={mais ? 'mais-comandos' : undefined} onClick={() => setMais(!mais)} data-testid="mais">Mais</Comando>
         </div>
       </div>
-    </TooltipProvider>
+    </>
   );
 }

@@ -5,139 +5,228 @@
 //   fora    um corpo visto de fora. cam: [ângulo até o Sol, altura, distância] em graus e raios do corpo; centro: onde o
 //           corpo fica na tela (ou, com mira: [longitude, latitude], onde fica esse ponto dele); nave: [x, y, distância
 //           da câmera] e tam, a altura dela no quadro; deitado: o alto do quadro é o céu daquele lugar, e não o norte; emPe: outro centro ou outro caminho, para a tela de celular
-//   sonda   de perto do satélite do curso, com o corpo atrás. poe: em que ângulo da órbita ele está; cam: [volta, altura, distância]
+//   sonda   de perto do satélite de um curso, com o corpo atrás. poe: em que ângulo da órbita ele está; cam: [volta, altura, distância]
+//   chegada num mundo novo, o planeta na frente do letreiro dele (../mundos e passagens.js); nave: o caminho dela no cartaz
 //   trilho  a chegada até a porta: quem conduz é voo.js
-//   chao    o que foi pintado (fabrica.js): a fábrica, em 'partida', 'visita', 'dinheiro' e 'folha'; e a doca do comprador, em 'doca', 'liga', 'espera', 'cobra' e 'paga'
+//   chao    o que foi pintado (fabrica.js): a fábrica, o contrato na tela, as notas, a estrada, a doca do comprador e a mesa das provas; cada nome é uma cena de lá
 //   leva    o instante em que o dinheiro, vindo da direita, entra no corpo do plano
-//   falsa   uma segunda luz, igual à nossa; de fora, o caminho dela no quadro: { tela: [de, até], emPe, tam } em [x, y, distância], como o da nave
 //   comandante  de fora da nave, de frente para ele, com o Sol atrás. cam e mira: [para longe do Sol, para a direita, altura], a partir da nave; emPe: os mesmos dois, com o Sol acima dele
-//   tela    o desenho que ocupa a tela do meio da cabine (telas.js): 'liga' ou 'ganho'
-//   prazo   de perto da tela da direita, a dos dias que faltam
+//   prazo   de perto de uma das telas dos lados: a dos dias que faltam, à direita, ou o mapa da rota, à esquerda; painel: de perto da do meio, onde acende o que a voz conta
+//   anda    [quando, quanto dura]: a câmera espera parada e só então se move; sem ele, ela anda devagar o plano inteiro
+//   sistema o Sol e todos os planetas, com as órbitas
+//   quadro  de que lado da tela fica o quadro que a Dora comenta (ui/Quadro.jsx): 'e' ou 'd'. O corpo passa do outro lado; em pé, embaixo dele
 //   semLuas sem as luas do corpo no quadro (as de Urano só têm mapa de metade: a sonda que passou por lá viu o sul delas)
-//   ceu     quanto o céu gira para este plano, em radianos: a Via Láctea atrás de um quadro que seria só preto
+//   ceu     quanto o céu gira para este plano, em radianos: a Via Láctea atrás de um quadro que seria só preto; soCeu: nada além dela
 //   foto    o instante que representa o plano para quem pediu menos movimento
 // Na tela, 1 é meia altura do quadro, a partir do centro. Os números vão do começo ao fim do plano, sempre em movimento.
 // Eixo: na ida, a nave anda da esquerda para a direita; na volta, ao contrário.
 import * as THREE from 'three';
-import { CAPITULOS, INICIO, TOTAL, capituloEm } from './capitulos';
+import { CAPITULOS, INICIO, TOTAL, capituloEm, falaDe, palavra } from './capitulos';
 import { DESCE, ABERTURA } from './voo';
 
+export { palavra };
 const { lerp, degToRad, radToDeg, smootherstep, smoothstep, clamp } = THREE.MathUtils;
 const CIMA = new THREE.Vector3(0, 1, 0);
 const vista = new THREE.Matrix4();
-const falaDe = (id, n) => CAPITULOS.find((c) => c.id === id).falas[n];
 const corte = (id, n) => falaDe(id, n).t - 0.3; // a imagem chega um pouco antes da voz
 const naFrase = (id, n, k) => falaDe(id, n).frases[k].t - 0.1; // dentro de uma fala, o corte cai na virada da frase: a legenda não muda de lugar no meio dela
 
-// O instante em que uma palavra começa, medido no som por gerar_audio.py
-export function palavra(id, n, trecho) {
-  const { texto, palavras } = falaDe(id, n), dito = texto.replace(/^— /, '');
-  return palavras[dito.slice(0, Math.max(dito.indexOf(trecho), 0)).split(' ').length - 1];
-}
-export const SALARIOS = palavra('prologo', 1, 'salários'); // "os salários vencem na sexta": a luz sai da fábrica
-export const CONFERE = palavra('checagem', 1, 'confere') + 0.15, FALSA = palavra('checagem', 2, 'nunca'); // "a Checagem confere": a nossa ganha o visto, e a outra, igual a ela, perde a cor; em "nunca existiu", ela se apaga
-export const DIVIDE = palavra('mesa', 2, 'compra') + 0.15; // "o fundo compra essa luz": o dinheiro dele sai de Júpiter
-export const DINHEIRO = falaDe('mesa', 5).t; // "na sexta, o salário sai em dia"
+export const SALARIOS = palavra('prologo', 1, 'salários'); // "os salários vencem em quinze": as três luzes saem da fábrica
+export const APROVADA = palavra('credito', 2, 'aprovou'); // depois da espera pelo Comitê
+export const NEGOU = falaDe('verdade', 1).t + 0.25, FALSA = palavra('verdade', 2, 'Falsa'); // "nunca compramos": a falsa perde a cor; em "falsa", ela se apaga
+export const DIVIDE = palavra('fundo', 1, 'compra') + 0.15; // "o fundo compra as duas luzes": o dinheiro dele sai de Júpiter
+export const DINHEIRO = falaDe('fundo', 2).t; // "dia quinze: o salário sai"
 export const TOQUE = DINHEIRO - 0.35; // antes da voz, a luz toca o telhado: a frase já é dita com o galpão aceso
-export const CHEGOU = falaDe('entrega', 1).t - 0.12, LIGA = palavra('entrega', 1, 'liga'); // "a mercadoria chegou": a doca do comprador acende; "a Checagem liga": o celular dele toca
-export const APROVADA = falaDe('credito', 3).t; // depois da espera pelo comitê, "fábrica aprovada"
-export const VENCE = falaDe('monitoramento', 3).t, DIA_92 = falaDe('ri', 0).t; // "dia noventa": o comprador não paga; "dia noventa e dois"
-export const ATRASO = falaDe('monitoramento', 4).t, NOSSA = falaDe('monitoramento', 5).t; // "uma delas não foi paga": a cabine perde a luz; "é a nossa": tudo fica vermelho
-export const COBRA = falaDe('monitoramento', 6).t - 0.15, ATENDE = falaDe('monitoramento', 7).t - 0.35; // "a Cobrança liga": o celular do comprador toca de novo; e ele atende
-export const PAGOU = palavra('ri', 1, 'paga'), NO_FUNDO = falaDe('ri', 1).fim + 0.35; // "o comprador paga": o celular dele avisa, e o dinheiro sai, direto para Júpiter, de onde o fundo tinha adiantado
+export const PRIMEIRA = palavra('entrega', 0, 'liga'), LIGA = palavra('entrega', 2, 'liga'), RESPONDE = falaDe('entrega', 3).t - 0.2, CHEGOU = falaDe('entrega', 3).frases[1].t - 0.15; // a Checagem liga de novo, o comprador atende, e a doca acende na mercadoria
+export const ASSINA = palavra('contrato', 0, 'assina o'), SELA = palavra('contrato', 0, 'na tela'); // a assinatura corre na tela, e o selo a confirma
+export const TRAVA = palavra('verdade', 2, 'trava'), LIBERA = palavra('mesa', 1, 'libera'); // "tudo trava": a luz da nave cai pela metade, e só volta quando a Diretoria libera
+export const PROVAS = [palavra('cobranca', 3, 'contrato'), palavra('cobranca', 3, 'XML'), palavra('cobranca', 3, 'canhoto'), palavra('cobranca', 3, 'voz')]; // cada prova ganha a luz dela, na mesa
+export const GRAVACAO = [falaDe('cobranca', 4).t, falaDe('cobranca', 4).fim], EU_PAGO = falaDe('cobranca', 5).frases[1].t; // a voz dele, gravada; e, depois do silêncio, a decisão
+export const NO_REGISTRO = [palavra('registro', 0, 'paga'), palavra('registro', 0, 'maior'), palavra('registro', 0, 'falsa')]; // ao amanhecer: as duas pagas descem em ouro, e a falsa some no céu
+export const FALHAS = [palavra('credito', 3, 'falsa'), palavra('checagem', 0, 'terceira')], GARANTE = palavra('comercial', 2, 'Garante'); // quem assiste vê antes da nave: a terceira luz falha de leve
+export const falha = (t, ...quando) => (quando.some((q) => t > q && t < q + 0.10) ? 0.15 : 1); // o piscar dela: um décimo de segundo
+export const VENCE = falaDe('atraso', 0).t, UMA_PAGA = palavra('atraso', 1, 'paga'); // "dia noventa"; e a luz menor vira dinheiro
+export const ATRASO = falaDe('atraso', 2).t, NOSSA = falaDe('atraso', 3).t; // "o Sino toca": a cabine perde a luz; "falta a maior": tudo fica vermelho
+export const COBRA = palavra('cobranca', 1, 'A Cobrança') - 0.1, ATENDE = falaDe('cobranca', 2).t - 0.35; // a Cobrança liga: o celular do comprador toca; e ele atende
+export const DIA_92 = falaDe('ri', 0).t, PAGOU = palavra('ri', 1, 'paga'), NO_FUNDO = falaDe('ri', 1).fim + 0.35; // o celular dele avisa, e o dinheiro sai, direto para Júpiter, de onde o fundo tinha adiantado
 export const PASSA = falaDe('ri', 2).t - 1.35, APAGA = falaDe('ri', 2).fim + 0.35; // sem voz, na nave, o vermelho acaba: a venda virou dinheiro. Cumprida, ela se apaga
+export const OFERECE = falaDe('livre', 0).frases.at(-1).t - 0.2; // "agora, quem confere é você": só aqui, no fim, entram os cursos
 export const FABRICA = [-49.6, -21.9]; // longitude e latitude. É um exemplo: um ponto qualquer do interior paulista
 
 const CADEIRA = { fov: 60, frente: 0, alto: 0, lado: 0, olha: -6.7, vira: 0 };
-const VIDRO = { ...CADEIRA, fov: 52, frente: 0.55, olha: -2.6 }; // perto da janela: o planeta manda, a luz da carga fica embaixo dele e a legenda, embaixo da luz
-const PAINEL = { ...CADEIRA, fov: 27, frente: 0.05, alto: 0.02, olha: -19.6 };
+const VIDRO = { ...CADEIRA, fov: 52, frente: 0.55, olha: -2.6 }; // perto da janela: o planeta manda, as luzes da carga ficam embaixo dele e a legenda, embaixo delas
+const NO_BERCO = { ...CADEIRA, fov: 27, frente: 0.55, olha: -7.4 }; // as luzes no berço, de perto
 const NO_PRAZO = { fov: 25, frente: 0.45, alto: -0.10, lado: 0.50, olha: -26, vira: -3.9 }; // a tela da direita, de frente e de perto: os dias que faltam
-const DA_ESQUERDA = { fov: 45, frente: 0.30, alto: 0.12, lado: -0.46, olha: -24.5, vira: -40 }; // de lado, por cima da luz; a tela do meio vai para a esquerda e deixa a direita para os cursos
-const DA_DIREITA = { fov: 45, frente: 0.30, alto: 0.12, lado: 0.46, olha: -24.5, vira: 14 };
+const NO_PAINEL = { ...CADEIRA, fov: 27, frente: 0.45, alto: -0.10, olha: -25.6 }; // a tela do meio, de perto: o que acende com a voz
 const DE_FRENTE = { fov: 32, frente: 2.02, alto: 0.02, lado: 0.26, olha: -5.6, vira: 172 }; // do lado de fora do vidro, para o comandante
 const mais = (base, ...ajustes) => ajustes.map((a) => ({ ...base, ...a }));
-const SETE = falaDe('academia', 0).t + 0.9, UM_SATELITE = (INICIO.registro - 0.4 - SETE) / 3; // os três satélites da Terra, um a um, cada qual com o curso dele aceso na lista
-
 const PINTADA = { cam: [[-140, -30, 2.4], [-140, -30, 2.4]], centro: [[0, 0], [0, 0]], fov: 45 }; // a pintura cobre o quadro: daqui só vale a lente
 
-const LISTA = [
-  // A fábrica apagada, vista da estrada, à direita do texto que sobe. Em "os salários", a luz sai dela; do alto, ela deixa a cidade
+// Os satélites dos cursos, cada um do melhor ângulo dele; aqui, só paisagem: curso é assunto do fim
+const SONDAS = {
+  Mercury: { chave: 'Curso Comercial', poe: 50, cam: [[33, 10, 2.8], [22, 7, 2.5]], tela: [0.86, 0.0], fov: 34 },
+  Moon: { chave: 'Curso Credito', poe: 52, cam: [[26, 14, 2.5], [12, 8, 2.2]], tela: [0.84, 0.06], fov: 34 },
+  Mars: { chave: 'Curso Antifraude', poe: 48, cam: [[-30, 8, 2.35], [-16, 12, 2.1]], tela: [0.80, 0.04], fov: 34 },
+  Saturn: { chave: 'Curso Checagem', poe: 40, cam: [[-24, 12, 2.6], [-8, 6, 2.3]], tela: [0.80, 0.02], fov: 38 },
+  Earth: { chave: 'Curso Etica', poe: -40, face: -155, cam: [[30, 9, 2.5], [36, 8, 2.35]], tela: [0.80, 0.02], fov: 34 } // o painel de frente e com o Sol por trás: batendo de frente, ele fica rosa
+};
+// O que passa atrás do quadro. x: de que lado o corpo fica (1 = direita). O lado aceso dele é o que olha para o quadro: a beira clara contra o céu
+// preto desenha o corpo inteiro. Em pé, o quadro ocupa a metade de cima, e o corpo, a de baixo
+const embaixo = (y, dy = 0.05) => [[0.06, y], [-0.02, y + dy]];
+const FUNDOS = {
+  cheio: (x) => ({ fora: { cam: [[-62 * x, 9, 3.3], [-54 * x, 11, 3.1]], centro: [[1.18 * x, 0.02], [1.10 * x, 0]], emPe: embaixo(-0.52), fov: 38 } }),
+  longe: (x) => ({ fora: { cam: [[-58 * x, 8, 5.4], [-52 * x, 9, 5.0]], centro: [[1.02 * x, 0.06], [0.94 * x, 0.03]], emPe: embaixo(-0.46), fov: 38 } }),
+  canto: (x) => ({ fora: { cam: [[-58 * x, 8, 6.2], [-52 * x, 9, 5.9]], centro: [[1.36 * x, 0.06], [1.30 * x, 0.03]], emPe: embaixo(-0.56), fov: 38 } }), // para o quadro largo
+  meia: (x) => ({ fora: { cam: [[-98 * x, 7, 2.9], [-90 * x, 9, 2.75]], centro: [[1.26 * x, 0.0], [1.18 * x, -0.03]], emPe: embaixo(-0.56), fov: 38 } }),
+  borda: (x) => ({ fora: { cam: [[-72 * x, 5, 1.80], [-64 * x, 7, 1.70]], centro: [[2.26 * x, -0.10], [2.14 * x, -0.12]], emPe: embaixo(-1.42, 0.08), fov: 40 } }),
+  chao: () => ({ fora: { cam: [[82, 14, 1.34], [70, 12, 1.30]], centro: [[0.10, -3.35], [0, -3.28]], emPe: embaixo(-2.35, 0.05), fov: 44, rola: [2, -1] } }),
+  // Saturno: os anéis pedem mais distância, para não passarem por trás das palavras
+  aneis: (x) => ({ fora: { cam: [[-60 * x, 12, 4.4], [-54 * x, 14, 4.1]], centro: [[1.25 * x, 0.02], [1.16 * x, 0]], emPe: embaixo(-0.52), fov: 38 } }),
+  rasante: (x) => ({ fora: { cam: [[-80 * x, 18, 2.6], [-72 * x, 20, 2.5]], centro: [[1.70 * x, -0.30], [1.60 * x, -0.28]], emPe: embaixo(-0.80), fov: 40, rola: [4, 0] } }),
+  ceu: () => ({ soCeu: true, ceu: 2.05 }),
+  sonda: (x, corpo) => { const { face = FACE[corpo], tela: [lado, alto], ...sonda } = SONDAS[corpo]; return { face, sonda: { ...sonda, tela: [[(lado + 0.06) * x, alto], [(lado - 0.04) * x, alto + 0.02]] } }; },
+  // Lugares e objetos. As pinturas têm o assunto de um lado só, e o outro escurece para o quadro (fabrica.js)
+  ...Object.fromEntries(['papeis', 'nota', 'mesa', 'tablet', 'recibo', 'estrada', 'noturna'].map((chao) => [chao, () => ({ corpo: 'Earth', chao, fora: PINTADA })])),
+  mapa: () => ({ prazo: true, dentro: mais(NO_PRAZO, { lado: -0.50, vira: 13.4, fov: 31 }, { lado: -0.50, vira: 12.6, fov: 29 }) }), // a rota, na tela da esquerda: pede o quadro à esquerda
+  relogio: () => ({ prazo: true, dentro: mais(NO_PRAZO, { vira: -13.4, fov: 31 }, { vira: -12.6, fov: 29 }) }), // os dias, na da direita: pede o quadro à direita
+  cabine: (x) => ({ espaco: { cam: [[58 * x, 5, 3.4], [54 * x, 6, 3.2]], centro: [[0.70 * x, 0.50], [0.66 * x, 0.52]], emPe: [[0.10, -0.10], [0.08, -0.08]] }, dentro: mais(VIDRO, { fov: 40, frente: 0.50, olha: -5.4, lado: -0.33 * x }, { fov: 37, frente: 0.53, olha: -5.8, lado: -0.31 * x }) }), // as luzes no berço e o corpo na janela
+  // O comandante escuta: ele num terço do quadro, o quadro da Dora no outro
+  capacete: (x, corpo, de, ate) => ({ piloto: corpo, pose: [[-0.10 * x, 0.0], [0.06 * x, 0.04], de + (ate - de) * 0.35, Math.min((ate - de) * 0.4, 1.8)], dentro: mais(DE_FRENTE, { fov: 34, olha: -5.2, lado: 0.12, vira: 172 + 13 * x }, { fov: 31, olha: -4.8, lado: 0.10, vira: 172.8 + 12 * x }) })
+};
+const FACE = { Callisto: -55, Ganymede: -170, Europa: 110, Earth: -20, Pluto: 25 }; // o lado que as sondas fotografaram de perto: do outro, o mapa é um borrão
+// Cada fala de uma lição tem o fundo dela, escolhido em roteiro.json (fundos): o nome, e às vezes /d, com o quadro à direita, @ e outro corpo, ou +
+// e o segundo, que entra na virada de frase mais perto do meio da fala
+const DAS_LICOES = CAPITULOS.filter(({ aula }) => aula).flatMap(({ id, corpo: daqui, falas, fundos, inicio, fim }) => fundos.flatMap((escrito, n) => {
+  const fala = falas[n], de = n ? fala.t - 0.3 : inicio, ate = n < falas.length - 1 ? falas[n + 1].t - 0.3 : fim, [nome, lado] = escrito.split('/'), partes = nome.split('+');
+  const meio = partes.length > 1 && fala.frases.slice(1).map(({ t }) => t - 0.1).sort((a, b) => Math.abs(a - (de + ate) / 2) - Math.abs(b - (de + ate) / 2))[0];
+  return partes.map((parte, k) => {
+    const [qual, outro] = parte.split('@'), corpo = outro || daqui, [a, b] = [k ? meio : de, k || !meio ? ate : meio], x = lado === 'd' ? -1 : 1;
+    return { id: `${id}-${n}${k ? 'b' : ''}`, de: a, corpo, quadro: lado || 'e', face: FACE[corpo], semLuas: true, carteira: corpo === 'Uranus', aula: true, ...(corpo === 'Sun' ? { de_: 'Mercury' } : {}), ...FUNDOS[qual](x, corpo, a, b) };
+  });
+}));
+
+const nave = (tela, tam, emPe = [[-1.25, 0.96, 0.8], [-0.34, 0.98, 1.8]], mais_ = {}) => ({ tela, emPe, tam, ...mais_ });
+const NO_CARTAZ = [[-0.90, -0.66, 0.6], [-0.30, -0.50, 1.9]]; // em pé, a nave passa por baixo do planeta
+const NO_MEIO = { Mercury: 30, Moon: 25, Mars: -35, Jupiter: -30, Neptune: 78, Pluto: 55, Earth: -20 }; // a longitude no meio do disco, como na jornada (../jornada.js)
+const chegada = (corpo, tela, tam, mais_) => ({ corpo, face: NO_MEIO[corpo], semLuas: true, chegada: { nave: nave(tela, tam, NO_CARTAZ, mais_) } });
+const DA_HISTORIA = [
+  // A fábrica apagada, vista da estrada, à direita das frases. Em "os salários", as três luzes saem dela, e a terceira falha; do alto, elas deixam a cidade
   { id: 'partida', de: 0, foto: SALARIOS + 0.5, corpo: 'Earth', chao: 'partida', fora: PINTADA },
   { id: 'noite', de: SALARIOS + 0.95, foto: SALARIOS + 1.5, corpo: 'Earth', noite: true, fora: { cam: [[-160.6, -40.4, 1.165], [-162, -39, 1.15]], mira: FABRICA, deitado: true, centro: [[0.62, -0.42], [0.56, -0.36]], emPe: [[0.03, -0.40], [0.02, -0.34]], fov: 42 } },
   { id: 'trilho', de: DESCE, trilho: true },
   { id: 'cadeira', de: INICIO.cabine, dentro: mais(CADEIRA, {}, {}) },
-  { id: 'piloto', de: corte('cabine', 1), piloto: 'Sun', pose: [[0.04, 0.065], [0.07, -0.035], falaDe('cabine', 1).fim + 0.5, 1.1], dentro: mais(DE_FRENTE, {}, { fov: 29, lado: 0.21, vira: 173.5 }) },
-  { id: 'sol', de: corte('fx', 0), corpo: 'Sun', de_: 'Mercury', fora: { cam: [[96, 5, 4.6], [90, 6, 4.4]], centro: [[0.42, 0.05], [0.36, 0]], emPe: [[0.03, 0.05], [0, 0.03]], fov: 36, nave: { tela: [[-1.35, -0.34, 2.6], [1.55, -0.86, 0.5]], tam: 0.13 } } }, // por baixo da marca e do FX
-  { id: 'fx-painel', de: corte('fx', 1), dentro: mais(PAINEL, { fov: 32, olha: -18.4 }, {}) },
+  { id: 'tres-luzes', de: corte('cabine', 1), dentro: mais(NO_BERCO, { fov: 34, olha: -6.4 }, {}) }, // o direito de receber: as três, de perto
+  { id: 'recebivel', de: naFrase('cabine', 1, 1), dentro: mais(NO_BERCO, { fov: 22.5, lado: 0.04, olha: -7.8, vira: -1.6 }, { fov: 20, lado: 0.03, olha: -7.8, vira: -1.4 }) }, // o nome dele: mais perto ainda, e elas respondem
+  { id: 'piloto', de: corte('cabine', 2), piloto: 'Sun', pose: [[0.04, 0.065], [0.07, -0.035], falaDe('cabine', 2).fim - 0.6, 1.1], dentro: mais(DE_FRENTE, {}, { fov: 29, lado: 0.21, vira: 173.5 }) },
+  { id: 'sol', de: corte('fx', 0), corpo: 'Sun', de_: 'Mercury', fora: { cam: [[176, 5, 4.6], [170, 6, 4.4]], centro: [[0.42, 0.05], [0.36, 0]], emPe: [[0.03, 0.05], [0, 0.03]], fov: 36, nave: { tela: [[-1.35, -0.34, 2.6], [1.55, -0.86, 0.5]], tam: 0.13 } } }, // por baixo da marca e do FX
+  // "Em volta dele, cada parada": o Sol no mesmo lugar da tela em que o corte o deixou, e a câmera recua até caberem os planetas
+  { id: 'recua', de: naFrase('fx', 0, 1), corpo: 'Sun', de_: 'Mercury', sistema: true, anda: [naFrase('fx', 0, 1), 3.4], fora: { cam: [[170, 6, 4.4], [188, 25, 33]], centro: [[0.36, 0], [0, 0.02]], emPe: [[0, 0.03], [0, 0.10]], fov: 36 } },
 
-  { id: 'mercurio', de: INICIO.comercial - 0.5, face: 30, corpo: 'Mercury', fora: { cam: [[98, 10, 2.15], [82, 13, 1.95]], centro: [[0.30, -1.05], [0.10, -0.92]], fov: 40, nave: { tela: [[-1.45, 0.34, 0.7], [-0.52, 0.72, 1.5]], tam: 0.15 } } },
+  { id: 'mercurio', de: INICIO.comercial - 0.5, ...chegada('Mercury', [[-1.70, -0.10, 0.8], [-0.72, -0.44, 1.5]], 0.24), fora: { cam: [[98, 10, 2.15], [82, 13, 1.95]], centro: [[0.30, -1.05], [0.10, -0.92]], fov: 40, nave: { tela: [[-1.45, 0.34, 0.7], [-0.52, 0.72, 1.5]], tam: 0.15 } } },
+  { id: 'quinze-dias', de: naFrase('comercial', 0, 1) - 0.1, prazo: true, dentro: mais(NO_PRAZO, {}, { fov: 22 }) }, // a tela dos dias, com a voz
   { id: 'visita', de: corte('comercial', 1), corpo: 'Earth', chao: 'visita', fora: PINTADA }, // o que a voz conta: o capacete de quem veio e os documentos, na fábrica ainda apagada
-  { id: 'messenger', de: falaDe('comercial', 1).fim + 0.1, corpo: 'Mercury', painel: true, sonda: { chave: 'Curso Comercial', poe: 50, cam: [[33, 10, 2.8], [22, 7, 2.5]], tela: [[-0.74, -0.02], [-0.64, 0.0]], fov: 34 } },
-  { id: 'tres-dias', de: corte('comercial', 2), prazo: true, dentro: mais(NO_PRAZO, {}, { fov: 21 }) }, // o relógio vira na tela, com a voz
+  { id: 'apagada', de: naFrase('comercial', 1, 1), corpo: 'Earth', chao: 'apagada', fora: PINTADA }, // sem a visita, nada anda: o galpão no escuro, no mesmo quadro em que o dinheiro vai acendê-lo
+  { id: 'tres-vendas', de: corte('comercial', 2), corpo: 'Earth', chao: 'vendas', fora: PINTADA }, // as três, em cima dos papéis dela. "Garante as três": e a terceira falha
 
-  // A nave parte de perto de quem olha e voa para a Lua
-  { id: 'lua', de: INICIO.credito - 0.4, face: -10, corpo: 'Moon', ceu: 2.05, fora: { cam: [[66, 8, 3.7], [55, 9, 2.75]], centro: [[0.62, 0.16], [0.40, 0.04]], fov: 36, nave: { tela: [[-0.86, -0.78, 0.46], [-0.06, -0.20, 1.35]], emPe: [[-1.25, 0.96, 0.8], [-0.34, 0.98, 1.8]], tam: 0.44 } } },
-  // O trabalho acende na tela, verbo por verbo; a decisão, no rosto do comandante, com o coração batendo antes do sim; e, com o contrato assinado, a sonda do curso
-  { id: 'lua-dentro', de: corte('credito', 1), corpo: 'Moon', espaco: { cam: [[62, 6, 2.6], [56, 7, 2.5]], centro: [[0.95, 0.42], [0.85, 0.46]], emPe: [[0.34, 0.60], [0.28, 0.63]] }, dentro: mais(DA_ESQUERDA, {}, { fov: 42, lado: -0.40, vira: -37 }) },
-  { id: 'comite', de: falaDe('credito', 2).t - 0.15, piloto: 'Moon', pose: [[0.11, -0.01], [0.05, 0.055], falaDe('credito', 2).fim, 2.2], dentro: mais(DE_FRENTE, { fov: 28, olha: -4.8, lado: -0.25, vira: 188 }, { fov: 21, olha: -3.4, lado: -0.17, vira: 185.4 }) },
-  { id: 'aprovada', de: APROVADA - 0.25, corpo: 'Moon', espaco: { cam: [[50, 6, 2.5], [44, 7, 2.4]], centro: [[-0.10, 0.60], [-0.20, 0.64]] }, dentro: mais(DA_ESQUERDA, { fov: 38, lado: -0.42, olha: -27.4, vira: -37.6 }, { fov: 35, lado: -0.40, olha: -28, vira: -37 }) },
-  { id: 'lro', de: falaDe('credito', 3).fim + 0.3, corpo: 'Moon', painel: true, sonda: { chave: 'Curso Credito', poe: 52, cam: [[26, 14, 2.5], [12, 8, 2.2]], tela: [[-0.62, 0.12], [-0.50, 0.10]], fov: 34 } },
+  // A nave parte de perto de quem olha e voa para a Lua; a sonda pesquisa. A fábrica fala pelo rádio, e o comandante escuta
+  { id: 'lua', de: INICIO.mercado - 0.4, ...chegada('Moon', [[-1.05, -0.90, 0.40], [-0.50, -0.34, 1.6]], 0.50), fora: { cam: [[66, 8, 3.7], [55, 9, 2.75]], centro: [[0.62, 0.16], [0.40, 0.04]], fov: 36, nave: nave([[-0.86, -0.78, 0.46], [-0.06, -0.20, 1.35]], 0.44) } },
+  { id: 'pesquisa', de: naFrase('mercado', 0, 1), corpo: 'Moon', sonda: { ...SONDAS.Moon, tela: [[0.40, 0.02], [0.28, 0.05]] } },
+  { id: 'nunca', de: falaDe('mercado', 1).t - 0.45, piloto: 'Moon', pose: [[0.10, -0.01], [-0.06, 0.03], falaDe('mercado', 1).t + 0.2, 1.4], dentro: mais(DE_FRENTE, { fov: 27, olha: -4.8, lado: 0.22, vira: 173 }, { fov: 24, olha: -4.2, lado: 0.18, vira: 174 }) },
+  { id: 'atrasos', de: corte('mercado', 2), corpo: 'Moon', quadro: 'e', semLuas: true, ...FUNDOS.borda(1) },
+  { id: 'espera-prova', de: naFrase('mercado', 2, 1), corpo: 'Moon', quadro: 'e', semLuas: true, fora: { ...FUNDOS.chao().fora, nave: nave([[0.50, 0.02, 0.86], [0.64, 0.05, 0.88]], 0.17, [[-0.20, -0.16, 0.9], [0.30, -0.12, 0.92]], { apagada: true }) } }, // "a nave espera": de motor apagado
+  { id: 'calisto', de: INICIO.credito - 0.3, corpo: 'Callisto', face: FACE.Callisto, semLuas: true, fora: { cam: [[-60, 7, 4.4], [-50, 9, 3.7]], centro: [[0.52, 0.06], [0.34, 0.02]], emPe: [[0.04, 0.04], [0, 0.02]], fov: 38, nave: nave([[-1.40, -0.62, 1.4], [-0.52, -0.40, 2.0]], 0.10) } }, // a base de análise de empresas, do lado da cratera Valhalla
+  { id: 'comite', de: corte('credito', 1), painel: true, dentro: mais(NO_PAINEL, {}, { fov: 23.5 }) }, // "ninguém decide sozinho": na tela, o Comitê acende
+  { id: 'espera-comite', de: falaDe('credito', 1).fim - 0.1, quadro: 'e', ...FUNDOS.capacete(1, 'Moon', falaDe('credito', 1).fim - 0.1, naFrase('credito', 2, 1)) }, // sem voz, a espera pela decisão, no rosto dele
+  { id: 'aprovada', de: naFrase('credito', 2, 1), corpo: 'Moon', quadro: 'e', semLuas: true, ...FUNDOS.chao() },
+  { id: 'tranche', de: corte('credito', 3), corpo: 'Moon', quadro: 'e', semLuas: true, ...FUNDOS.meia(1) },
+  { id: 'ninguem-viu', de: naFrase('credito', 3, 1), foto: FALHAS[0] + 0.05, corpo: 'Moon', quadro: 'e', semLuas: true, ...FUNDOS.cabine(1) }, // a terceira falha no berço, e só quem assiste repara
 
-  // Metade de Marte no escuro, e uma luz que ninguém chamou. Da janela, as duas lado a lado, iguais; a conferência esfria uma e a apaga
-  { id: 'marte', de: INICIO.checagem - 0.4, face: -65, corpo: 'Mars', falsa: { tela: [[-0.02, 0.66, 1.7], [-0.40, 0.40, 1.3]], emPe: [[0.36, 0.62, 1.7], [0.14, 0.52, 1.3]] }, fora: { cam: [[90, 7, 3.1], [78, 9, 2.85]], centro: [[0.62, 0.04], [0.46, 0.0]], emPe: [[-0.02, -0.10], [-0.10, -0.14]], fov: 40, rola: [5, 0], nave: { tela: [[-1.75, -0.52, 0.42], [-0.86, -0.24, 1.15]], emPe: [[-1.25, 0.90, 0.6], [-0.34, 0.96, 1.4]], tam: 0.42 } } },
-  { id: 'duas', de: corte('checagem', 0), falsa: true, corpo: 'Mars', espaco: { cam: [[80, 6, 2.9], [77, 6.5, 2.8]], centro: [[-0.62, 0.34], [-0.59, 0.35]], emPe: [[-0.30, 0.52], [-0.28, 0.53]] }, dentro: mais(VIDRO, { fov: 40, frente: 0.50, olha: -5.0, vira: -4 }, { fov: 38, frente: 0.52, olha: -5.2, vira: -4.5 }) },
-  { id: 'espelho', de: falaDe('checagem', 0).fim + 0.45, falsa: true, piloto: 'Mars', pose: [[-0.16, 0.01], [0.05, 0.045], falaDe('checagem', 0).fim + 0.55, 1.4], dentro: mais(DE_FRENTE, { fov: 25, olha: -4.2, lado: 0.20, vira: 173.6 }, { fov: 20, olha: -3.0, lado: 0.14, vira: 175.4 }) }, // a dúvida: as duas no visor dele, sem voz
-  { id: 'confere', de: corte('checagem', 1), foto: CONFERE + 0.8, falsa: true, corpo: 'Mars', espaco: { cam: [[76, 6.5, 2.8], [70, 7, 2.65]], centro: [[-0.58, 0.35], [-0.52, 0.37]], emPe: [[-0.28, 0.53], [-0.24, 0.55]] }, dentro: mais(VIDRO, { fov: 36, frente: 0.52, olha: -6.0, vira: -5 }, { fov: 33, frente: 0.55, olha: -7.2, vira: -5.6 }) }, // no fim, mais baixo: a legenda de duas linhas cabe embaixo do berço
-  { id: 'fria', de: naFrase('checagem', 2, 1), foto: FALSA - 0.7, corpo: 'Mars', semLuas: true, falsa: { tela: [[0.78, 0.26, 0.95], [0.60, 0.20, 1.0]], emPe: [[0.24, 0.44, 0.95], [0.20, 0.40, 1.0]], tam: 0.056 }, fora: { cam: [[62, 5, 2.9], [58, 6, 2.8]], centro: [[-1.15, -0.35], [-1.06, -0.38]], emPe: [[-0.20, -0.50], [-0.16, -0.52]], fov: 38, nave: { tela: [[-0.80, 0.02, 0.62], [-0.42, 0.06, 0.80]], emPe: [[-0.55, 0.26, 0.70], [0.05, 0.32, 0.90]], tam: 0.30 } } }, // de fora: ao lado da nossa nave, ela falha e se apaga
-  { id: 'marte-dentro', de: corte('checagem', 3), corpo: 'Mars', semLuas: true, espaco: { cam: [[70, 6, 2.6], [64, 7, 2.5]], centro: [[-0.95, 0.30], [-0.88, 0.34]] }, dentro: mais(PAINEL, { fov: 38, olha: -15.6 }, { fov: 33, olha: -17 }) }, // quem comprou, linha por linha
-  { id: 'mro', de: falaDe('checagem', 3).fim + 0.1, corpo: 'Mars', painel: true, semLuas: true, sonda: { chave: 'Curso Antifraude', poe: 48, cam: [[-30, 8, 2.35], [-16, 12, 2.1]], tela: [[-0.42, 0.06], [-0.34, 0.08]], fov: 34 } },
-  { id: 'um-dia', de: corte('checagem', 4), prazo: true, dentro: mais(NO_PRAZO, {}, { fov: 20 }) },
+  { id: 'tita', de: INICIO.contrato - 0.4, ...chegada('Titan', [[-1.60, -0.62, 0.7], [-0.78, -0.36, 1.4]], 0.20), fora: { cam: [[66, 8, 3.5], [56, 10, 3.0]], centro: [[0.48, 0.04], [0.34, 0]], fov: 38, nave: nave([[-1.5, -0.55, 0.6], [-0.70, -0.16, 1.3]], 0.20) } },
+  { id: 'tres-dias', de: naFrase('contrato', 0, 1), prazo: true, dentro: mais(NO_PRAZO, {}, { fov: 22 }) },
+  { id: 'revisa', de: naFrase('contrato', 0, 2), corpo: 'Earth', chao: 'revisa', fora: PINTADA }, // o contrato na tela: o olhar de quem o revisa desce por ele
+  { id: 'assina', de: palavra('contrato', 0, 'e a fábrica') - 0.1, foto: SELA + 0.4, corpo: 'Earth', chao: 'assina', fora: PINTADA }, // e a assinatura corre, com o selo
+  { id: 'clausula', de: corte('contrato', 1), quadro: 'e', ...FUNDOS.noturna() }, // "a fábrica responde": é dela que se fala
+  { id: 'portao', de: corte('contrato', 2), corpo: 'Titan', quadro: 'e', semLuas: true, ...FUNDOS.borda(1) },
+
+  { id: 'venus', de: INICIO.notas - 0.4, ...chegada('Venus', [[-1.60, -0.30, 0.7], [-0.72, -0.10, 1.5]], 0.22), fora: { cam: [[70, 8, 3.2], [60, 10, 2.8]], centro: [[0.46, 0.02], [0.32, 0]], fov: 38, nave: nave([[-1.5, -0.55, 0.6], [-0.70, -0.16, 1.3]], 0.20) } },
+  { id: 'dois-dias', de: naFrase('notas', 0, 1), prazo: true, dentro: mais(NO_PRAZO, {}, { fov: 21 }) },
+  { id: 'emite', de: naFrase('notas', 0, 2), corpo: 'Earth', chao: 'notas', fora: PINTADA }, // três notas, uma luz sobre cada; e a terceira falha
+  { id: 'xml', de: corte('notas', 1), corpo: 'Venus', quadro: 'e', ...FUNDOS.meia(1) },
+  { id: 'ate-a-falsa', de: corte('notas', 2), corpo: 'Venus', espaco: { cam: [[70, 6, 3.0], [66, 7, 2.9]], centro: [[-0.60, 0.92], [-0.56, 0.95]], emPe: [[-0.30, 0.72], [-0.28, 0.74]] }, dentro: mais(NO_BERCO, { fov: 32, olha: -6.6 }, { fov: 27 }) }, // as três, iguais; e uma delas pisca
+
+  // Metade de Marte no escuro. O telefone toca; uma voz diz o que ninguém perguntou. No silêncio, ele percebe
+  { id: 'marte', de: INICIO.checagem - 0.4, ...chegada('Mars', [[-1.75, -0.60, 0.5], [-0.66, -0.20, 1.9]], 0.36), fora: { cam: [[90, 7, 3.1], [78, 9, 2.85]], centro: [[0.62, 0.04], [0.46, 0.0]], emPe: [[-0.02, -0.10], [-0.10, -0.14]], fov: 40, rola: [5, 0], nave: nave([[-1.75, -0.52, 0.42], [-0.86, -0.24, 1.15]], 0.42, [[-1.25, 0.90, 0.6], [-0.34, 0.96, 1.4]]) } },
+  { id: 'terceira', de: naFrase('checagem', 0, 2), foto: FALHAS[1] + 0.05, corpo: 'Mars', semLuas: true, espaco: { cam: [[82, 6, 2.9], [80, 6, 2.85]], centro: [[-0.62, 0.86], [-0.60, 0.90]], emPe: [[-0.30, 0.70], [-0.28, 0.72]] }, dentro: mais(NO_BERCO, { fov: 30, lado: 0.05, olha: -7.0, vira: -3 }, { fov: 27, lado: 0.055, vira: -3.4 }) },
+  { id: 'desconhecido', de: falaDe('checagem', 1).t - 0.45, corpo: 'Mars', espaco: { cam: [[80, 6, 2.9], [76, 6.5, 2.75]], centro: [[-0.62, 0.40], [-0.58, 0.42]], emPe: [[-0.30, 0.54], [-0.28, 0.56]] }, dentro: mais(VIDRO, { fov: 44, frente: 0.48, olha: -4.6, vira: -4 }, { fov: 40, frente: 0.52, olha: -5.2, vira: -4.6 }) },
+  { id: 'percebe', de: falaDe('checagem', 1).fim + 0.1, quadro: 'e', ...FUNDOS.capacete(1, 'Mars', falaDe('checagem', 1).fim + 0.1, corte('checagem', 2)) }, // o silêncio: o que essa voz não devia saber?
+  { id: 'cem-mil', de: corte('checagem', 2), piloto: 'Mars', pose: [[0.02, 0.01], [0.11, 0.06], falaDe('checagem', 2).t + 0.1, 1.2], dentro: mais(DE_FRENTE, { fov: 24, olha: -4.2, lado: 0.20, vira: 179 }, { fov: 20, olha: -3.4, lado: 0.15, vira: 176 }) },
+  { id: 'fonte', de: INICIO.verdade - 0.3, corpo: 'Mars', espaco: { cam: [[76, 6.5, 2.8], [70, 7, 2.65]], centro: [[0.66, 0.42], [0.62, 0.44]], emPe: [[0.30, 0.54], [0.28, 0.56]] }, dentro: mais(VIDRO, { fov: 42, frente: 0.50, olha: -5.0, vira: 5 }, { fov: 38, frente: 0.54, olha: -5.6, vira: 5.6 }) },
+  { id: 'disca', de: naFrase('verdade', 0, 1), painel: true, dentro: mais(NO_PAINEL, { fov: 25 }, { fov: 22.5 }) }, // na tela, o telefone que a Checagem achou
+  { id: 'negou', de: falaDe('verdade', 0).fim + 0.1, piloto: 'Mars', pose: [[0.04, 0.0], [-0.13, 0.05], falaDe('verdade', 1).t + 0.5, 1.4], dentro: mais(DE_FRENTE, { fov: 24, olha: -4.0, lado: -0.20, vira: 186.4 }, { fov: 20, olha: -3.2, lado: -0.15, vira: 184.8 }) }, // três planos do mesmo tamanho, e este demora: a reação, e não o telefone. No visor, a terceira luz perde a cor
+  { id: 'apaga', de: corte('verdade', 2), foto: FALSA - 0.7, corpo: 'Mars', semLuas: true, espaco: { cam: [[70, 7, 2.7], [66, 7, 2.6]], centro: [[-0.86, 1.0], [-0.82, 1.03]], emPe: [[-0.34, 0.78], [-0.32, 0.80]] }, dentro: mais(NO_BERCO, { fov: 30, lado: 0.05, olha: -7.0, vira: -3 }, { fov: 24, lado: 0.06, vira: -3.6 }) }, // a falsa, fria, falha e se apaga; ficam duas
+  { id: 'sabia', de: naFrase('verdade', 2, 2), foto: TRAVA + 0.4, piloto: 'Mars', pose: [[0.07, 0.01], [-0.07, -0.06], falaDe('verdade', 2).frases[2].t + 0.3, 1.3], dentro: mais(DE_FRENTE, { fov: 27, olha: -4.8, lado: 0.22, vira: 173 }, { fov: 23, olha: -4.0, lado: 0.17, vira: 174.2 }) }, // "a fábrica sabia?": a dúvida, no rosto dele. "Tudo trava", e a luz da nave cai
 
   { id: 'cinturao', de: INICIO.mesa - 0.4, corpo: 'Jupiter', semLuas: true, cinturao: true, ceu: 4.75 },
-  { id: 'jupiter', de: falaDe('mesa', 0).t - 1.7, face: -60, corpo: 'Jupiter', painel: true, semLuas: true, fora: { cam: [[44, 4, 2.05], [36, 6, 1.90]], centro: [[0.62, -0.10], [0.42, -0.16]], fov: 46, nave: { tela: [[-1.62, -0.52, 0.7], [-1.16, -0.16, 1.2]], emPe: [[-1.25, 0.96, 0.8], [-0.34, 0.98, 1.8]], tam: 0.085 } } },
-  { id: 'jupiter-painel', de: naFrase('mesa', 0, 1), foto: falaDe('mesa', 1).fim, tela: 'liga', corpo: 'Jupiter', espaco: { cam: [[58, 4, 3.3], [54, 5, 3.2]], centro: [[-0.72, 0.52], [-0.66, 0.55]] }, dentro: mais(DA_DIREITA, { fov: 40, olha: -25.5, vira: 13 }, { fov: 36, lado: 0.40, olha: -26.5, vira: 11 }) },
-  { id: 'jupiter-dentro', de: corte('mesa', 2), foto: DIVIDE + 1.0, semLuas: true, corpo: 'Jupiter', espaco: { cam: [[50, 5, 4.7], [47, 5, 4.6]], centro: [[0.03, 0.32], [0.0, 0.33]] }, dentro: mais(VIDRO, { olha: -3.6 }, { fov: 47, frente: 0.60, olha: -4.2 }) },
-  { id: 'o-nome', de: corte('mesa', 4), foto: falaDe('mesa', 4).fim - 0.2, tela: 'liga', corpo: 'Jupiter', espaco: { cam: [[54, 5, 3.2], [52, 5, 3.1]], centro: [[-0.66, 0.55], [-0.62, 0.57]] }, dentro: mais(PAINEL, { fov: 26 }, { fov: 24, olha: -19.2 }) }, // "isso se chama antecipação de recebíveis": o nome acende na tela, de frente
+  { id: 'um-dia', de: corte('mesa', 0), prazo: true, dentro: mais(NO_PRAZO, {}, { fov: 21 }) },
+  { id: 'jupiter', de: naFrase('mesa', 0, 1) - 0.1, ...chegada('Jupiter', [[-1.62, -0.52, 0.9], [-0.60, -0.40, 1.7]], 0.085), fora: { cam: [[-50, 4, 2.9], [-42, 6, 2.7]], centro: [[0.62, 0.02], [0.46, 0]], emPe: [[0.10, 0.04], [0.04, 0.02]], fov: 40, nave: nave([[-1.62, -0.62, 0.9], [-0.30, -0.50, 1.6]], 0.085, [[-1.25, -0.30, 0.8], [-0.10, -0.42, 1.6]]) } },
+  { id: 'enganada', de: corte('mesa', 1), piloto: 'Jupiter', pose: [[-0.12, 0.03], [0.06, -0.03], falaDe('mesa', 1).t + 0.8, 1.6], dentro: mais(DE_FRENTE, { fov: 28, olha: -4.8, lado: -0.23, vira: 187.2 }, { fov: 25, olha: -4.2, lado: -0.19, vira: 186.2 }) }, // ainda no escuro, ele ouve a explicação da fábrica
+  { id: 'duas-luzes', de: naFrase('mesa', 1, 1), semLuas: true, corpo: 'Jupiter', espaco: { cam: [[58, 4, 3.3], [54, 5, 3.2]], centro: [[0.60, 0.44], [0.56, 0.46]], emPe: [[0.26, 0.58], [0.24, 0.60]] }, dentro: mais(VIDRO, { fov: 40, frente: 0.50, olha: -5.6, vira: 3 }, { fov: 35, frente: 0.54, olha: -6.4, vira: 3.4 }) }, // "a Diretoria libera", e a luz da nave volta
+  { id: 'peso', de: corte('mesa', 2), corpo: 'Jupiter', quadro: 'e', semLuas: true, ...FUNDOS.borda(1) },
+  { id: 'assinam', de: INICIO.preco - 0.1, painel: true, anda: [naFrase('preco', 0, 1) - 0.25, 1.1], corpo: 'Jupiter', semLuas: true, espaco: { cam: [[52, 4, 3.3], [50, 5, 3.2]], centro: [[0.10, 1.05], [0.06, 1.05]], emPe: [[0.10, 0.90], [0.08, 0.90]] }, dentro: [NO_PAINEL, { ...NO_BERCO, fov: 30, olha: -6.8 }] }, // as duas assinaturas acendem na tela; dela, sem corte, o olhar sobe para as duas luzes
+  { id: 'desagio', de: corte('preco', 1), corpo: 'Jupiter', quadro: 'e', semLuas: true, ...FUNDOS.cheio(1) },
+  { id: 'registra', de: INICIO.fundo - 0.1, face: -60, corpo: 'Jupiter', semLuas: true, fora: { cam: [[62, 5, 3.0], [54, 7, 2.75]], centro: [[0.56, 0.02], [0.44, 0]], fov: 40, nave: nave([[-1.5, -0.42, 0.7], [-0.78, -0.10, 1.4]], 0.10) } },
+  { id: 'jupiter-dentro', de: corte('fundo', 1), foto: DIVIDE + 1.0, semLuas: true, corpo: 'Jupiter', espaco: { cam: [[50, 5, 4.7], [47, 5, 4.6]], centro: [[0.03, 0.32], [0.0, 0.33]] }, dentro: mais(VIDRO, { olha: -3.6 }, { fov: 47, frente: 0.60, olha: -4.2 }) },
   // O dinheiro cai sobre o Sudeste, de noite; depois, do chão, chega ao telhado da fábrica, e o galpão acende
-  { id: 'orbita', de: falaDe('mesa', 4).fim + 0.05, face: -43, corpo: 'Earth', noite: true, fora: { cam: [[-134, -36, 1.16], [-135, -33, 1.11]], mira: FABRICA, deitado: true, centro: [[0.06, -0.46], [0.02, -0.36]], fov: 42 } },
+  { id: 'orbita', de: DIVIDE + 2.4, face: -43, corpo: 'Earth', noite: true, fora: { cam: [[-134, -36, 1.16], [-135, -33, 1.11]], mira: FABRICA, deitado: true, centro: [[0.06, -0.46], [0.02, -0.36]], fov: 42 } },
   { id: 'fabrica', de: TOQUE - 1.2, corpo: 'Earth', chao: 'dinheiro', fora: PINTADA },
 
-  { id: 'saturno', de: INICIO.entrega - 0.4, corpo: 'Saturn', fora: { cam: [[58, -8, 4.5], [44, 10, 3.9]], centro: [[0.42, 0.06], [0.22, 0.0]], fov: 40, rola: [9, 3], nave: { tela: [[-1.62, 0.78, 0.7], [-1.04, 0.52, 1.3]], emPe: [[-1.25, 0.96, 0.8], [-0.34, 0.98, 1.8]], tam: 0.12 } } },
-  // A luz da doca acende na mercadoria e no comprovante assinado; o celular do comprador toca, e ele responde; e a sonda do curso, enquanto o tempo passa
-  { id: 'doca', de: corte('entrega', 1), foto: CHEGOU + 1, corpo: 'Earth', chao: 'doca', fora: PINTADA },
-  { id: 'ligacao', de: palavra('entrega', 1, 'e a Checagem') - 0.12, foto: LIGA + 1.6, corpo: 'Earth', chao: 'liga', fora: PINTADA },
-  { id: 'cassini', de: falaDe('entrega', 2).fim + 0.6, corpo: 'Saturn', painel: true, sonda: { chave: 'Curso Checagem', poe: 40, cam: [[-24, 12, 2.6], [-8, 6, 2.3]], tela: [[-0.60, 0.02], [-0.50, 0.05]], fov: 38 } },
+  { id: 'saturno', de: INICIO.entrega - 0.4, ...chegada('Saturn', [[-1.62, -0.62, 0.9], [-0.96, -0.50, 1.5]], 0.10), fora: { cam: [[58, -8, 4.5], [44, 10, 3.9]], centro: [[0.42, 0.06], [0.22, 0.0]], fov: 40, rola: [9, 3], nave: nave([[-1.62, 0.78, 0.7], [-1.04, 0.52, 1.3]], 0.12) } },
+  { id: 'primeira', de: naFrase('entrega', 0, 1), foto: PRIMEIRA + 0.1, corpo: 'Earth', chao: 'primeira', fora: PINTADA }, // a primeira ligação: a doca escura, e só o telefone aceso
+  { id: 'nao-chegou', de: falaDe('entrega', 1).t - 0.45, corpo: 'Saturn', semLuas: true, espaco: { cam: [[62, 10, 5.4], [58, 11, 5.2]], centro: [[0.10, 0.40], [0.06, 0.42]], emPe: [[0.02, 0.56], [0, 0.58]] }, dentro: mais(VIDRO, { fov: 44, frente: 0.48, olha: -4.6, vira: -2 }, { fov: 41, frente: 0.52, olha: -5.0, vira: -2.4 }) },
+  { id: 'greve', de: corte('entrega', 2), corpo: 'Earth', chao: 'greve', fora: PINTADA }, // o caminhão, parado na estrada molhada, com o pisca-alerta ligado
+  { id: 'ligacao', de: naFrase('entrega', 2, 1), foto: RESPONDE + 0.1, corpo: 'Earth', chao: 'liga', fora: PINTADA },
+  { id: 'doca', de: CHEGOU - 0.2, foto: CHEGOU + 1, corpo: 'Earth', chao: 'doca', fora: PINTADA },
+  { id: 'gravada', de: corte('entrega', 4), corpo: 'Saturn', quadro: 'e', semLuas: true, ...FUNDOS.rasante(1) },
+  { id: 'recibo', de: naFrase('entrega', 4, 1), quadro: 'e', ...FUNDOS.recibo() }, // o canhoto assinado: a prova que vai decidir tudo em Netuno
 
-  { id: 'urano', de: INICIO.monitoramento - 0.4, corpo: 'Uranus', semLuas: true, fora: { cam: [[86, 9, 3.0], [92, 7, 2.75]], centro: [[-0.70, 0.04], [-0.80, 0.0]], emPe: [[-0.24, 0.02], [-0.30, 0.0]], fov: 40, nave: { tela: [[0.52, -0.18, 1.0], [0.98, 0.02, 1.4]], emPe: [[-0.90, 0.96, 0.8], [0.40, 0.98, 1.8]], tam: 0.155, apagada: true } } },
-  { id: 'vigia', de: palavra('monitoramento', 1, 'E alguém') - 0.15, piloto: 'Uranus', pose: [[-0.30, 0], [-0.11, -0.03], palavra('monitoramento', 1, 'E alguém'), 2.0], escuro: true, dentro: mais(DE_FRENTE, { fov: 29, lado: -0.27, vira: 188.5 }, { fov: 25, olha: -4.6, lado: -0.21, vira: 186.5 }) },
-  { id: 'urano-dentro', de: corte('monitoramento', 2), painel: true, escuro: true, semLuas: true, corpo: 'Uranus', espaco: { cam: [[78, 6, 4.7], [75, 6, 4.5]], centro: [[-0.04, 0.30], [-0.06, 0.31]] }, dentro: mais(VIDRO, {}, { fov: 47, frente: 0.60, olha: -3.4 }) },
-  // Dia noventa: o celular do comprador espera, e nada acontece. A cabine perde a luz, com todas as vendas na janela: qual delas? É a nossa, e só então
-  // tudo fica vermelho, até o visor dele. A Cobrança liga: o celular toca, e o comprador atende
-  { id: 'espera', de: corte('monitoramento', 3), foto: VENCE + 0.6, corpo: 'Earth', chao: 'espera', fora: PINTADA },
-  { id: 'alerta', de: ATRASO - 0.3, corpo: 'Uranus', escuro: true, semLuas: true, espaco: { cam: [[74, 6, 4.5], [72, 6, 4.4]], centro: [[-0.40, 0.46], [-0.42, 0.48]] }, dentro: mais(VIDRO, { fov: 46, frente: 0.57, olha: -4.0, vira: -3 }, { fov: 43, frente: 0.60, olha: -4.3, vira: -3.5 }) },
-  { id: 'e-nossa', de: NOSSA - 0.12, foto: NOSSA + 0.5, corpo: 'Uranus', escuro: true, semLuas: true, espaco: { cam: [[72, 6, 4.4], [71, 6, 4.4]], centro: [[-0.38, 1.44], [-0.40, 1.52]], emPe: [[-0.32, 0.88], [-0.34, 0.94]] }, dentro: mais(VIDRO, { fov: 25, frente: 0.47, olha: -8.6 }, { fov: 22, frente: 0.50, olha: -8.8 }) },
-  { id: 'nossa', de: falaDe('monitoramento', 5).fim + 0.35, piloto: 'Uranus', pose: [[0.01, -0.025], [0.14, 0.08], falaDe('monitoramento', 5).fim + 0.55, 1.0], escuro: true, dentro: mais(DE_FRENTE, { fov: 27, olha: -4.8, lado: 0.23, vira: 172.8 }, { fov: 22, olha: -3.8, lado: 0.18, vira: 174.2 }) },
-  { id: 'cobra', de: corte('monitoramento', 6), foto: COBRA + 0.6, corpo: 'Earth', chao: 'cobra', fora: PINTADA },
-  { id: 'recupera', de: corte('monitoramento', 8), corpo: 'Uranus', escuro: true, semLuas: true, espaco: { cam: [[70, 6, 3.4], [68, 7, 3.3]], centro: [[-1.42, 0.62], [-1.38, 0.65]], emPe: [[-0.62, 0.66], [-0.58, 0.68]] }, dentro: mais(PAINEL, { fov: 34, olha: -17 }, { fov: 31 }) },
+  { id: 'urano', de: INICIO.monitoramento - 0.4, carteira: true, ...chegada('Uranus', [[0.86, -0.52, 1.2], [1.12, -0.40, 1.5]], 0.13, { apagada: true }), fora: { cam: [[86, 9, 3.0], [92, 7, 2.75]], centro: [[-0.70, 0.04], [-0.80, 0.0]], emPe: [[-0.24, 0.02], [-0.30, 0.0]], fov: 40, nave: nave([[0.52, -0.18, 1.0], [0.98, 0.02, 1.4]], 0.155, [[-0.90, 0.96, 0.8], [0.40, 0.98, 1.8]], { apagada: true }) } }, // a carteira inteira em volta dele: uma vai atrasar
+  { id: 'vigia', de: naFrase('monitoramento', 0, 1), piloto: 'Uranus', pose: [[-0.30, 0], [-0.11, -0.03], naFrase('monitoramento', 0, 1) + 0.1, 2.0], escuro: true, dentro: mais(DE_FRENTE, { fov: 29, lado: -0.27, vira: 188.5 }, { fov: 25, olha: -4.6, lado: -0.21, vira: 186.5 }) },
+  { id: 'sino', de: corte('monitoramento', 1), painel: true, dentro: mais(NO_PAINEL, {}, { fov: 23 }) }, // o Sino, ligado: a tela é quem ouve
+  // Dia noventa: o celular do comprador espera. Na nave, a luz menor vira dinheiro; a outra, não. A cabine perde a luz, e só então
+  // tudo fica vermelho, até o visor dele
+  { id: 'espera', de: INICIO.atraso - 0.1, foto: VENCE + 0.6, corpo: 'Earth', chao: 'espera', fora: PINTADA },
+  { id: 'uma-paga', de: corte('atraso', 1), foto: UMA_PAGA + 0.6, corpo: 'Uranus', escuro: true, carteira: true, semLuas: true, espaco: { cam: [[76, 6, 4.6], [74, 6, 4.5]], centro: [[0.46, 0.46], [0.44, 0.48]], emPe: [[0.24, 0.60], [0.22, 0.62]] }, dentro: mais(NO_BERCO, { fov: 34, olha: -6.2, vira: 2 }, { fov: 30, olha: -6.8, vira: 2.4 }) },
+  { id: 'alerta', de: ATRASO - 0.3, corpo: 'Uranus', escuro: true, carteira: true, semLuas: true, espaco: { cam: [[74, 6, 4.5], [72, 6, 4.4]], centro: [[-0.40, 0.46], [-0.42, 0.48]] }, dentro: mais(VIDRO, { fov: 46, frente: 0.57, olha: -4.0, vira: -3 }, { fov: 43, frente: 0.60, olha: -4.3, vira: -3.5 }) },
+  { id: 'e-nossa', de: NOSSA - 0.12, foto: NOSSA + 0.5, corpo: 'Uranus', escuro: true, carteira: true, semLuas: true, espaco: { cam: [[72, 6, 4.4], [71, 6, 4.4]], centro: [[-0.38, 1.44], [-0.40, 1.52]], emPe: [[-0.32, 0.88], [-0.34, 0.94]] }, dentro: mais(VIDRO, { fov: 25, frente: 0.47, olha: -8.6 }, { fov: 22, frente: 0.50, olha: -8.8 }) },
+
+  // Um respiro antes da cobrança: ninguém fala, nada acontece. A nave, pequena e de motor apagado, e o planeta imenso
+  { id: 'deriva', de: INICIO.cobranca - 0.4, ...chegada('Neptune', [[-0.98, -0.52, 1.5], [-0.82, -0.48, 1.52]], 0.06, { apagada: true }), fora: { cam: [[-96, 4, 2.7], [-92, 5, 2.62]], centro: [[0.92, -0.30], [0.86, -0.28]], emPe: [[0.20, -0.42], [0.14, -0.40]], fov: 40, nave: nave([[-0.98, 0.26, 1.5], [-0.80, 0.24, 1.52]], 0.045, [[-0.80, 0.52, 1.5], [-0.30, 0.50, 1.52]], { apagada: true }) } },
+  { id: 'nossa', de: naFrase('cobranca', 0, 1), piloto: 'Neptune', pose: [[0.01, -0.025], [0.14, 0.08], falaDe('cobranca', 1).t + 0.5, 1.0], escuro: true, dentro: mais(DE_FRENTE, { fov: 27, olha: -4.8, lado: 0.23, vira: 172.8 }, { fov: 22, olha: -3.8, lado: 0.18, vira: 174.2 }) },
+  { id: 'cobra', de: COBRA - 0.35, foto: ATENDE + 0.6, corpo: 'Earth', chao: 'cobra', fora: PINTADA },
+  { id: 'provas', de: corte('cobranca', 3), foto: [[0, PROVAS[0] + 0.4], ...PROVAS.slice(1).map((t) => [t, t + 0.4])], corpo: 'Earth', chao: 'provas', fora: PINTADA }, // o que cada parada guardou, na mesma mesa: cada prova acende quando a voz a diz
+  { id: 'gravacao', de: GRAVACAO[0] - 0.3, corpo: 'Earth', chao: 'gravacao', fora: PINTADA }, // a voz dele, gravada, ao lado do canhoto que ele assinou
+  // O silêncio: a câmera parada, só o vermelho batendo no visor, que o corte põe onde estava a tela do celular. Ela vai até ele, e ele ergue a cabeça, quando o comprador decide: "Eu pago"
+  { id: 'silencio', de: GRAVACAO[1] + 0.15, foto: EU_PAGO - 0.2, piloto: 'Neptune', anda: [EU_PAGO, 1.5], pose: [[0.12, 0.08], [0.0, -0.03], EU_PAGO, 0.9], escuro: true, dentro: mais(DE_FRENTE, { fov: 25, olha: -4.4, lado: -0.20, vira: 196.5 }, { fov: 20.5, olha: -3.4, lado: -0.15, vira: 187 }) },
 
   // Dia noventa e dois. O dinheiro sai do comprador e entra em Júpiter, direto, sem passar pela nave. Nela, o vermelho acaba e a venda vira ouro, no rosto do comandante
   { id: 'paga', de: INICIO.ri - 0.4, foto: [[0, falaDe('ri', 0).t + 0.4], [PAGOU, PAGOU + 0.25]], corpo: 'Earth', chao: 'paga', fora: PINTADA },
   { id: 'fundo', de: palavra('ri', 1, 'direto') - 0.15, foto: NO_FUNDO - 0.25, face: -60, corpo: 'Jupiter', leva: NO_FUNDO, fora: { cam: [[38, 5, 2.7], [44, 6, 2.5]], centro: [[-0.62, -0.08], [-0.52, -0.10]], emPe: [[-0.46, -0.10], [-0.40, -0.12]], fov: 40 } }, // Júpiter é a Mesa: foi de lá que o fundo adiantou
   { id: 'virou', de: PASSA - 0.65, foto: PASSA + 0.5, dentro: mais(VIDRO, { fov: 40, frente: 0.55, olha: -5.4 }, { fov: 36, frente: 0.60, olha: -5.0 }) },
   { id: 'ouro', de: corte('ri', 2), foto: falaDe('ri', 2).t + 0.3, piloto: 'Pluto', pose: [[0.10, -0.02], [0.17, 0.075], falaDe('ri', 2).t - 0.05, 1.2], dentro: mais(DE_FRENTE, { fov: 27, lado: 0.24, vira: 172.6 }, { fov: 24, lado: 0.20, vira: 173.8 }) },
-  { id: 'ri-painel', de: corte('ri', 3), foto: falaDe('ri', 3).fim + 0.1, face: -60, tela: 'ganho', corpo: 'Pluto', espaco: { cam: [[70, 6, 3.4], [66, 7, 3.3]], centro: [[-0.74, 0.50], [-0.70, 0.53]] }, dentro: mais(PAINEL, { fov: 31, olha: -19 }, { fov: 28 }) }, // "a diferença cobre custos e perdas"
-  { id: 'plutao-dentro', de: falaDe('ri', 4).t - 0.15, painel: true, corpo: 'Pluto', espaco: { cam: [[64, 6, 4.7], [60, 7, 4.5]], centro: [[-0.04, 0.30], [-0.06, 0.31]] }, dentro: mais(VIDRO, {}, { fov: 48, frente: 0.60, olha: -3.2 }) },
-  { id: 'terra', de: INICIO.academia - 0.4, face: -50, corpo: 'Earth', painel: true, fora: { cam: [[66, 9, 2.35], [55, 12, 2.15]], centro: [[-0.16, -1.05], [-0.28, -0.98]], emPe: [[0.04, -0.16], [-0.04, -0.10]], fov: 42, nave: { tela: [[0.98, 0.52, 0.7], [-0.62, 0.36, 1.2]], emPe: [[1.30, 0.98, 0.55], [-0.30, 0.90, 0.9]], tam: 0.11 } } },
-  { id: 'hubble', de: SETE, face: -50, corpo: 'Earth', painel: true, sonda: { chave: 'Curso FIDC', poe: 58, cam: [[-24, -5, 2.6], [-14, -8, 2.4]], tela: [[-0.55, 0.08], [-0.48, 0.08]], fov: 34 } },
-  { id: 'landsat', de: SETE + UM_SATELITE, corpo: 'Earth', painel: true, sonda: { chave: 'Curso Etica', poe: 40, cam: [[-24, 10, 2.5], [-33, 8, 2.35]], tela: [[-0.60, 0.04], [-0.54, 0.02]], fov: 34 } },
-  { id: 'tdrs', de: SETE + UM_SATELITE * 2, corpo: 'Earth', painel: true, sonda: { chave: 'Curso Conselho', poe: 70, cam: [[-22, 6, 2.6], [-10, 4, 2.4]], tela: [[-0.55, 0.10], [-0.48, 0.08]], fov: 34 } },
-  // Travessia feita: a vista da abertura, agora acesa, e o dia nasce até o fim da frase
+  { id: 'plutao', de: corte('ri', 3), ...chegada('Pluto', [[1.60, -0.56, 0.9], [0.84, -0.36, 1.6]], 0.20), fora: { cam: [[-58, 6, 3.4], [-50, 8, 3.0]], centro: [[0.44, 0.03], [0.30, 0]], emPe: [[0.04, 0.02], [0, 0]], fov: 38 } },
+  { id: 'extrato', de: palavra('ri', 3, 'e quem investe') - 0.15, painel: true, dentro: mais(NO_PAINEL, {}, { fov: 24 }) }, // a conta fecha: as três linhas acesas
+
+  { id: 'terra', de: INICIO.academia - 0.4, ...chegada('Earth', [[1.62, -0.10, 0.9], [0.76, -0.34, 1.7]], 0.12), fora: { cam: [[-62, 9, 5.8], [-54, 11, 4.8]], centro: [[0, 0], [0, 0]], fov: 38 } },
+  { id: 'casa', de: palavra('academia', 0, 'Governança') - 0.35, face: -50, corpo: 'Earth', quadro: 'e', fora: { cam: [[-62, 9, 5.8], [-54, 11, 4.8]], centro: [[1.34, 0.04], [1.24, 0.02]], emPe: embaixo(-0.56), fov: 38, nave: { tela: [[1.70, 0.70, 1.6], [1.00, 0.60, 2.4]], emPe: [[1.30, 0.10, 1.4], [0.20, 0.02, 2.2]], tam: 0.07 } } }, // a volta: a casa no canto, e o mapa das áreas ao lado
+  { id: 'hubble', de: naFrase('academia', 0, 1), face: -50, corpo: 'Earth', quadro: 'e', sonda: { chave: 'Curso FIDC', poe: 58, cam: [[-24, -5, 3.0], [-14, -8, 2.8]], tela: [[1.20, 0.10], [1.12, 0.10]], fov: 34 } },
+  // Travessia feita: a vista da abertura, agora acesa, e o dia nasce até o fim da frase. Duas luzes voltam em ouro; a terceira some no céu
   { id: 'folha-paga', de: INICIO.registro - 0.4, corpo: 'Earth', chao: 'folha', fora: PINTADA },
 
-  // "O comando é seu": o comandante estende a mão para quem olha, com uma luz nova na palma e o Sol da B4 atrás. Depois, a câmera recua até a vista da exploração
+  // "Agora, quem confere é você": o comandante estende a mão para quem olha, com uma luz nova na palma e o Sol da B4 atrás. Depois, a câmera recua até a vista da exploração, com os cursos na tela
   { id: 'comando', de: INICIO.livre - 0.3, corpo: 'Earth', semLuas: true, comandante: { cam: [[2.02, -0.10, 0.12], [1.90, -0.14, 0.10]], mira: [[1.10, -0.42, 0.10], [1.10, -0.43, 0.10]], fov: 38, emPe: [[[2.06, -0.44, 0.46], [1.98, -0.46, 0.43]], [[1.10, -0.50, 0.26], [1.10, -0.51, 0.24]]] } },
-  { id: 'fim', de: falaDe('livre', 1).t - 0.1, foto: TOTAL - 0.1, final: true }
+  { id: 'fim', de: OFERECE, foto: TOTAL - 0.1, final: true }
 ];
+const LISTA = [...DA_HISTORIA, ...DAS_LICOES].sort((a, b) => a.de - b.de);
 
 const AJUSTE = process.env.REACT_APP_AJUSTE && typeof window !== 'undefined' ? window.__ajuste || {} : {};
 export const PLANOS = LISTA.map((p, n) => ({ ...p, ...AJUSTE[p.id], ate: LISTA[n + 1]?.de ?? TOTAL }));
@@ -171,11 +260,8 @@ export function fotoDe(t) {
   return Array.isArray(foto) ? foto.filter(([desde]) => t >= desde).pop()[1] : foto;
 }
 
-// O painel dos cursos entra no primeiro plano que o pede e sai no corte para o primeiro que não pede: [de, até]
-export const PAINEL_DOS_CURSOS = Object.fromEntries(CAPITULOS.map(({ id, inicio, fim }) => {
-  const dela = PLANOS.filter((p) => p.painel && p.de >= inicio - 0.6 && p.de < fim - 0.6);
-  return [id, dela.length ? [dela[0].de, dela[dela.length - 1].ate] : null];
-}));
+// De que lado fica o quadro: o do plano em que ele entra. Os cortes seguintes, com ele na tela, não o mudam de lugar
+export const ladoDoQuadro = ({ de }) => planoEm(de + 0.4)?.quadro || 'e';
 
 // O cinturão de asteroides, a caminho de Júpiter: onde o trecho começa e onde acaba
 // Chega de lado, e não na linha do Sol: a luz pega as pedras de viés, e elas ganham volume
@@ -188,26 +274,31 @@ export const CINTURAO = (jupiter) => {
 
 const andar = (de, ate, u) => de.map((v, k) => lerp(v, ate[k], u));
 export const andamento = (plano, t) => clamp((t - plano.de) / (plano.ate - plano.de), 0, 1);
+const aCamera = (plano, t, constante) => (plano.anda ? smootherstep(t, plano.anda[0], plano.anda[0] + plano.anda[1]) : constante); // quanto do caminho ela já fez
 
-// Onde ficam as luzes da cabine, em metros a partir da cadeira: a nossa, no berço, no alto da viseira do painel; a falsa, ao lado
-// dela, do lado de fora do vidro
-export const BERCO = new THREE.Vector3(0, -0.150, -1.38), LUZ_FALSA = new THREE.Vector3(0.28, -0.07, -1.95);
+// Onde ficam as três luzes da cabine, em metros a partir da cadeira, cada uma no berço dela, no alto da viseira do painel: a maior, a menor e a falsa
+export const BERCO = new THREE.Vector3(0, -0.150, -1.38);
+export const LUGARES = [BERCO, new THREE.Vector3(-0.165, -0.163, -1.375), new THREE.Vector3(0.165, -0.163, -1.375)];
 // De a até c, puxada por b (curva de Bézier de três pontos)
 export const curvaEntre = (a, b, c, u) => a.clone().multiplyScalar((1 - u) ** 2).addScaledVector(b, 2 * u * (1 - u)).addScaledVector(c, u * u);
 
 // Para onde e com que lente se olha dentro da cabine. desvio: quanto o olhar saiu do da cadeira, igual para a cabine e para o espaço
 export function quadroDeDentro(plano, t, emPe, aspecto = 16 / 9) {
   const [a, b] = plano?.dentro || [CADEIRA, CADEIRA];
-  const u = plano?.dentro ? smoothstep(andamento(plano, t), -0.25, 1.25) : 0; // quase constante: corta em movimento
+  const u = plano?.dentro ? aCamera(plano, t, smoothstep(andamento(plano, t), -0.25, 1.25)) : 0; // quase constante: corta em movimento
   const q = Object.fromEntries(Object.keys(CADEIRA).map((k) => [k, lerp(a[k], b[k], u)]));
-  // De lado, a tela da cabine vai de ponta a ponta do quadro: numa janela mais estreita que 16:9, a lente abre até caber a mesma largura
-  if (!emPe && q.lado) {
+  // De perto, a tela da cabine vai de ponta a ponta do quadro: numa janela mais estreita que 16:9, a lente abre até caber a mesma largura
+  if (!emPe && (q.lado || plano?.painel)) {
     const maisEstreita = Math.max(16 / 9 / aspecto, 1);
     q.fov = 2 * radToDeg(Math.atan(Math.tan(degToRad(q.fov / 2)) * maisEstreita));
   }
   // Em pé a tela é estreita: a lente abre e a câmera se mexe menos
-  if (emPe && plano?.painel && q.lado) Object.assign(q, VIDRO, { fov: lerp(60, 54, u), frente: lerp(0.35, 0.53, u) }); // o painel dos cursos cobre a mesa da nave: em vez dela, a janela
-  if (emPe && plano?.prazo) q.fov = 2 * radToDeg(Math.atan((Math.tan(degToRad(q.fov / 2)) * 1.15) / aspecto)); // a mesma tela, de beira a beira
+  if (emPe && (plano?.prazo || plano?.painel)) { // a mesma tela, de beira a beira; com um quadro em cima, ela desce
+    const larga = plano.painel ? lerp(1.5, 1.15, plano.anda ? u : 0) : 1.15; // a do meio é mais larga que as outras; e, quando o olhar sobe para as luzes, elas cabem com menos
+    Object.assign(q, { fov: 2 * radToDeg(Math.atan((Math.tan(degToRad(q.fov / 2)) * larga) / aspecto)), olha: q.olha + (plano.quadro ? 15 : 0), vira: q.lado * -7.8 });
+  }
+  else if (emPe && plano?.quadro && plano.piloto) Object.assign(q, { fov: q.fov * 1.6, olha: q.olha + 11, lado: 0, vira: 180 }); // o quadro em cima, ele embaixo
+  else if (emPe && plano?.quadro) Object.assign(q, { fov: 62, frente: q.frente * 0.45, olha: 8, lado: 0, vira: 0 }); // as luzes no berço, embaixo do quadro
   else if (emPe && plano?.piloto) Object.assign(q, { fov: q.fov * 1.45, lado: q.lado * 0.4, vira: 180 + (q.vira - 180) * 0.4 });
   else if (emPe) {
     const olha = -6.5 + (q.olha + 6.7) * 0.8;
@@ -248,17 +339,21 @@ function rumoNaTela(a, b, largura, giro) {
 
 // Câmera e nave de um plano de fora. Em pé, a lente abre e tudo se aproxima do meio da tela; em tela quase quadrada, só a nave
 export function vooDeFora(plano, t, corpo, emPe, aspecto = 16 / 9) {
-  const { cam, centro: naTela, emPe: noCelular, mira, deitado, fov: lente, rola = [0, 0], nave } = plano.fora, u = andamento(plano, t);
+  const { cam, centro: naTela, emPe: noCelular, mira, deitado, fov: lente, rola = [0, 0], nave } = plano.fora, u = aCamera(plano, t, andamento(plano, t));
   const { centro, raio, pontoEm } = corpo(plano.corpo);
   // No Sol, que está na origem, o ângulo é contado a partir da direção do corpo indicado em de_
   const eixos = eixosDoSol(plano.corpo === 'Sun' ? corpo(plano.de_).centro.clone().negate() : centro);
-  const [ang, alt, longe] = andar(cam[0], cam[1], u), fov = emPe ? lente * 1.52 : lente;
+  const [ang, alt] = andar(cam[0], cam[1], u), longe = cam[0][2] ** (1 - u) * cam[1][2] ** u, fov = emPe ? lente * 1.52 : lente; // a distância muda em razão constante: o recuo não dispara nem arrasta
   const pos = centro.clone().addScaledVector(direcaoDe(eixos, ang, alt), longe * raio);
   const [x, y] = andar(...(emPe && noCelular ? noCelular : naTela), u);
   const alvo = mira ? pontoEm(...mira) : centro, ondeNaTela = emPe && !noCelular ? [x * 0.35, y * 0.8] : [x, y];
   const cima = deitado ? pos.clone().sub(centro).normalize() : CIMA;
   const giro = enquadrar(pos, alvo, ondeNaTela, fov, lerp(rola[0], rola[1], u), cima);
+  return comNave(plano, nave, u, { pos, giro, fov }, corpo, emPe, aspecto);
+}
+function comNave(plano, nave, u, { pos, giro, fov }, corpo, emPe, aspecto) {
   if (!nave) return { pos, giro, fov };
+  const { centro, raio } = corpo(plano.corpo);
   // A nave: o caminho dela na tela, apertado para dentro numa tela mais estreita que 16:9
   const T = Math.tan(degToRad(fov / 2)), largura = emPe ? 0.42 : Math.min((aspecto * 9) / 16, 1);
   const [parte, chega] = (emPe && nave.emPe) || nave.tela;
@@ -271,6 +366,14 @@ export function vooDeFora(plano, t, corpo, emPe, aspecto = 16 / 9) {
   };
   const escala = (nave.tam * (emPe ? 0.8 : 1) * 2 * T * parte[2] * raio) / 1.1;
   return { pos, giro, fov, nave: lugar(u), escala, apagada: Boolean(nave.apagada), rumo: rumoNaTela(parte, chega, largura, giro) };
+}
+
+// A chegada num mundo (../mundos): o planeta cresce até o lugar dele no cartaz, na frente do letreiro, que não se mexe. olhar: a câmera do cartaz, com desvios em graus
+export function vooDaChegada(plano, t, corpo, olhar, emPe, aspecto = 16 / 9) {
+  const { centro, raio } = corpo(plano.corpo), u = andamento(plano, t), falta = (1 - clamp((t - plano.de) / 2.8, 0, 1)) ** 3; // chega depressa e pousa devagar
+  const visto = olhar({ centro, raio, lado: 16 * falta - 3 * u, altura: 6 * falta });
+  visto.pos.sub(centro).multiplyScalar(1 + 0.75 * falta - 0.04 * u).add(centro);
+  return comNave(plano, plano.chegada.nave, u, visto, corpo, emPe, aspecto);
 }
 
 // O que se vê pela janela num plano de dentro, armado para ele: o corpo no lugar pedido da tela, na lente do plano
@@ -290,7 +393,7 @@ export function vooDaSonda(plano, t, corpo, emPe) {
   const direcao = fora.multiplyScalar(Math.cos(a) * Math.cos(h)).addScaledVector(lado, Math.sin(a) * Math.cos(h)).addScaledVector(cima, Math.sin(h));
   const pos = sonda.clone().addScaledVector(direcao, longe * raio * 1.7);
   const [x, y] = andar(tela[0], tela[1], u);
-  return { pos, giro: enquadrar(pos, sonda, emPe ? [0, 0.42] : [x, y], fov), fov };
+  return { pos, giro: enquadrar(pos, sonda, emPe ? [0, plano.quadro ? -0.42 : 0.1] : [x, y], fov), fov };
 }
 
 // A nave no meio das pedras, vista de trás e de lado: por trás, a cápsula é um disco. Ela fica num terço do quadro e Júpiter,

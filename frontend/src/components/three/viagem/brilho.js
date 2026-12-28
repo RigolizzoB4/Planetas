@@ -22,7 +22,7 @@ export function criarFita(passos) {
   const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uCor: { value: new THREE.Color(0, 0, 0) } },
     vertexShader: 'attribute vec2 aOnde; varying vec2 vOnde; void main(){ vOnde = aOnde; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 uCor; varying vec2 vOnde; void main(){ gl_FragColor = vec4(uCor * exp(-vOnde.x * vOnde.x * 4.5) * (1.0 - vOnde.x * vOnde.x) * vOnde.y * vOnde.y, 1.0); }'
+    fragmentShader: 'uniform vec3 uCor; varying vec2 vOnde; void main(){ gl_FragColor = vec4(uCor, exp(-vOnde.x * vOnde.x * 4.5) * (1.0 - vOnde.x * vOnde.x) * vOnde.y * vOnde.y); }'
   });
   const malha = new THREE.Mesh(g, material), eixo = new THREE.Vector3(), lado = new THREE.Vector3(), ver = new THREE.Vector3();
   malha.frustumCulled = false; malha.raycast = () => {};

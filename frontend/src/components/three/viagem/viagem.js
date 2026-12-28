@@ -3,18 +3,20 @@ import * as THREE from 'three';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass';
 import { semAnimacao } from '../../../lib/tela';
 import { agora } from './relogio';
-import { CAPITULOS, INICIO, TOTAL, capituloEm, falaEm } from './capitulos';
+import { CAPITULOS, INICIO, TOTAL, capituloEm, falaEm, falaDe } from './capitulos';
 import { luzPrincipal, luzNoVisor, contraluz, beiraDoTraje, beiraDaTerra, ondeEstaOSol, ondeEstaATerra, chaveDoTraje, penumbraDoTraje, diretaDoTraje, grao } from '../acabamento';
 import { vooEm, vooDoComandante, eixoEm, ladoDaPorta, referencial, lenteDaAbertura, amanhecerEm, ABERTURA, ATRAVESSA, ENTREGA, NAVE_APARECE, TELA_EM_PE } from './voo';
 import {
-  PAINEL_DOS_CURSOS, SEM_PILOTO, paradaEm, planoEm, fotoDe, quadroDeDentro, vooDeFora, vooDaSonda, vooDaJanela, vooFinal, vooNoCinturao, eixosDoSol, direcaoDe, andamento,
-  palavra, CINTURAO, SALARIOS, DIVIDE, TOQUE, CONFERE, FALSA, APROVADA, ATRASO, NOSSA, PAGOU, PASSA, APAGA, LIGA, CHEGOU, COBRA, ATENDE, DIA_92, gestoEm
+  PLANOS, SEM_PILOTO, paradaEm, planoEm, fotoDe, quadroDeDentro, vooDeFora, vooDaChegada, vooDaSonda, vooDaJanela, vooFinal, vooNoCinturao, eixosDoSol, direcaoDe, andamento,
+  palavra, falha, CINTURAO, SALARIOS, DIVIDE, TOQUE, NEGOU, FALSA, FALHAS, GARANTE, ASSINA, SELA, TRAVA, LIBERA, APROVADA, UMA_PAGA, ATRASO, NOSSA, PAGOU, PASSA, APAGA, PRIMEIRA, LIGA, RESPONDE, CHEGOU, COBRA, ATENDE, PROVAS, GRAVACAO, EU_PAGO, NO_REGISTRO, DIA_92, gestoEm
 } from './planos';
 import { carregarEscotilha, criarEscotilha, prepararCasco } from './escotilha';
 import { carregarCabine } from './cabine';
 import { CAMADA_DA_NAVE, carregarAstronauta, criarDuble, criarCarga, criarCarteira } from './elenco';
 import { criarPedras } from './pedras';
 import { criarCidade, noGlobo } from './cidade';
+import { mundoDo, mundoEm } from './passagens';
+import { MUNDOS, olharDoMundo } from '../mundos';
 import { criarFabrica } from './fabrica';
 import { lugarDaLegenda } from './legenda';
 
@@ -26,11 +28,24 @@ const SOL_DO_FILME = 1.1; // quanto ele brilha a mais no filme, contra o céu pr
 const DA_TERRA = new THREE.Color(0.30, 0.42, 0.62), DO_SOL = new THREE.Color(1.1, 0.46, 0.13); // a luz na beira do traje
 const VIRA_PARA_O_SOL = [CAPITULOS[1].falas[0].t - 0.4, CAPITULOS[1].falas[0].t + 1.8];
 const PAROU = ['prologo', 'chegada']; // aqui só a Terra acompanha a nave
+const DAQUI_A_POUCO = 14; // segundos antes de um corpo aparecer em que as texturas de perto dele começam a chegar
 // Um pulso em forma de sino: vale 1 quando x é 0 e some a umas duas larguras dali
 const sino = (x, largura) => Math.exp(-((x / largura) ** 2));
-// A luz falsa falha duas vezes, por um décimo de segundo, em volta do instante dado
-const falha = (t, quando) => ([0, 0.25].some((q) => t > quando + q && t < quando + q + 0.10) ? 0.15 : 1);
-const aFalsaAcesa = (t) => falha(t, FALSA - 0.55) * Math.exp(-Math.max(t - FALSA, 0) * 7);
+// A luz falsa falha de leve antes de a nave desconfiar, e em "até a falsa"; desmascarada, falha duas vezes, por um décimo de segundo, e se apaga
+const DENUNCIA = falaDe('notas', 2).fim - 0.25;
+const aFalsaAcesa = (t) => falha(t, ...[...FALHAS, DENUNCIA].flatMap((q) => [q, q + 0.22]), FALSA - 0.55, FALSA - 0.30) * Math.exp(-Math.max(t - FALSA, 0) * 7);
+// Quem espera pelo comprador respira com ele: no "Eu pago", o vermelho para de bater e fica aceso, firme, até virar ouro
+const calma = (t) => smoothstep(t, EU_PAGO, EU_PAGO + 0.5) * (1 - smoothstep(t, PASSA, PASSA + 0.2));
+// As três luzes da nave em cada instante: a maior, que atrasa e é paga; a menor, paga no dia; e a falsa. ouro: virou dinheiro; vai: e se apaga
+function cargasEm(t) {
+  const passou = (de, dura) => smoothstep(t, de, de + dura), vira = passou(PASSA - 0.03, 0.19);
+  const respondem = 0.6 * sino(t - palavra('cabine', 1, 'recebível') - 0.3, 0.6) + 0.7 * sino(t - DIVIDE - 1.5, 0.4) + 0.5 * sino(t - LIBERA - 0.2, 0.5); // "é o recebível"; quando o fundo as compra; e quando a Diretoria as libera
+  return [
+    { vira, vermelha: passou(NOSSA, 0.12) * (1 - vira), calma: calma(t), vai: passou(APAGA, 1.6), pulso: respondem + 0.9 * sino(t - PASSA - 0.10, 0.22) + 0.6 * sino(t - APROVADA - 0.25, 0.35) },
+    { vira: passou(UMA_PAGA, 0.25), vai: passou(UMA_PAGA + 1.0, 1.2), pulso: respondem + 0.9 * sino(t - UMA_PAGA - 0.15, 0.25) },
+    { fria: passou(NEGOU, 0.5), acesa: aFalsaAcesa(t), pulso: t < NEGOU ? respondem : 0 }
+  ];
+}
 
 function criarRastro(camera) {
   // Cada risco tem duas pontas no mesmo x e y, que não mudam; só a profundidade anda
@@ -74,11 +89,11 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
   // O que se carrega uma vez
   let cabine = null, peca = null, astronauta = null, piloto = null, descartada = false;
   // O que é de cada viagem. frente e curva: para onde a câmera olhava no quadro anterior, e quanto ela está virando
-  let escotilha = null, duble = null, lados = {}, refletiu = false, planoDeAntes = null, capituloDeAntes = -1;
+  let escotilha = null, duble = null, lados = {}, refletiu = false, planoDeAntes = null, capituloDeAntes = -1, tDeAntes = 0, refazer = false;
   let frente = null, curva = 0;
-  const rastro = criarRastro(camera), carga = criarCarga(), carteira = criarCarteira();
+  const rastro = criarRastro(camera), carga = criarCarga(), outras = [criarCarga(), criarCarga()], carteira = criarCarteira();
   const cidade = criarCidade(), fabrica = criarFabrica(), pedras = criarPedras();
-  scene.add(carga.grupo, carteira.malha, pedras.grupo, fabrica.grupo);
+  scene.add(carga.grupo, ...outras.map(({ grupo }) => grupo), carteira.malha, pedras.grupo, fabrica.grupo);
   // Metade da altura do quadro, a uma unidade da câmera: passa da tela (1 = meia altura) para o mundo
   const meiaLente = () => Math.tan(degToRad(camera.fov / 2));
   // O que se vê pela escotilha aberta: o espaço e, por cima, a cabine, com a mesma câmera
@@ -131,7 +146,7 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
     carregarCabine().then(chegou(guardarCabine)).catch(avisar('a cabine não carregou; a viagem segue sem ela')),
     carregarEscotilha().then(chegou((p) => { peca = p; })).catch(avisar('a escotilha não carregou; a câmera entra direto')),
     carregarAstronauta().then(chegou(guardarAstronauta)).catch(avisar('o astronauta não carregou; a cena segue sem ele')),
-    cidade.pronta, fabrica.pronta, pedras.pronta
+    cidade.pronta, fabrica.pronta
   ]).then(sentarPiloto);
   // Arquivo que nunca responde não prende o embarque: a viagem parte sem ele
   const pronta = Promise.race([tudo, new Promise((fim) => { setTimeout(fim, ESPERA_DA_NAVE); })]);
@@ -151,22 +166,24 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
   function cortar(plano, i) {
     const { id, corpo: daqui } = CAPITULOS[i], antes = CAPITULOS[Math.max(i - 1, 0)].corpo, parou = PAROU.includes(id);
     const quemAparece = () => {
-      if (plano?.chao || plano?.comandante) return []; // no fim, só ele e o Sol: a Terra seria um caco no canto do quadro
+      if (plano?.chao || plano?.comandante || plano?.soCeu) return []; // no fim, só ele e o Sol: a Terra seria um caco no canto do quadro
       if (plano?.corpo) return [plano.corpo];
       if (parou) return ['Earth'];
       return [daqui, plano ? null : antes]; // em voo, pela janela: o corpo que chega e o que ficou para trás
     };
-    palco.soCorpos(plano?.final ? null : quemAparece());
+    palco.soCorpos(plano?.final || plano?.sistema ? null : quemAparece());
+    palco.clarear(0); // o que 'sistema' acendeu apaga no corte
     palco.luz(parou ? 'Aurora 7' : daqui);
+    palco.mostrarOSol((!plano?.quadro || plano.corpo === 'Sun') && !mundoDo(plano)); // atrás de um quadro, a marca dele brigaria com o texto; e, no céu de um mundo, ele é só a claridade
     palco.estudio.longeDaTerra(!parou && plano?.corpo !== 'Earth');
     palco.virarOCeu(plano?.ceu || 0);
     // Caronte viraria uma bola preta na frente do Sol; a Lua, uma bola na beira do quadro dos cursos; e Io, amarela, mais uma moeda
     palco.semVizinhos(parou || ['ri', 'academia'].includes(id) || Boolean(plano?.semLuas));
     const deForaDoCorpo = plano?.corpo && (!plano.dentro || plano.espaco);
     if (!parou) palco.soSonda(deForaDoCorpo ? plano.sonda?.chave || null : true);
-    if (plano?.face !== undefined) {
-      const eixos = eixosDoSol(corpo(plano.corpo).centro), deOndeSeOlha = (plano.fora || plano.espaco)?.cam[0][0] ?? plano.sonda.poe;
-      palco.mostrarFace(plano.corpo, plano.face, direcaoDe(eixos, deOndeSeOlha, 0));
+    if (plano?.face !== undefined && (plano.fora || plano.espaco || plano.sonda)) { // na tela do painel e no contraplano, ele não aparece
+      const { centro, raio } = corpo(plano.corpo), cartaz = plano.chegada && palco.mundo.pose(), deOndeSeOlha = (plano.fora || plano.espaco)?.cam[0][0] ?? plano.sonda.poe;
+      palco.mostrarFace(plano.corpo, plano.face, cartaz ? olharDoMundo(mundoDo(plano), cartaz.planeta, { centro, raio }).pos.sub(centro) : direcaoDe(eixosDoSol(centro), deOndeSeOlha, 0));
     }
     if (plano?.sonda) palco.porSonda(plano.sonda.chave, direcaoDe(eixosDoSol(corpo(plano.corpo).centro), plano.sonda.poe, 0));
     if (plano?.cinturao) {
@@ -176,30 +193,60 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
     }
     frente = null; curva = 0;
   }
-  // As texturas de perto do próximo corpo sobem enquanto a nave ainda está neste
-  function vestir(i) {
-    const corposDe = (capitulo) => {
-      if (!capitulo) return [];
-      if (PAROU.includes(capitulo.id)) return ['Earth'];
-      if (capitulo.id === 'mesa') return ['Jupiter', 'Earth']; // no meio do capítulo, o dinheiro desce na Terra
-      if (capitulo.id === 'ri') return ['Pluto', 'Jupiter']; // e aqui ele volta para o fundo
-      return [capitulo.corpo];
-    };
-    const quais = [CAPITULOS[i], CAPITULOS[i + 1]].flatMap(corposDe);
-    palco.vestir([...new Set(quais.filter((c) => c && c !== 'Sun'))]);
+  // As texturas de perto de cada corpo sobem um pouco antes de ele aparecer, e só as de quem está perto de aparecer ficam na placa.
+  // O modelo pode ter chegado depois do ensaio: o programa dele é montado agora, e não no corte
+  let vestidos = '';
+  function vestir(t) {
+    const logo = PLANOS.filter(({ de, ate }) => ate > t && de < t + DAQUI_A_POUCO), quais = [...new Set(logo.map((p) => (p.trilho || p.chao ? 'Earth' : p.corpo)).filter((c) => c && c !== 'Sun'))];
+    if (quais.join() === vestidos) return;
+    vestidos = quais.join(); palco.vestir(quais);
+    const r = composer.renderer, antes = r.getRenderTarget();
+    r.setRenderTarget(composer.renderTarget1);
+    [...quais, ...logo.map(({ sonda }) => sonda?.chave)].map((c) => c && alvo(c)?.objeto).filter(Boolean).forEach((o) => r.compileAsync(o, camera, scene).catch(() => {}));
+    r.setRenderTarget(antes);
+  }
+  // O céu, o letreiro e as nuvens do mundo em que a nave está. porDentro: vistos pela janela, ou atrás de uma pintura, nada deles passa na frente; porCima: a pintura cobre o céu inteiro
+  let doMundo = null;
+  function vestirOMundo({ chave, forca, inunda, letras }, porDentro = false, porCima = false) {
+    if (chave && chave !== doMundo) { doMundo = chave; palco.mundo.vestir(chave); }
+    palco.mundo.forca(forca); palco.mundo.inundar(inunda); palco.mundo.letreiro(letras); palco.mundo.dentro(porDentro); palco.semCeu(forca > 0 || porCima);
+  }
+  // A luz de um mundo: a cor de cima do céu dele, com a força de uma luz, e a de baixo, que enche a sombra
+  const luzes = { luz: new THREE.Color(1, 1, 1), sombra: new THREE.Color(0, 0, 0), forca: 0 }, noCeu = new THREE.Color();
+  function corDoMundo({ chave, forca }) {
+    luzes.forca = chave ? forca : 0;
+    if (chave) { const { alto, baixo } = MUNDOS[chave], inteira = (c) => c.multiplyScalar(1 / Math.max(c.r, c.g, c.b)); inteira(luzes.luz.set(alto)); inteira(luzes.sombra.set(baixo).lerp(luzes.luz, 0.25)); }
+    return luzes;
+  }
+  // O céu do mundo enche a sombra do corpo que está no quadro
+  let banhado = false;
+  function banharOCorpo(plano, { chave, forca }) {
+    if (!forca) { if (banhado) palco.banhar(null); banhado = false; return; }
+    banhado = true;
+    palco.banhar(MUNDOS[chave], new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), corpo(plano?.corpo || chave).centro.sub(camera.position).normalize(), { enche: 1.1 * forca, contorno: 2.2 * forca });
+  }
+  function esconderOEspaco() { palco.soCorpos([]); palco.soSonda(null); palco.mostrarOSol(false); palco.semVizinhos(true); }
+  // As pinturas e as pedras, que só aparecem bem depois, chegam com o visitante já a bordo e sobem para a placa uma a uma
+  async function trazerOResto() {
+    if (!doMundo) { doMundo = 'Mercury'; palco.mundo.vestir(doMundo); } // as nuvens e a letra do primeiro mundo chegam antes dele
+    await Promise.all([fabrica.carregarAsOutras(), pedras.carregar(), palco.mundo.pronta()]);
+    for (const x of [...fabrica.texturas(), pedras.textura.value].filter(Boolean)) {
+      if (descartada) return;
+      composer.renderer.initTexture(x);
+      await new Promise((f) => { setTimeout(f, 60); });
+    }
   }
 
-  // As luzes que andam do lado de fora: a venda, branca, na mão do comandante até a escotilha; a nota falsa, em Marte; e o
-  // dinheiro do comprador, dourado, que entra em Júpiter, onde o fundo está. Dentro da nave, a luz é a do
-  // painel (cabine.js); na Terra, a de cidade.js e fabrica.js.
-  function levarCarga(t, { dentro, plano, fora }) {
+  // As luzes que andam do lado de fora: as três vendas, brancas, na mão do comandante até a escotilha; e o dinheiro do comprador,
+  // dourado, que entra em Júpiter, onde o fundo está. Dentro da nave, as do painel (cabine.js); na Terra, as de cidade.js e fabrica.js.
+  function levarCarga(t, { dentro, plano }) {
     daCarga.intensity = 0; luzNoVisor.cor.value.setScalar(0);
-    const luz = lugarDaCarga(t, { dentro, plano, fora });
+    const luz = lugarDaCarga(t, { dentro, plano });
     carga.atualizar(luz?.lugar || null, { t, camera, ...luz });
+    outras.forEach((c, n) => c.atualizar(luz?.vizinhas?.[n] || null, { t, camera, ...luz, tamanho: (luz?.tamanho || 0) * 0.62 }));
   }
-  function lugarDaCarga(t, { dentro, plano, fora }) {
+  function lugarDaCarga(t, { dentro, plano }) {
     if (!dentro) return cargaNaMao(t);
-    if (plano?.falsa && fora) return luzFalsa(t, plano);
     if (plano?.leva) return dinheiroQueChega(t, plano);
     if (plano?.comandante) return luzNova(t);
     return null;
@@ -218,27 +265,19 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
     const naPorta = ponto.addScaledVector(normal, lerp(0.30, -0.12, entra));
     const lugar = mao.clone().lerp(naPorta, u);
     lugar.y += Math.sin(Math.PI * u) * 0.03 + Math.sin(t * 2.1) * 0.004 * u * (1 - entra);
-    const fala = CAPITULOS[1].falas[0].t + 1.1, dita = sino(t - fala, 0.7); // "a carga de hoje é uma luz": ela responde
+    const fala = CAPITULOS[1].falas[0].t + 1.1, dita = sino(t - fala, 0.7); // "a carga são três luzes": elas respondem
     // No vazio, visto de costas, ele é uma silhueta: a luz que carrega na frente do peito faz o contorno
     const costas = 1 - smoothstep(t, CAPITULOS[0].falas[3].t - 0.2, CAPITULOS[0].falas[3].t + 1.6);
     const tamanho = lerp(0.052, 0.19, costas) + 0.05 * smoothstep(u, 0, 0.5) * (1 - entra);
     if (entra === 1) return null;
     clarear(lugar, 1.7 * (1 + dita), 1.4, 0xfff0de); // forte: o traje só pega um quinto dela (diretaDoTraje), e a palma ficava preta
     espelhar(lugar, 1 + dita * 0.5);
-    return { lugar, base: corpo('Aurora 7').centro, valor: 0, pulso: dita * 0.5, tamanho };
+    // As outras duas giram devagar em volta da maior; no vazio, de costas, ele as esconde: só a claridade aparece
+    const { r } = referencial(corpo('Aurora 7').centro), abre = 0.088 * (1 - costas) * lerp(1, 0.55, entra);
+    const vizinhas = [0, 1].map((n) => { const a = t * 0.35 + n * Math.PI + 0.3; return lugar.clone().addScaledVector(r, Math.cos(a) * abre).add(new THREE.Vector3(0, 0.030 * (1 - costas) + Math.sin(a) * abre * 0.35, 0)); });
+    return { lugar, base: corpo('Aurora 7').centro, valor: 0, pulso: dita * 0.5, tamanho, vizinhas: costas < 0.6 ? vizinhas : null };
   }
   const FORA_DO_QUADRO = 0.12; // quanto além da beira da tela uma luz nasce ou some
-  // [x, y, z] do quadro para o mundo: x e y em meias alturas dele, z em raios do corpo
-  function doQuadro([x, y, z], raio) {
-    const T = meiaLente();
-    return new THREE.Vector3(x * T * z, y * T * z, -z).multiplyScalar(raio).applyQuaternion(camera.quaternion).add(camera.position);
-  }
-  // Uma luz igual à nossa acompanha a nave: a nota falsa. Conferida, ela perde a cor, falha e se apaga
-  function luzFalsa(t, plano) {
-    const { centro, raio } = corpo(plano.corpo), u = andamento(plano, t), [de, ate] = plano.falsa[camera.aspect < 1 ? 'emPe' : 'tela'];
-    const lugar = doQuadro(de.map((x, k) => lerp(x, ate[k], u)), raio);
-    return { lugar, base: centro, valor: 0, pulso: 0.1, tamanho: lugar.distanceTo(camera.position) * (plano.falsa.tam || 0.040), fria: smoothstep(t, CONFERE, CONFERE + 0.35), forca: aFalsaAcesa(t) };
-  }
   // Entra pela direita, contra o preto, e termina na beira do corpo que olha para ele
   function dinheiroQueChega(t, plano) {
     const { centro, raio } = corpo(plano.corpo), longe = camera.position.distanceTo(centro) * 0.36, T = meiaLente();
@@ -262,22 +301,18 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
   // No fim, "outra luz acaba de chegar": ela acende na palma da mão dele, estendida para quem olha
   function luzNova(t) {
     if (!astronauta?.grupo.visible) return null;
-    const lugar = astronauta.maos(), chega = palavra('livre', 0, 'luz'), acende = smoothstep(t, chega - 0.2, chega + 0.4), dita = sino(t - palavra('livre', 0, 'comando') - 0.2, 0.5);
+    const lugar = astronauta.maos(), chega = palavra('livre', 0, 'luz'), acende = smoothstep(t, chega - 0.2, chega + 0.4), dita = sino(t - palavra('livre', 0, 'verdadeira') - 0.2, 0.5);
     clarear(lugar, 1.5 * acende * (1 + dita), 1.4, 0xfff0de); espelhar(lugar, acende);
     return { lugar, base: corpo('Aurora 7').centro, valor: 0, pulso: dita * 0.5, tamanho: 0.052, forca: acende };
   }
 
-  // O painel dos cursos na tela: onde começa e até onde desce, para a legenda da cabine não passar por baixo dele. 1 é meia tela
-  function bordaDoPainel() {
-    const e = document.querySelector('.viagem-cursos');
-    return e && { borda: (2 * e.offsetLeft) / window.innerWidth - 1, base: 1 - (2 * (e.offsetTop + e.offsetHeight)) / window.innerHeight };
-  }
-
   // Câmera (e nave) dos planos filmados de fora da cabine; null quando quem conduz é o voo da própria nave
-  function tomadaDeFora(plano, t, emPe) {
+  function tomadaDeFora(plano, t, emPe, mundo) {
     if (!plano) return null;
     if (plano.comandante) return vooDoComandante(plano.comandante, andamento(plano, t), corpo('Aurora 7').centro, emPe);
-    if (plano.chao) return { pos: NO_ALTO.clone(), giro: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.17, 2.2, 0, 'YXZ')), fov: plano.fora.fov };
+    if (plano.chao || plano.soCeu) return { pos: NO_ALTO.clone(), giro: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.17, 2.2 + (plano.soCeu ? 0.05 * andamento(plano, t) : 0), 0, 'YXZ')), fov: plano.fora?.fov || 48 };
+    const cartaz = plano.chegada && palco.mundo.pose();
+    if (cartaz) return vooDaChegada(plano, t, corpo, (desvio) => olharDoMundo(mundo.chave, cartaz.planeta, desvio), emPe, camera.aspect);
     if (plano.fora) return vooDeFora(plano, t, corpo, emPe, camera.aspect);
     if (plano.sonda) return vooDaSonda(plano, t, corpo, emPe);
     if (plano.cinturao) return vooNoCinturao(plano, t, corpo, emPe);
@@ -287,7 +322,7 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
 
   if (process.env.REACT_APP_AJUSTE) window.__cena = scene;
   return {
-    pronta,
+    pronta, passe,
     // Ensaio antes do embarque: programas montados e texturas na placa. Sem ele o filme congelava quando o comandante
     // aparecia e quando a porta abria
     async ensaiar(aindaVale) {
@@ -297,7 +332,7 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
       const antes = r.getRenderTarget();
       r.setRenderTarget(composer.renderTarget1); // com o alvo do filme preso; sem ele, montaria a variante errada
       const pecas = [
-        nave, duble?.grupo, astronauta?.grupo, carga.grupo, carteira.malha, cidade.grupo, fabrica.grupo, pedras.grupo,
+        nave, duble?.grupo, astronauta?.grupo, carga.grupo, ...outras.map(({ grupo }) => grupo), carteira.malha, cidade.grupo, fabrica.grupo, pedras.grupo,
         peca?.batente, peca?.porta, peca?.abertura
       ].filter(Boolean);
       piloto?.preparar(r);
@@ -317,7 +352,9 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
         r.initTexture(x);
         await folga();
       }
-      if (aindaVale()) await palco.vestir(['Earth']); // quem já embarcou ou foi explorar está olhando outro planeta de perto
+      // A Terra de perto só aparece uns dez segundos depois do embarque: numa rede lenta, o visitante não espera por ela aqui
+      if (aindaVale()) await Promise.race([palco.vestir(['Earth']), new Promise((f) => { setTimeout(f, 1200); })]); // quem já embarcou ou foi explorar está olhando outro planeta de perto
+      trazerOResto();
     },
     // Devolve true enquanto a viagem dura
     atualizar(delta) {
@@ -330,9 +367,12 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
       if (!duble) { duble = criarDuble(objeto); scene.add(duble.grupo); } // antes da escotilha, para copiar a cápsula inteira
       if (capituloDeAntes < 0) { naCamada(CAMADA_DA_NAVE); camera.layers.enable(CAMADA_DA_NAVE); } // com ou sem porta
       const novoCapitulo = capituloDeAntes !== i, novoPlano = planoDeAntes !== plano;
-      if (novoCapitulo) vestir(i);
+      if (novoPlano || novoCapitulo) vestir(t);
       if (dentro && novoCapitulo) palco.amanhecer(1); // se a página travou no começo e voltou já dentro da nave, o Sol não fica apagado
-      if (novoPlano || (novoCapitulo && !plano)) cortar(plano, daVez);
+      // Num salto, os planetas ainda giram pelo tempo pulado, noutro laço: no quadro seguinte o corte se refaz, e a face é a de quem não pulou
+      const cortou = novoPlano || (novoCapitulo && !plano);
+      if (cortou || refazer) cortar(plano, daVez);
+      refazer = cortou && Math.abs(t - tDeAntes) > 0.5; tDeAntes = t;
       if (!dentro) { palco.amanhecer(nascer); palco.mostrarATerra(nascer > 0); }
       palco.marca(smoothstep(t, ATRAVESSA, ATRAVESSA + 1.6)); // de fora, a cápsula passaria na frente dela e a cortaria
       capituloDeAntes = i; planoDeAntes = plano;
@@ -359,7 +399,9 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
       doSol.intensity = comEle ? 1.9 : 0;
       if (escotilha && comEle) { enchimento.position.copy(escotilha.luz()); doSol.position.copy(escotilha.luzDoSol()); }
 
-      const fora = tomadaDeFora(plano, t, emPe);
+      const mundo = mundoEm(t, plano), daqui = corDoMundo(mundo), semJanela = Boolean(plano?.piloto && piloto && cabine);
+      vestirOMundo(semJanela && !mundo.inunda ? { ...mundo, forca: 0 } : mundo, Boolean(plano?.dentro || plano?.chao), semJanela || Boolean(plano?.chao));
+      const fora = tomadaDeFora(plano, t, emPe, mundo);
       const voo = vooEm(t, corpo, { lados, recuo: emPe ? TELA_EM_PE : 1 });
       const quadro = quadroDeDentro(plano, t, emPe, camera.aspect), eixo = eixoEm(t);
       const janela = plano?.espaco ? vooDaJanela(plano, t, corpo, quadro.fov, emPe) : null;
@@ -371,11 +413,6 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
         camera.quaternion.multiply(quadro.desvio);
         camera.rotateZ(voo.rolagem);
       }
-      // Fora da nave, a tremidinha de câmera na mão: lenta e quase imperceptível
-      if ((!dentro || fora) && !plano?.final) {
-        camera.rotateX(Math.sin(t * 1.1) * 0.0011 + Math.sin(t * 2.3) * 0.0005);
-        camera.rotateY(Math.sin(t * 0.9 + 2) * 0.0011);
-      }
       const deFora = lenteDaAbertura(t, emPe ? 62 : FOV_DA_CENA); // em pé, a chegada abre o ângulo para a cena caber
       const deDentro = lerp(deFora, quadro.fov, smootherstep(t, ABERTURA.aberta - 1, INICIO.cabine + 1.6));
       camera.fov = fora ? fora.fov : deDentro;
@@ -384,6 +421,7 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
       else camera.near = fora ? 0.01 : NEAR_DA_CENA;
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
+      banharOCorpo(plano, mundo);
       rastro.atualizar(t, dentro && !fora && !janela ? voo.velocidade : 0);
 
       objeto.visible = !dentro && !plano && t > NAVE_APARECE; // sozinho no vazio, o comandante não tem nave por perto
@@ -416,15 +454,16 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
       if (plano?.cinturao) pedras.acompanhar(CINTURAO(corpo('Jupiter').centro)[0]);
 
       // As outras vendas da carteira, em volta de Urano. Todas em dia: a que atrasa é a nossa
-      const naCarteira = CAPITULOS[daVez].id === 'monitoramento' && Boolean(plano?.escuro);
-      if (naCarteira) {
+      if (plano?.carteira) {
         const { centro: urano, raio } = corpo('Uranus');
         carteira.atualizar(true, { t, centro: urano, raio, altura: composer.renderer.domElement.height });
       } else carteira.atualizar(false, {});
       // Antes de embarcar, a luz sobe da fábrica, primeiro vista da estrada e depois do alto; já em ouro, desce para ela
       const luzDaCidade = dentro ? { t, desce: [plano?.de, plano?.ate], camera } : { t, sobe: SALARIOS + 0.6, camera };
       cidade.atualizar(plano?.noite ? alvo('Earth').objeto : null, luzDaCidade);
-      fabrica.atualizar(plano?.chao, { t, u: plano?.chao ? andamento(plano, t) : 0, sobe: SALARIOS, toque: TOQUE, avisa: DIA_92, sai: PAGOU, liga: LIGA, chegou: CHEGOU, cobra: COBRA, atende: ATENDE, camera });
+      fabrica.atualizar(plano?.chao, {
+        t, u: plano?.chao ? andamento(plano, t) : 0, lado: { e: 1, d: -1 }[plano?.quadro] || 0, mundo: MUNDOS[CAPITULOS[daVez].corpo], garante: GARANTE, assina: ASSINA, sela: SELA, primeira: PRIMEIRA, provas: PROVAS, gravacao: GRAVACAO, registro: NO_REGISTRO, sobe: SALARIOS, toque: TOQUE, avisa: DIA_92, sai: PAGOU, liga: LIGA, responde: RESPONDE, chegou: CHEGOU, inicio: plano?.de, cobra: COBRA, atende: ATENDE, camera
+      });
       grao.uQuadro.value = Math.floor(t * 24);
       const acende = plano?.final ? smoothstep(t, TOTAL - 1.7, TOTAL - 0.2) : 0; // o céu e o Sol do filme ficam até a câmera chegar; aí a exploração acende
       palco.clarao(SOL_DO_FILME * (1 - acende));
@@ -437,6 +476,7 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
       ondeEstaOSol.value.setScalar(0); ondeEstaATerra.value.setScalar(0);
       if (comEle && astronauta) { ondeEstaOSol.value.copy(astronauta.grupo.position).negate().normalize(); ondeEstaATerra.value.copy(corpo('Earth').centro).sub(astronauta.grupo.position).normalize(); }
       if (plano?.final) palco.clarear(acende);
+      if (plano?.sistema) palco.clarear(0.6 * smoothstep(andamento(plano, t), 0.10, 0.60)); // as órbitas e os nomes surgem com o recuo
 
       const olhando = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
       const curvaCrua = frente && delta > 0 && !fora && !novoPlano ? clamp(frente.clone().cross(olhando).y / delta, -1, 1) : 0;
@@ -445,14 +485,11 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
       const portaAberta = Boolean(escotilha && cabine) && !dentro && t > ABERTURA.porta;
       passe.enabled = Boolean(cabine) && dentro && !fora;
       // Onde a legenda aparece: na borda da janela, dentro da cabine, ou na tarja da página
-      const semLado = emPe || window.innerWidth <= 900 || window.innerHeight <= 480;
-      const painelAberto = Object.values(PAINEL_DOS_CURSOS).some((x) => x && t >= x[0] && t < x[1]);
-      const painelNoLugar = semLado && painelAberto; // no celular, o painel dos cursos ocupa o lugar dela: a legenda vai para a tarja
       // Nos ângulos de lado e no contraplano, a borda da janela não está de frente para quem lê; e com a câmera nas telas, ela fica no meio
       // do quadro, longe da tarja. Em pé, só o contraplano sai da vista de frente
       const deLado = Boolean(plano?.piloto || (plano?.dentro && (plano.dentro[0].lado || plano.dentro[0].olha < -12)));
       const bordaDeLado = deLado && !(emPe && !plano.piloto);
-      lugarDaLegenda.naCabine = passe.enabled && t < INICIO.livre && !painelNoLugar && !bordaDeLado;
+      lugarDaLegenda.naCabine = passe.enabled && t < INICIO.livre && !bordaDeLado && !plano?.quadro;
       lugarDaLegenda.aBordo = dentro && t < INICIO.livre;
       if (passe.enabled || portaAberta) {
         // O Sol visto da cadeira, e não de para onde o plano olha
@@ -462,40 +499,35 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
         const deFrente = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion.clone().multiply(daCadeira));
         const doSolDireto = 0.10 + 0.90 * Math.max(0, deFrente.dot(paraOSol) * 0.75 + 0.25) ** 1.6;
         const sol = janela ? Math.max(doSolDireto, 0.5) : doSolDireto; // o corpo na janela banha a cabine com a cor dele
-        const vira = smoothstep(t, PASSA - 0.03, PASSA + 0.16), vermelha = smoothstep(t, NOSSA, NOSSA + 0.12) * (1 - vira); // o vermelho, na luz e na cabine, só acaba quando ela vira dinheiro
+        const cargas = cargasEm(t), [{ vira, vermelha, vai, pulso }] = cargas; // o vermelho, na luz e na cabine, só acaba quando ela vira dinheiro
         const susto = smoothstep(t, ATRASO, ATRASO + 0.08) * (1 - smoothstep(t, NOSSA, NOSSA + 0.1)); // uma não foi paga, e ainda não se sabe qual: a cabine perde a luz
-        const penumbra = CAPITULOS[i].id === 'monitoramento' ? smoothstep(t, INICIO.monitoramento, INICIO.monitoramento + 1) : 0;
-        const aLuzResponde = 0.6 * sino(t - palavra('cabine', 1, 'venda') - 0.15, 0.6); // "o dinheiro dessa venda": ela responde
-        // A venda no berço. O fundo a compra: o dinheiro dele sai de Júpiter, e o aro fica dourado. O comprador paga ao fundo: ela vira ouro, cumpriu
-        // o que prometia, e se apaga; e o aro volta a ser de aço
-        // A nossa pulsa quando a conferência e o comitê a aprovam, quando o fundo a compra e quando o comprador paga
-        const pulsos = 0.7 * sino(t - DIVIDE - 1.5, 0.4) + 0.9 * sino(t - PASSA - 0.10, 0.22) + 0.6 * sino(t - CONFERE - 0.15, 0.3) + 0.6 * sino(t - APROVADA - 0.25, 0.35);
+        const trava = plano?.aula ? 0 : smoothstep(t, TRAVA, TRAVA + 0.12) * (1 - smoothstep(t, LIBERA, LIBERA + 0.5)); // "tudo trava": a nave fica a meia-luz até a Diretoria liberar
+        const penumbra = ['Uranus', 'Neptune'].includes(CAPITULOS[i].corpo) ? smoothstep(t, INICIO.monitoramento, INICIO.monitoramento + 1) : 0;
+        // As vendas no berço. O fundo compra duas: o dinheiro dele sai de Júpiter, e o aro fica dourado. O comprador paga ao fundo: a venda vira ouro,
+        // cumpriu o que prometia, e se apaga; e o aro volta a ser de aço
         const luz = {
+          cargas,
           vendida: smoothstep(t, DIVIDE + 0.7, DIVIDE + 1.3) * (1 - smoothstep(t, PASSA + 0.6, PASSA + 1.2)),
           parte: clamp((t - DIVIDE) / 2.3, 0, 1),
           doFundo: deDentroDela(corpo('Jupiter').centro.sub(camera.position).normalize()),
-          vira, vermelha,
-          vai: smoothstep(t, APAGA, APAGA + 1.6),
-          imita: plano?.falsa && !plano.piloto ? aFalsaAcesa(t) : 0, // perde a cor quando a nota é conferida; depois falha e se apaga
-          fria: smoothstep(t, CONFERE, CONFERE + 0.35),
-          banho: smoothstep(t, PASSA - 0.05, PASSA + 0.15) * Math.exp(-Math.max(t - PASSA, 0) * 1.5),
-          pulso: pulsos + aLuzResponde,
+          banho: smoothstep(t, PASSA - 0.05, PASSA + 0.15) * Math.exp(-Math.max(t - PASSA, 0) * 1.5) + 0.35 * smoothstep(t, UMA_PAGA, UMA_PAGA + 0.2) * Math.exp(-Math.max(t - UMA_PAGA, 0) * 1.8),
+          pulso,
           colada: Boolean(plano?.piloto)
         };
         const daCabine = {
           t, i, voo, sol, direcaoDoSol, eixo, quadro, abertura: camera.fov, aspecto: camera.aspect, corpo, giroLateral: curva * 0.35,
-          fala: lugarDaLegenda.naCabine ? falaEm(relogio) : null, relogio, penumbra, susto, alerta: vermelha, luz,
-          comCursos: Boolean(plano?.painel), vizinho: lugarDaLegenda.naCabine && painelAberto ? bordaDoPainel() : null
+          fala: lugarDaLegenda.naCabine ? falaEm(relogio) : null, relogio, penumbra, susto, trava, alerta: vermelha, luz, mundo: daqui
         };
         cabine.atualizar(daCabine);
         if (plano?.piloto && novoPlano) {
           // A nave, no mundo: onde a câmera da cabine está, descontado o olhar dela lá dentro
           const nave = { pos: camera.position, giro: camera.quaternion.clone().multiply(cabine.camera.quaternion.clone().invert()) };
-          piloto?.fotografar(composer.renderer, plano.piloto, scene, nave, cabine.cena);
+          piloto?.fotografar(composer.renderer, plano.piloto, scene, nave, cabine.cena, mundo.forca ? noCeu.copy(daqui.luz).multiplyScalar(1.4 * mundo.forca) : null);
         }
-        piloto?.atualizar(plano?.piloto || null, t, { pulso: aLuzResponde, vigilia: plano?.escuro, ouro: luz.vira, foi: luz.vai, vermelha, falsa: Boolean(plano?.falsa), olho: new THREE.Vector3(quadro.lado, quadro.alto, -quadro.frente), pose: plano ? gestoEm(plano, t) : undefined });
+        if (plano?.piloto && piloto) esconderOEspaco(); // já fotografado para o visor: a pintura atrás dele cobre a tela inteira
+        piloto?.atualizar(plano?.piloto || null, t, { pulso, trava, calma: cargas[0].calma, vigilia: plano?.escuro, ouro: vira, foi: vai, vermelha, lados: cargas.slice(1).map((c) => ({ forca: (c.acesa ?? 1) * (1 - (c.vai || 0)), ouro: c.vira, fria: c.fria })), olho: new THREE.Vector3(quadro.lado, quadro.alto, -quadro.frente), pose: plano ? gestoEm(plano, t) : undefined, mundo: daqui });
       }
-      levarCarga(t, { dentro, plano, fora });
+      levarCarga(t, { dentro, plano });
       if (portaAberta) { // pela escotilha, o Sol enchia o vão de laranja, e a cabine parecia um forno: ele fica mais fraco e chega ao normal quando a câmera entra
         palco.clarao(lerp(-0.62, SOL_DO_FILME, smoothstep(t, INICIO.cabine - 0.9, INICIO.cabine))); desenharPortal(); palco.clarao(SOL_DO_FILME);
       }
@@ -504,11 +536,11 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
     },
     encerrar() {
       passe.enabled = false; rastro.linhas.visible = false;
-      frente = null; lados = {}; refletiu = false; planoDeAntes = null; capituloDeAntes = -1;
+      frente = null; lados = {}; refletiu = false; planoDeAntes = null; capituloDeAntes = -1; doMundo = null; vestirOMundo({ forca: 0, inunda: 0, letras: 0 }); banharOCorpo(null, {});
       lugarDaLegenda.naCabine = lugarDaLegenda.aBordo = false;
       naCamada(0); camera.layers.disable(CAMADA_DA_NAVE);
       duble?.descartar(); duble = null;
-      carga.atualizar(null); carteira.atualizar(false, {}); cidade.atualizar(null); fabrica.atualizar(null); piloto?.atualizar(null);
+      [carga, ...outras].forEach((c) => c.atualizar(null)); carteira.atualizar(false, {}); vestidos = ''; cidade.atualizar(null); fabrica.atualizar(null); piloto?.atualizar(null);
       pedras.grupo.visible = false;
       alvo('Aurora 7').objeto.visible = true;
       if (astronauta) astronauta.grupo.visible = false;
@@ -520,7 +552,7 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
     },
     descartar() {
       descartada = true;
-      [escotilha, peca, piloto, cabine, astronauta, duble, carga, carteira, cidade, fabrica, pedras].forEach((x) => x?.descartar());
+      [escotilha, peca, piloto, cabine, astronauta, duble, carga, ...outras, carteira, cidade, fabrica, pedras].forEach((x) => x?.descartar());
       portal.dispose();
       rastro.linhas.geometry.dispose(); rastro.linhas.material.dispose();
     }

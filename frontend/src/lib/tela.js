@@ -1,7 +1,7 @@
 // O que a interface precisa saber sobre a tela de quem está vendo.
 
-// Abaixo desta largura a lateral vira gaveta por cima da cena, em vez de empurrar a cena (o md do Tailwind)
-export const telaPequena = () => typeof window !== 'undefined' && window.innerWidth < 768;
+// No celular, em pé ou deitado, a lateral vira gaveta por cima da cena, em vez de empurrar a cena. As classes de App.js usam a mesma medida
+export const telaPequena = () => typeof window !== 'undefined' && (window.innerWidth < 768 || window.innerHeight < 500);
 
 // Quem pediu menos movimento ao sistema: a câmera troca de lugar sem animação, e a viagem passa em quadros parados.
 // Muito computador de empresa vem com isso ligado para poupar a máquina; o convite deixa pedir o movimento de volta.

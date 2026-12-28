@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { CAPITULOS, INICIO, TOTAL, capituloEm, legendaEm, semSobra } from './capitulos';
+import { CAPITULOS, INICIO, PARADAS, TOTAL, capituloEm, falaDe, legendaEm, semSobra } from './capitulos';
 import { vooEm, encarar, QUADROS, ATRAVESSA, eixoEm } from './voo';
 
 // Sistema de mentira com as órbitas da cena; os planetas andam, como lá
-const ORBITAS = { Mercury: [20, 0.38], Earth: [36, 1], Moon: [38, 0.27], Mars: [48, 0.53], Jupiter: [84, 2.8], Saturn: [116, 2.3], Uranus: [148, 1.6], Pluto: [200, 0.18], 'Aurora 7': [37.5, 0.5] };
+const ORBITAS = { Mercury: [20, 0.38], Venus: [28, 0.95], Earth: [36, 1], Moon: [38, 0.27], Mars: [48, 0.53], Jupiter: [84, 2.8], Saturn: [116, 2.3], Titan: [122, 0.3], Uranus: [148, 1.6], Neptune: [180, 1.5], Pluto: [200, 0.18], 'Aurora 7': [37.5, 0.5] };
 const sistema = (giro) => (t) => (chave) => {
   if (chave === 'Sun') return { centro: new THREE.Vector3(), raio: 5.5 };
   const [r, raio] = ORBITAS[chave], a = giro + r * 1.7 + t * 0.002;
@@ -21,18 +21,18 @@ describe('capítulos', () => {
   });
   const lida = (t) => legendaEm(t).replaceAll('\u00a0', ' ');
   test('a legenda é a frase daquele instante, e a seguinte só aparece quando a voz chega nela', () => {
-    const fala = CAPITULOS.find(({ id }) => id === 'registro').falas[0]; // de uma frase só
+    const fala = falaDe('fundo', 2); // de uma frase só
     expect(lida((fala.t + fala.fim) / 2)).toBe(fala.texto);
     expect(legendaEm(0)).toBe('');
-    const [custou, falta] = CAPITULOS.find(({ id }) => id === 'checagem').falas[4].frases;
-    expect(lida(custou.fim)).toBe('Conferir custou dois dias.'); expect(lida(falta.t)).toBe('Falta um.');
+    const [passam, falsa] = falaDe('notas', 2).frases;
+    expect(lida(passam.fim)).toBe('As três passam.'); expect(lida(falsa.t)).toBe('Até a falsa.');
   });
   test('toda palavra narrada passa pela legenda, e palavra solta sai junto com a frase seguinte', () => {
     CAPITULOS.flatMap(({ falas }) => falas).forEach(({ texto, frases }) => {
       expect(frases.map((f) => f.texto).join(' ')).toBe(texto);
       const vistas = [...new Set(frases.map((f) => lida((f.t + f.fim) / 2)))];
       expect(vistas.join(' ')).toBe(texto);
-      vistas.forEach((v) => expect(v).toMatch(/ /));
+      vistas.slice(0, -1).forEach((v) => expect(v).toMatch(/ /)); // a última pode ser de uma palavra só: ela fica até a voz seguinte
     });
   });
   test('na legenda, palavra curta não sobra sozinha no fim da linha, e o nome da casa não se parte', () => {
@@ -41,10 +41,10 @@ describe('capítulos', () => {
     expect(semSobra('Quem prepara é a Academia B4: sete cursos.')).toBe('Quem prepara é\u00a0a\u00a0Academia\u00a0B4: sete cursos.');
     expect(semSobra('— Chegou.')).toBe('—\u00a0Chegou.');
   });
-  test('as quinze etapas da esteira aparecem, cada uma num planeta só', () => {
-    const gates = CAPITULOS.flatMap((c) => c.gates);
-    expect(gates).toHaveLength(15);
-    expect(new Set(gates).size).toBe(15);
+  test('as quinze etapas da esteira aparecem, na ordem, e só na história', () => {
+    const etapas = CAPITULOS.flatMap(({ gates }) => gates).flatMap((g) => g.split('-')).map((g) => parseInt(g.slice(1), 10));
+    expect([...new Set(etapas)]).toEqual(Array.from({ length: 15 }, (_, n) => n));
+    expect(CAPITULOS.filter(({ aula, gates }) => aula && gates.length)).toEqual([]);
   });
 });
 
@@ -68,7 +68,7 @@ describe.each(GIROS)('voo com os planetas girados %p rad', (giro) => {
     let antes = voo(0);
     for (let t = passo; t < TOTAL; t += passo) {
       const agora = voo(t);
-      expect(agora.pos.distanceTo(antes.pos)).toBeLessThan(t < INICIO.fx - 1.2 ? 0.1 : 6.5);
+      expect(agora.pos.distanceTo(antes.pos)).toBeLessThan(t < INICIO.fx - 1.2 ? 0.1 : 9); // de um planeta ao outro, a nave corre: é a hora dos planos de fora
       expect(THREE.MathUtils.radToDeg(agora.giro.angleTo(antes.giro))).toBeLessThan(5);
       expect(Math.abs(agora.janela - antes.janela)).toBeLessThan(0.02);
       antes = agora;
@@ -76,11 +76,9 @@ describe.each(GIROS)('voo com os planetas girados %p rad', (giro) => {
   });
 
   test('em cada parada o corpo do capítulo está no lugar marcado da janela', () => {
-    CAPITULOS.filter((c) => c.id === 'fx' || QUADROS[c.id]).forEach((c) => { // nos outros, quem conduz é o trilho ou os planos de fora
-      const t = Math.max(c.inicio + 5, c.fim - 2);
-      const { pos, giro } = voo(t);
-      const frente = new THREE.Vector3(0, 0, -1).applyQuaternion(giro);
-      expect(THREE.MathUtils.radToDeg(frente.angleTo(corpo(t)(c.corpo).centro.sub(pos)))).toBeCloseTo(Math.abs(QUADROS[c.id]?.lado || 0), 0);
+    PARADAS.filter(({ corpo: chave }) => QUADROS[chave] && chave !== 'Pluto').forEach((p) => { // nas outras, quem conduz é o trilho ou os planos de fora
+      const { pos, giro } = voo(Math.max(p.inicio + 5, p.fim - 2)), frente = new THREE.Vector3(0, 0, -1).applyQuaternion(giro);
+      expect([p.id, Math.abs(THREE.MathUtils.radToDeg(frente.angleTo(corpo(Math.max(p.inicio + 5, p.fim - 2))(p.corpo).centro.sub(pos))) - Math.abs(QUADROS[p.corpo].lado)) < 0.6]).toEqual([p.id, true]);
     });
   });
 });

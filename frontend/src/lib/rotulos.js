@@ -3,15 +3,6 @@ export const TIPO_PT = { sun: 'Estrela', planet: 'Planeta', satellite: 'Satélit
 
 export const STATUS_PT = { active: 'ativo', inactive: 'inativo' };
 
-export const PRESET_PT = {
-  'Overview': 'Visão geral',
-  'Sun Focus': 'Foco no Sol',
-  'Earth Focus': 'Foco na Terra',
-  'Satellite Ring': 'Anel de satélites',
-  'Top View': 'Vista de cima',
-  'Olho de Deus': 'Olho de Deus'
-};
-
 // Nome de cada corpo da cena, para o rótulo de quem não tem ficha (as luas em volta dos planetas)
 export const NOME_PT = {
   Sun: 'Sol', Mercury: 'Mercúrio', Venus: 'Vênus', Earth: 'Terra', Mars: 'Marte', Jupiter: 'Júpiter',
@@ -20,12 +11,8 @@ export const NOME_PT = {
   Rhea: 'Reia', Titania: 'Titânia', Triton: 'Tritão', Proteus: 'Proteu', Charon: 'Caronte'
 };
 
-// Textos de cada módulo da B4 na ficha, na ordem em que aparecem. A busca da lista também olha para eles.
-export const CAMPOS_DO_MODULO = [['papel', 'O que faz'], ['esteira', 'Área e etapa'], ['ligacao', 'Ligação com o FX']];
-
-// As linhas que o registro traz de fato. O arquivo de dados é editado à mão: o que não for texto fica de fora.
-export const linhasDoModulo = (campos = {}) =>
-  CAMPOS_DO_MODULO.filter(([campo]) => typeof campos[campo] === 'string' && campos[campo]);
+// O nome de cada corpo no site inteiro, igual ao da parada da viagem: "Marte · Checagem". O curso já se chama pelo próprio nome
+export const nomeNaB4 = ({ name, type, customFields }) => [name, type !== 'curso' && customFields?.moduleName].filter(Boolean).join(' · ');
 
 // Busca da lista. Gate (G1, G10) casa como palavra inteira, para G1 não trazer G10 nem G14;
 // o hífen digitado vale pelo travessão dos dados (G0–G1) e o acento não faz falta (jupiter acha Júpiter). Campo que não é texto não casa.
@@ -37,14 +24,16 @@ export function casaBusca(texto, busca) {
   const oQue = simples(busca);
   return GATE.test(oQue) ? new RegExp(`(^|[^a-z0-9])${oQue}(?![0-9])`).test(onde) : onde.includes(oQue);
 }
+// Um item aparece quando cada palavra digitada está em algum dos textos dele
+export const achado = (textos, busca) => busca.trim().split(/\s+/).every((palavra) => textos.some((texto) => casaBusca(texto, palavra)));
 
-// O que a cena escreve em cada rótulo: o planeta mostra o nome e, embaixo, o módulo que ele representa;
-// o satélite do anel mostra só o módulo. Módulo ilustrativo (`exemplo: true`) leva a mesma marca da ficha.
+// O que a cena escreve em cada rótulo: o nome do corpo e, embaixo, a área. Módulo ilustrativo (`exemplo: true`) leva a mesma marca da ficha.
 export function textoDoRotulo(ficha, registro) {
   const campos = registro?.customFields || {};
-  const modulo = campos.moduleName ? `${campos.moduleName}${campos.exemplo ? ' (exemplo)' : ''}` : '';
-  const nome = registro?.name || NOME_PT[ficha.chave] || ficha.chave;
-  return ficha.modulo ? { texto: modulo || nome, sub: '' } : { texto: nome, sub: modulo };
+  return {
+    texto: registro?.name || NOME_PT[ficha.chave] || ficha.chave,
+    sub: campos.moduleName ? `${campos.moduleName}${campos.exemplo ? ' (exemplo)' : ''}` : ''
+  };
 }
 
 // Desenha o rótulo no canvas da cena (512 × 256): o nome e, quando há, o módulo numa segunda linha, menor e na cor da marca.
