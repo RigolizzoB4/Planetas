@@ -3,10 +3,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { arquivo as endereco } from '../../lib/arquivo';
+import { criarAtmosfera, DE_TITA } from './atmosfera';
 import { comBorda } from './perto';
 import { normaisDoRedondo } from './redondo';
+import { soltarImagens } from './texturasLeves';
 
-const PASTA = `${process.env.PUBLIC_URL || ''}/models/corpos`;
+const PASTA = '/models/corpos';
 
 // Nome do corpo na cena -> arquivo GLB
 export const GLB_DO_CORPO = {
@@ -20,6 +23,19 @@ export const GLB_DO_CORPO = {
 let loader = null;
 const emCarga = new Map();
 
+// O que a abertura mostra vem primeiro. Os outros corpos e as sondas esperam por ele, para não disputar a rede: até a cena avisar que já
+// chegou (liberarOsOutros), ou por quatro segundos
+const PRIMEIROS = ['sol', 'terra', 'aurora'];
+let liberar = () => {};
+const aVezDosOutros = new Promise((pronto) => { liberar = pronto; });
+let contando = false;
+export const liberarOsOutros = () => liberar();
+function naVez(arquivo) {
+  if (PRIMEIROS.includes(arquivo)) return Promise.resolve();
+  if (!contando) { contando = true; setTimeout(liberar, 4000); }
+  return aVezDosOutros;
+}
+
 // Um pedido por arquivo: a mesma lua aparece em volta do planeta e no anel de satélites
 export function carregarGlb(arquivo) {
   if (!loader) {
@@ -27,9 +43,9 @@ export function carregarGlb(arquivo) {
     loader.setMeshoptDecoder(MeshoptDecoder);
   }
   if (!emCarga.has(arquivo)) {
-    const carga = loader.loadAsync(`${PASTA}/${arquivo}.glb`).then((gltf) => {
+    const carga = naVez(arquivo).then(() => loader.loadAsync(endereco(`${PASTA}/${arquivo}.glb`))).then((gltf) => {
       gltf.scene.updateMatrixWorld(true);
-      return gltf.scene;
+      return soltarImagens(gltf.scene);
     });
     // Falha de rede não fica guardada: a próxima montagem da cena tenta de novo
     carga.catch(() => emCarga.delete(arquivo));
@@ -37,6 +53,9 @@ export function carregarGlb(arquivo) {
   }
   return emCarga.get(arquivo);
 }
+
+// Cena desmontada: as imagens dos modelos já foram fechadas, então a próxima os abre de novo (o arquivo fica guardado no navegador)
+export const esquecerGlbs = () => emCarga.clear();
 
 // A malha comprimida guarda a posição em inteiros, com a escala real no nó: aqui ela volta a ser
 // uma geometria comum, já no raio pedido
@@ -52,7 +71,7 @@ function geometriaNoRaio(malha, raio) {
   geometria.setAttribute('position', new THREE.BufferAttribute(posicao, 3));
   geometria.computeBoundingBox();
   geometria.computeBoundingSphere();
-  normaisDoRedondo(geometria);
+  geometria.userData = { redonda: normaisDoRedondo(geometria) };
   return geometria;
 }
 
@@ -63,6 +82,7 @@ function vestirMalha(alvo, fonte, raio) {
   alvo.geometry.dispose();
   alvo.geometry = geometriaNoRaio(fonte, raio);
   alvo.material = fonte.material.clone();
+  Object.values(alvo.material).forEach((x) => { if (x?.isTexture) x.anisotropy = 8; }); // perto do contorno, a foto é vista de lado
   materialDeEspera.dispose();
   return alvo.material;
 }
@@ -82,7 +102,8 @@ export function vestirCorpo(alvo, arquivo, raio, depois) {
     .then((cena) => {
       const material = vestirMalha(alvo, pecaDoGlb(cena, arquivo), raio);
       depois?.(material, cena);
-      comBorda(material, ['jupiter', 'saturno', 'urano', 'netuno'].includes(arquivo), arquivo);
+      if (arquivo === 'tita') alvo.add(criarAtmosfera(raio, DE_TITA));
+      comBorda(material, ['venus', 'jupiter', 'saturno', 'urano', 'netuno', 'tita'].includes(arquivo), arquivo);
     })
     .catch((erro) => console.warn(`[corpos] ${arquivo}.glb não carregou:`, erro?.message || erro));
 }

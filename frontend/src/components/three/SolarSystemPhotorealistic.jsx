@@ -7,45 +7,28 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass';
 import { OutlinePass } from 'three/examples/jsm/postprocessing/OutlinePass';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass';
 import { useSolarSystemStore, findBySceneKey } from '../../store/solarSystemStore';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils';
 import { criarViagem, horaDaImagem } from './viagem/viagem';
-import { emPausa } from './viagem/relogio';
+import { cenaParada, emPausa } from './viagem/relogio';
 import { PARTIDA, NAVE, GIRO_DA_NAVE } from './viagem/voo';
 import { NOME_PT, textoDoRotulo, desenharRotulo } from '../../lib/rotulos';
+import { alvoNoPonto } from '../../lib/toque';
+import { aoGesto } from '../../lib/gestos';
 import { semAnimacao, modoLeve, pedirModoLeve } from '../../lib/tela';
-import { GLB_DO_CORPO, carregarGlb, vestirCorpo, novaMalha, pecaDoGlb, trocarPorModelo } from './corpos3d';
+import { GLB_DO_CORPO, carregarGlb, esquecerGlbs, liberarOsOutros, vestirCorpo, novaMalha, pecaDoGlb, trocarPorModelo } from './corpos3d';
 import { criarPerto, cabeDePerto, forcaDoRelevo, nuvensEmCinza, sombraNoAnel, sombraDoAnel, sombraDasLuas, forcaDaSombraDasLuas, bordaDaNoite, cidadeEmAlta, SUDESTE } from './perto';
 import { criarCeuReal } from './ceuReal';
 import { criarCursos } from './cursos';
-import { criarEstudio, darAcabamento, luzPrincipal, comGrao, grao } from './acabamento';
+import { criarAmostras, criarEstudio, darAcabamento, luzPrincipal, comFiltro, comGrao, grao } from './acabamento';
 import { texturaRadial, degrade } from './radial';
+import { texturasLeves } from './texturasLeves';
+import { criarCompactador } from './compactar';
+import { maquinaFraca } from './maquinaFraca';
+import { criarAtmosfera, dia, fino, ESPESSA, FINA, VERT } from './atmosfera';
 import { criarFoco, fracaoDaAlturaOcupada } from './foco';
 
 // ==================== GLSL SHADERS ====================
-const VERT = `
-  #include <common>
-  #include <logdepthbuf_pars_vertex>
-  varying vec2 vUv;
-  varying vec3 vObjDir;      // direção do ponto a partir do centro do corpo
-  varying vec3 vNormal;      // normal no espaço da câmera
-  varying vec3 vViewDir;     // do ponto para a câmera, no espaço da câmera
-  varying vec3 vWorldNormal;
-  varying vec3 vWorldPos;
-  void main() {
-    vUv = uv;
-    vObjDir = normalize(position);
-    vNormal = normalize(normalMatrix * normal);
-    vWorldNormal = normalize(mat3(modelMatrix) * normal);
-    vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    vViewDir = -mv.xyz;
-    gl_Position = projectionMatrix * mv;
-    #include <logdepthbuf_vertex>
-  }
-`;
-
 // Fotosfera: a foto do Sol (GLB do Blender) fervendo devagar, com granulação e borda mais fria
 const SUN_FRAG = `
   #include <common>
@@ -110,28 +93,6 @@ const SUN_FRAG = `
     #include <logdepthbuf_fragment>
   }
 `;
-
-// Atmosfera: casca por fora do planeta, vista pelo lado de dentro. Mais forte rente ao limbo,
-// some na borda de fora e acende só do lado do Sol (que fica na origem do mundo).
-const ATMO_FRAG = `
-  #include <common>
-  #include <logdepthbuf_pars_fragment>
-  uniform vec3 uAtmoColor;
-  uniform float uLimbo, uDia, uFino;
-  varying vec3 vNormal;
-  varying vec3 vViewDir;
-  varying vec3 vWorldNormal;
-  varying vec3 vWorldPos;
-  void main() {
-    float d = -dot(normalize(vNormal), normalize(vViewDir));
-    float halo = pow(clamp(d / uLimbo, 0.0, 1.0), uFino);
-    float sol = smoothstep(-0.30, 0.45, dot(normalize(vWorldNormal), normalize(-vWorldPos)));
-    gl_FragColor = vec4(uAtmoColor * (0.15 + 1.35 * sol), halo * (0.12 + 0.88 * sol) * uDia);
-    #include <logdepthbuf_fragment>
-  }
-`;
-const dia = { value: 1 }; // 0 = o Sol ainda não nasceu: só o começo do filme mexe nisto
-const ESPESSA = 2.4, FINA = 7.5, fino = { value: ESPESSA }; // quanto maior, mais rente ao limbo: no filme, vista de perto, a atmosfera é uma linha
 
 // ==================== ARQUIVOS ====================
 // Sol, planetas, luas e naves vêm dos GLB desta pasta (./corpos3d): nada é buscado em outro site.
@@ -815,19 +776,9 @@ function createPlanet(scene, name, cfg, R) {
 
   // Atmosfera: halo fino rente ao limbo, aceso do lado do Sol — Terra azul, Vênus âmbar
   if (cfg.atmo) {
-    const atmoScale = { Venus: 1.06, Uranus: 1.035 }[name] || 1.08;
-    const atmoMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uAtmoColor: { value: cfg.atmoColor ? new THREE.Color(cfg.atmoColor) : new THREE.Color(0.3, 0.6, 1.0) },
-        uLimbo: { value: Math.sqrt(1 - 1 / (atmoScale * atmoScale)) }, uDia: dia, uFino: fino
-      },
-      vertexShader: VERT,
-      fragmentShader: ATMO_FRAG,
-      transparent: true, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending
-    });
-    const atmo = new THREE.Mesh(new THREE.SphereGeometry(cfg.size * atmoScale, 64, 64), atmoMat);
+    const atmo = criarAtmosfera(cfg.size, { escala: { Venus: 1.06, Uranus: 1.035 }[name], cor: cfg.atmoColor });
     planet.add(atmo);
-    planet.userData.corDaAtmosfera = atmoMat.uniforms.uAtmoColor.value;
+    planet.userData.corDaAtmosfera = atmo.material.uniforms.uAtmoColor.value;
   }
 
   const auroraColors = {
@@ -962,7 +913,7 @@ function createSatellites(scene, R) {
     });
 
     // O rótulo do satélite mostra o módulo que ele representa
-    const label = createLabel(cfg.name, { chave: cfg.name, modulo: true });
+    const label = createLabel(cfg.name, { chave: cfg.name });
     label.position.y = arquivo ? raio + 0.5 : 0.5 + cfg.size * 2.5;
     sat.add(label);
 
@@ -974,7 +925,7 @@ function createSatellites(scene, R) {
 function createAsteroids(scene, R) {
   const count = 3000, inner = ASTEROID_BELT_INNER, outer = ASTEROID_BELT_OUTER, beltH = 2;
   // Pedra arredondada e torta: a viagem guiada passa perto, e as facetas de um dodecaedro apareciam
-  const pedra = mergeVertices(new THREE.IcosahedronGeometry(1, 2).deleteAttribute('normal').deleteAttribute('uv'));
+  const pedra = mergeVertices(new THREE.IcosahedronGeometry(1, 1).deleteAttribute('normal').deleteAttribute('uv'));
   const v3 = new THREE.Vector3(), ponto = pedra.attributes.position;
   for (let i = 0; i < ponto.count; i++) {
     v3.fromBufferAttribute(ponto, i);
@@ -1127,9 +1078,13 @@ export default function SolarSystemPhotorealistic() {
       setSceneReady(true);
       return undefined;
     }
+    texturasLeves(renderer.getContext());
+    const compactador = criarCompactador(renderer);
     renderer.setSize(w, h);
-    // Em monitor 4K, mais pontos do que isto só pesam
-    const nitidez = (largura, altura) => Math.min(window.devicePixelRatio, modoLeve() ? 1 : 2, Math.sqrt(4.2e6 / (largura * altura)));
+    // Em monitor 4K, mais pontos do que isto só pesam. A máquina fraca desenha até uma tela de 1920 x 1080 inteira; se nem assim acompanhar, perde pontos aos poucos (pularQuadro)
+    const fraca = maquinaFraca();
+    let alivio = 1;
+    const nitidez = (largura, altura) => alivio * Math.min(window.devicePixelRatio, modoLeve() ? 1 : 2, Math.sqrt((fraca ? 2.1e6 : 4.2e6) / (largura * altura)));
     renderer.setPixelRatio(nitidez(w, h));
     renderer.setClearColor(0x000000, 1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1165,6 +1120,7 @@ export default function SolarSystemPhotorealistic() {
     // Post-processing: Bloom + SMAA + Output
     const pr = renderer.getPixelRatio();
     const composer = new EffectComposer(renderer);
+    composer.renderTarget1.depthBuffer = false; // nele só entram imagens prontas
     composer.addPass(new RenderPass(scene, camera));
     const outlinePass = new OutlinePass(new THREE.Vector2(w, h), scene, camera);
     outlinePass.edgeStrength = 2.0;
@@ -1179,64 +1135,20 @@ export default function SolarSystemPhotorealistic() {
     // Um ponto sem valor (a normal que se anula numa dobra da malha) vira, no desfoque, um retângulo preto que cobre meio quadro: ele fica de fora
     const claros = bloomPass.materialHighPassFilter;
     claros.fragmentShader = claros.fragmentShader.replace('texture2D( tDiffuse, vUv );', 'texture2D( tDiffuse, vUv );\n if (!(dot(texel.rgb, texel.rgb) < 1e9)) texel = vec4(0.0);');
+    [bloomPass.renderTargetBright, ...bloomPass.renderTargetsHorizontal, ...bloomPass.renderTargetsVertical].forEach((alvo) => { alvo.depthBuffer = false; }); // só imagem: a profundidade ocupava 8 MB à toa
+    const amostras = criarAmostras(renderer, composer.renderTarget2);
+    composer.addPass(amostras.passe);
     composer.addPass(bloomPass);
-    composer.addPass(new SMAAPass(w * pr, h * pr));
-
-    // Vignette + color grading suave (look cyan/laranja em S-curve)
-    const filmShader = {
-      uniforms: {
-        tDiffuse: { value: null },
-        uVignetteStrength: { value: 0.35 },
-        uVignetteFeather: { value: 0.8 },
-        ...FILTRO
-      },
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform sampler2D tDiffuse;
-        uniform float uVignetteStrength;
-        uniform float uVignetteFeather;
-        uniform vec3 uLift;
-        uniform float uGamma;
-        uniform vec3 uGain;
-        varying vec2 vUv;
-        void main() {
-          vec4 c = texture2D(tDiffuse, vUv);
-          // Vignette radial
-          vec2 center = vec2(0.5, 0.5);
-          float d = distance(vUv, center);
-          float vig = smoothstep(1.0 - uVignetteFeather, 1.0, d);
-          float vigFactor = mix(1.0, 1.0 - uVignetteStrength, vig);
-          // Lift-Gamma-Gain simples
-          vec3 col = c.rgb;
-          col = max(col + uLift, 0.0);
-          col = pow(col, vec3(uGamma));
-          col *= uGain;
-          col *= vigFactor;
-          gl_FragColor = vec4(col, c.a);
-        }
-      `
-    };
-    const filmPass = new ShaderPass(filmShader);
+    const smaa = new SMAAPass(w * pr, h * pr);
+    [smaa.edgesRT, smaa.weightsRT].forEach(({ texture }) => { texture.type = THREE.UnsignedByteType; }); // onde há beira e quanto misturar: oito bits bastam, na metade da memória
+    composer.addPass(smaa);
     FILTRO.uLift.value.copy(LEVANTA);
-    Object.assign(filmPass.uniforms, FILTRO); // o passe copia os uniformes; estes têm de ser os mesmos da marca
-    composer.addPass(filmPass);
-
-    composer.addPass(comGrao(new OutputPass()));
+    composer.addPass(comGrao(comFiltro(new OutputPass(), FILTRO)));
     R.composer = composer;
     R.outlinePass = outlinePass;
-    // No filme, a cena é desenhada com quatro amostras por ponto, e o SMAA cuida do que sobra: a beira de um planeta claro no preto não
-    // vira escada. A placa que não der conta perde isto, e não a fluidez
-    const cenaNoAlvo = () => { composer.writeBuffer = composer.renderTarget1; composer.readBuffer = composer.renderTarget2; }; // as trocas por quadro são ímpares: sem isto, ela cairia ora num alvo, ora no outro
-    const suavizar = (sim) => {
-      const alvo = composer.renderTarget2, quantas = sim && !R.placaLenta && cabeDePerto() ? 4 : 0; // em 390 × 844 seriam mais 63 MB de memória de vídeo
-      if (alvo.samples !== quantas) { alvo.samples = quantas; alvo.dispose(); }
-    };
+    const cenaNoAlvo = () => { composer.writeBuffer = composer.renderTarget1; composer.readBuffer = composer.renderTarget2; amostras.comecarQuadro(); }; // a cena sempre no mesmo alvo: as trocas por quadro são ímpares
+    // As quatro amostras do filme (./acabamento). A placa que não der conta perde isto, e não a fluidez; em 390 × 844 seriam mais 63 MB de memória de vídeo
+    const suavizar = (sim) => amostras.ligar(Boolean(sim && !fraca && !R.placaLenta && cabeDePerto()));
     let lentos = 0, quadroDeAntes = 0;
     const medirFluidez = () => {
       const passou = performance.now() - quadroDeAntes; quadroDeAntes += passou;
@@ -1393,7 +1305,7 @@ export default function SolarSystemPhotorealistic() {
       if (!alvo) return;
       R.cancelPresetAnim?.();
       foco.focar(alvo.objeto, alvo, agora());
-      R.perto?.vestir([alvo.objeto.name]);
+      R.perto?.vestir([alvo.objeto.name], alvo.objeto);
     };
     R.focarPorChave = (chave) => {
       const alvo = alvoPorChave(chave);
@@ -1406,13 +1318,26 @@ export default function SolarSystemPhotorealistic() {
       focar({ objeto: satelite.mesh, raio: satelite.raio, distancia: 10 });
     };
 
-    let intersected = null;
-    const apontar = (e) => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      ray.setFromCamera(mouse, camera);
-      intersected = ray.intersectObjects(scene.children, true).find((hit) => hit.object.userData?.clickable)?.object || null;
+    // Quem está sob o ponteiro: o centro e o tamanho de cada corpo com ficha, na tela, com 24 px de folga para o dedo (lib/toque).
+    // São umas contas por corpo: bem mais leve que cruzar o raio com todas as malhas a cada movimento do mouse
+    const centro = new THREE.Vector3();
+    const apontado = (e) => {
+      const { left, top, width, height } = renderer.domElement.getBoundingClientRect(), pxPorUnidade = height / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const alvos = (R.latestObjects || []).flatMap((ficha) => {
+        const alvo = alvoPorChave(ficha.sceneKey || ficha.name);
+        if (!alvo) return [];
+        const longe = alvo.objeto.getWorldPosition(centro).distanceTo(camera.position), raio = (alvo.raio * pxPorUnidade) / longe;
+        centro.project(camera);
+        if (centro.z > 1 || (ficha.type === 'curso' && raio < 6)) return []; // atrás da câmera; e de longe, o satélite do curso não rouba o toque do planeta
+        return [{ ficha, alvo, longe, raio, x: ((centro.x + 1) / 2) * width, y: ((1 - centro.y) / 2) * height }];
+      });
+      return alvoNoPonto(alvos, e.clientX - left, e.clientY - top);
+    };
+    // O que não é redondo (o anel) e as luas sem ficha, só no clique: aí vale o raio
+    const malhaSob = (e) => {
+      const { left, top, width, height } = renderer.domElement.getBoundingClientRect();
+      ray.setFromCamera(mouse.set(((e.clientX - left) / width) * 2 - 1, 1 - ((e.clientY - top) / height) * 2), camera);
+      return ray.intersectObjects(scene.children, true).find((hit) => hit.object.userData?.clickable)?.object || null;
     };
 
     // Soltar o botão depois de girar a cena também dispara "click": só conta o clique que não arrastou
@@ -1420,22 +1345,44 @@ export default function SolarSystemPhotorealistic() {
     const onPointerDown = (e) => { apertouEm = { x: e.clientX, y: e.clientY }; };
     const onClick = (e) => {
       if (apertouEm && Math.hypot(e.clientX - apertouEm.x, e.clientY - apertouEm.y) > 6) return;
-      apontar(e); // no toque não há movimento do mouse antes do clique
-      if (!intersected) {
-        foco.soltar();
-        return;
-      }
-      const obj = findBySceneKey(R.latestObjects || [], intersected.userData.name);
-      if (obj && R.latestSetSelectedObject) R.latestSetSelectedObject(obj);
-      focar(alvoDaMalha(intersected));
+      const achado = apontado(e), malha = !achado && malhaSob(e), ficha = achado ? achado.ficha : malha && findBySceneKey(R.latestObjects || [], malha.userData.name);
+      if (ficha) R.latestSetSelectedObject?.(ficha);
+      if (achado || malha) focar(achado ? achado.alvo : alvoDaMalha(malha));
+      else foco.soltar();
     };
-    const onMove = (e) => {
-      apontar(e);
-      if (R.outlinePass) {
-        R.outlinePass.selectedObjects = intersected ? [intersected.material.visible ? intersected : intersected.parent] : []; // o alvo do satélite de curso é uma esfera invisível
-      }
-      renderer.domElement.style.cursor = intersected ? 'pointer' : 'grab';
+    const apontar = (achado) => {
+      const ficha = achado?.ficha || null;
+      if (useSolarSystemStore.getState().hoveredObject === ficha) return;
+      useSolarSystemStore.getState().setHoveredObject(ficha); // quem escreve o nome ao lado do ponteiro é a página (ui/Dica.jsx)
+      if (R.outlinePass) R.outlinePass.selectedObjects = achado ? [achado.alvo.objeto] : [];
+      renderer.domElement.style.cursor = achado ? 'pointer' : 'grab';
     };
+    // O mouse manda dezenas de avisos por quadro: a busca do que está embaixo dele é feita uma vez, no desenho
+    let moveu = null;
+    const onMove = (e) => { moveu = e; };
+    const passarPorCima = () => { const e = moveu; moveu = null; apontar(e.buttons ? null : apontado(e)); }; // arrastando, ninguém está sendo apontado
+    const onLeave = () => apontar(null);
+    // Girar e aproximar sem arrastar (WCAG 2.5.1 e 2.5.7): os botões e as setas mandam o gesto por lib/gestos
+    let movendo = false;
+    const soltarGestos = aoGesto(({ girar = 0, subir = 0, zoom = 1 }) => {
+      if (movendo || !controls.enabled) return;
+      const passos = semAnimacao() ? 1 : 14, lugar = new THREE.Spherical();
+      let n = 0;
+      movendo = true;
+      onControlStart();
+      const passo = () => {
+        lugar.setFromVector3(centro.copy(camera.position).sub(controls.target));
+        lugar.set(
+          THREE.MathUtils.clamp(lugar.radius * zoom ** (1 / passos), controls.minDistance, controls.maxDistance),
+          THREE.MathUtils.clamp(lugar.phi + subir / passos, 0.05, controls.maxPolarAngle - 0.05),
+          lugar.theta + girar / passos
+        );
+        camera.position.setFromSpherical(lugar).add(controls.target);
+        n += 1;
+        if (n < passos && controls.enabled) requestAnimationFrame(passo); else { movendo = false; onControlEnd(); }
+      };
+      passo();
+    });
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         foco.soltar();
@@ -1444,6 +1391,7 @@ export default function SolarSystemPhotorealistic() {
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('click', onClick);
     renderer.domElement.addEventListener('mousemove', onMove);
+    renderer.domElement.addEventListener('mouseleave', onLeave);
     // A placa ficou sem memória, ou o sistema a reiniciou: a cena viraria um branco com a narração por cima. A viagem para, e o
     // aviso oferece abrir de novo, mais leve
     const onContextLost = () => {
@@ -1529,6 +1477,7 @@ export default function SolarSystemPhotorealistic() {
       // O começo do filme é escuro; o Sol nasce, e a Terra com ele. k: 0 = noite, 1 = dia
       amanhecer(k) { sunLight.intensity = LUZ_DO_SOL * k; dia.value = k; },
       mostrarATerra(sim) { R.planets.Earth.visible = sim; },
+      mostrarOSol(sim) { R.sunLayers.group.visible = sim; }, // só o que se vê dele: a luz continua
       // Põe o satélite de um curso no lado do corpo que a direção aponta
       porSonda(chave, direcao) {
         const c = R.cursos.find(({ mesh }) => mesh.name === chave);
@@ -1572,7 +1521,9 @@ export default function SolarSystemPhotorealistic() {
     };
     estrelas.forEach((e) => { e.userData.opaca = e.material.uniforms.globalOpacity.value; });
     scene.traverse((no) => { if (no.userData.isOrbit && no.material) orbitas.set(no.material, no.material.opacity); });
+    scene.traverse((no) => { if (no.isPoints || no.isLine || no.isInstancedMesh) no.raycast = () => {}; }); // estrelas, órbitas e pedras não são clicáveis, e são muitas
     const guia = criarViagem({ scene, camera, composer, alvo: alvoPorChave, vistaFinal, palco });
+    amostras.juntarDepoisDe(guia.passe, scene);
     const quemChegou = { guia: false };
     // O embarque só abre com a nave na cena e o ensaio feito: programas montados e texturas na placa, para o filme não engasgar.
     // Quem chega chama (a nave e o que a viagem carrega); só a última das duas chamadas passa daqui
@@ -1582,7 +1533,7 @@ export default function SolarSystemPhotorealistic() {
       Promise.race([guia.ensaiar(() => useSolarSystemStore.getState().viagem === 'convite'), demora]).catch((erro) => console.warn('[viagem] ensaio:', erro?.message || erro))
         .then(() => { if (!disposed) useSolarSystemStore.setState({ navePronta: true }); });
     };
-    guia.pronta.then(() => { quemChegou.guia = true; if (!disposed) avisarNave(); });
+    guia.pronta.then(() => { liberarOsOutros(); quemChegou.guia = true; if (!disposed) avisarNave(); });
     let guiando = false;
     const aquietar = (sim) => {
       [R.sunLayers.logoPlane, R.sunLayers.fxSprite].forEach((marca) => { if (marca) { marca.material.depthTest = sim; marca.userData.sombra(sim ? SOMBRA_DO_FILME : SOMBRA_MARGEM); } });
@@ -1613,7 +1564,7 @@ export default function SolarSystemPhotorealistic() {
       R.cursos.forEach(({ mesh, luz }) => { mesh.scale.setScalar(sim ? 0.42 : 1); luz.visible = !sim; }); // na exploração são grandes para o dedo acertar; no filme, proporcionais
       clarear(sim ? 0 : 1);
       if (!sim) { // o que o filme mexeu no palco volta ao que era
-        palco.amanhecer(1); palco.clarao(0); palco.marca(1);
+        palco.amanhecer(1); palco.clarao(0); palco.marca(1); palco.mostrarOSol(true);
         estudio.longeDaTerra(false);
         palco.semVizinhos(false); palco.soCorpos(null);
       }
@@ -1672,15 +1623,29 @@ export default function SolarSystemPhotorealistic() {
         controls.enabled = false;
         outlinePass.enabled = false;
       }
-      if (composer.renderTarget2.samples) medirFluidez();
+      if (amostras.ligadas()) medirFluidez();
       if (!guia.atualizar(delta)) terminarViagem();
       return true;
     };
 
+    // Na máquina fraca, 30 quadros por segundo: a cena gira devagar, e a placa descansa metade do tempo. Se, com tudo já carregado, os quadros passarem de 50 ms por três
+    // segundos seguidos, a imagem perde um quinto dos pontos de cada lado, até a metade
+    let ultimoQuadro = 0, proximo = 0, pesados = 0;
+    const pularQuadro = (hora) => {
+      if (hora < proximo - 4) return true;
+      const passou = hora - ultimoQuadro;
+      ultimoQuadro = hora; proximo = Math.max(proximo + 1000 / 30, hora); // a média é de 30, seja qual for a frequência da tela
+      pesados = passou > 50 && useSolarSystemStore.getState().navePronta ? pesados + Math.min(passou, 500) : 0; // uma pausa só, como a da aba que volta do fundo, não conta
+      if (pesados > 3000 && alivio > 0.5) { alivio = Math.max(alivio * 0.8, 0.5); pesados = 0; lastW = 0; mudouDeTamanho = true; }
+      return false;
+    };
+
     // Render loop
     let firstFrameFired = false;
-    const animate = () => {
+    const animate = (hora = 0) => {
       R.frameId = requestAnimationFrame(animate);
+      if (firstFrameFired && cenaParada()) return; // o filme está na tela: a placa descansa
+      if (fraca && hora && pularQuadro(hora)) return;
       if (mudouDeTamanho) { mudouDeTamanho = false; onResize(); }
       const delta = R.clock.getDelta();
       R.elapsed += delta;
@@ -1694,6 +1659,7 @@ export default function SolarSystemPhotorealistic() {
       }
       const emViagem = conduzir(delta);
       if (!emViagem) {
+        if (moveu) passarPorCima();
         foco.atualizar(agora()); // depois do giro do grupo: a câmera acompanha o corpo onde ele será desenhado neste quadro
         desviarImagem(delta);
         controls.update();
@@ -1725,6 +1691,7 @@ export default function SolarSystemPhotorealistic() {
       // Garantir fundo preto a cada frame (evita branco no Produção/cache)
       renderer.setClearColor(0x000000, 1);
       if (scene.background) scene.background.setHex(0x000000);
+      compactador.andar(scene, guia.passe.scene);
       cenaNoAlvo();
       composer.render();
     };
@@ -1734,13 +1701,17 @@ export default function SolarSystemPhotorealistic() {
       disposed = true;
       guia.descartar();
       R.perto.descartar();
+      compactador.descartar();
+      esquecerGlbs();
       resizeObserver.disconnect();
       window.removeEventListener('keydown', onKeyDown);
+      soltarGestos();
       controls.removeEventListener('start', onControlStart);
       controls.removeEventListener('end', onControlEnd);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('click', onClick);
       renderer.domElement.removeEventListener('mousemove', onMove);
+      renderer.domElement.removeEventListener('mouseleave', onLeave);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       cancelAnimationFrame(R.frameId);
       if (scene) {
@@ -1954,7 +1925,7 @@ export default function SolarSystemPhotorealistic() {
         >
           <p style={{ maxWidth: '34rem' }}>
             {semWebGL === 'falta'
-              ? 'Este navegador não conseguiu abrir a cena 3D (WebGL desligado ou sem suporte). A lista de corpos e as fichas continuam funcionando.'
+              ? 'Este navegador não conseguiu abrir a cena 3D (WebGL desligado ou sem suporte). A lista e as fichas continuam funcionando.'
               : 'A placa de vídeo deste aparelho ficou sem memória, e a cena 3D parou. Feche abas e programas que não estiver usando e abra de novo: a cena volta mais leve.'}
           </p>
           {semWebGL === 'perdeu' && <button type="button" onClick={() => window.location.reload()} data-testid="abrir-mais-leve" className="viagem-principal">Abrir de novo</button>}
@@ -1964,7 +1935,7 @@ export default function SolarSystemPhotorealistic() {
         ref={containerRef}
         data-testid="solar-system-canvas"
         role="img"
-        aria-label="Sistema solar em 3D. Os mesmos corpos, com as fichas, estão na lista do menu."
+        aria-label="Sistema solar em 3D. Os mesmos planetas e luas, com as fichas, estão na lista."
         style={{
           width: '100%',
           height: '100%',

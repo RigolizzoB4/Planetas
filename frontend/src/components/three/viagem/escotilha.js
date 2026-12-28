@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { arquivo } from '../../../lib/arquivo';
 import { encarar, ABERTURA, PORTA } from './voo';
 
-const PASTA = `${process.env.PUBLIC_URL || ''}/viagem`;
+const PASTA = '/viagem';
 
 const RAIO = 0.112, DOBRADICA = RAIO + 0.03;
 const { smootherstep, smoothstep } = THREE.MathUtils;
@@ -60,8 +61,8 @@ function criarAbertura() {
 export async function carregarEscotilha() {
   const malhas = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), texturas = new THREE.TextureLoader();
   const [brilho, escotilha, luz] = await Promise.all([
-    fetch(`${PASTA}/cabine.json`).then((r) => r.json()).then((dados) => dados.brilho),
-    malhas.loadAsync(`${PASTA}/escotilha.glb`), texturas.loadAsync(`${PASTA}/luz_escotilha.webp`)
+    fetch(arquivo(`${PASTA}/cabine.json`)).then((r) => r.json()).then((dados) => dados.brilho),
+    malhas.loadAsync(arquivo(`${PASTA}/escotilha.glb`)), texturas.loadAsync(arquivo(`${PASTA}/luz_escotilha.webp`))
   ]);
   const descartaveis = [luz];
   luz.flipY = false; luz.anisotropy = 8;

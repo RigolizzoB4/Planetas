@@ -61,8 +61,10 @@
   }
 
   html {
+    --coluna: clamp(24px, 6vw, 120px); /* a margem esquerda do texto: abertura, jornada e quadros no mesmo prumo */
     scroll-behavior: smooth;
     background-color: #000000;
+    color-scheme: dark; /* barra de rolagem e campo de busca do navegador, no escuro */
   }
 
   body {
@@ -146,6 +148,9 @@
   }
 }
 
+/* O cartão do fim da viagem e o da próxima lição falam antes: a dica da exploração espera por eles */
+:root:has(.viagem-fim, .viagem-proxima) .dica { display: none; }
+
 #root {
   width: 100vw;
   height: 100vh;
@@ -205,110 +210,180 @@ canvas {
 
 
 /* ===== Viagem guiada da Aurora 7 ===== */
-.viagem-convite { outline: none; position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: radial-gradient(120% 90% at 50% 45%, rgba(5,7,11,.30), rgba(5,7,11,.88)); animation: viagem-surge .7s ease both; }
-.viagem-cartao { width: min(480px, 100%); padding: 32px 34px 26px; background: rgba(8,11,16,.92); border: 1px solid rgba(243,174,62,.38); border-radius: 6px; color: #EDEDEA; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
-.viagem-cartao img { height: 52px; width: auto; margin-bottom: 22px; }
-.viagem-cartao h2 { font-size: clamp(1.7rem, 5vw, 2.2rem); line-height: 1.1; margin-bottom: 12px; }
-.viagem-cartao p { line-height: 1.6; color: #CFCFCA; margin-bottom: 24px; }
-.viagem-cartao small { display: block; margin-top: 18px; color: #A3A39E; font-size: .82rem; }
-.viagem-principal { width: 100%; min-height: 50px; background: #F3AE3E; color: #14100A; font-weight: 700; border-radius: 4px; transition: background .2s; }
+.viagem-convite { outline: none; position: fixed; inset: 0; z-index: 9000; display: flex; padding: 16px clamp(16px, 6vw, 130px); overflow-y: auto; animation: viagem-surge .7s ease both; }
+/* O cartão não cobre a nave: fica ao lado dela no computador, e embaixo no celular em pé. Com margin: auto, e não com alinhamento, o cartão mais alto que a tela rola desde o topo */
+.viagem-cartao { width: min(460px, 100%); margin: auto 0 auto auto; padding: 28px 32px 22px; background: rgba(5,7,11,.92); color: #EDEDEA; box-shadow: 0 0 90px 64px rgba(5,7,11,.92); } /* sem moldura: o texto fica no espaço, e o escuro em volta dele acompanha o tamanho que ele tiver */
+.viagem-cartao img { height: 44px; width: auto; margin-bottom: 18px; }
+.viagem-cartao h2 { font-size: clamp(2.2rem, 4.2vw, 3.6rem); line-height: 1.02; margin-bottom: 14px; text-wrap: balance; }
+.viagem-cartao p { line-height: 1.55; color: #CFCFCA; margin-bottom: 18px; text-wrap: pretty; }
+.viagem-cartao small { display: block; margin-top: 12px; color: #A3A39E; font-size: .82rem; line-height: 1.45; }
+.viagem-escolha { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; min-width: 0; margin: 0 0 14px; padding: 0; border: 0; } .viagem-escolha legend { margin-bottom: 8px; color: #CFCFCA; font-size: .92rem; }
+.viagem-escolha label { position: relative; } .viagem-escolha input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.viagem-escolha span { display: grid; place-items: center; height: 100%; min-height: 52px; padding: 6px 8px; border: 1px solid rgba(237,237,234,.24); border-radius: 4px; color: #EDEDEA; font-size: .9rem; line-height: 1.2; text-align: center; transition: background .2s, border-color .2s; }
+.viagem-escolha input:hover + span { border-color: rgba(243,174,62,.7); } .viagem-escolha input:checked + span { border-color: #F3AE3E; background: rgba(243,174,62,.18); color: #FFE3AE; } .viagem-escolha input:focus-visible + span { outline: 2px solid #FFE08F; outline-offset: 3px; }
+.viagem-principal { display: flex; align-items: center; justify-content: center; gap: .5em; width: 100%; min-height: 50px; padding: 4px 12px; background: #F3AE3E; color: #14100A; font-weight: 700; line-height: 1.2; text-align: center; border-radius: 4px; transition: background .2s; }
 .viagem-principal:hover { background: #FFC563; }
 .viagem-convite button:disabled { opacity: .55; cursor: progress; }
 .viagem-outras { display: flex; gap: 10px; margin-top: 10px; }
-.viagem-outras button { flex: 1; min-height: 46px; border: 1px solid rgba(237,237,234,.24); border-radius: 4px; color: #EDEDEA; font-size: .92rem; transition: border-color .2s; }
-.viagem-outras button:hover { border-color: #F3AE3E; }
-.viagem-convite button:focus-visible, .viagem-voo button:focus-visible, .viagem-voo a:focus-visible, .viagem-dica button:focus-visible { outline: 2px solid #FFE08F; outline-offset: 3px; }
-.viagem-voo { position: fixed; inset: 0; z-index: 9000; color: #EDEDEA; cursor: default; touch-action: manipulation; --alta: clamp(44px, 7.4vh, 84px); --baixa: clamp(78px, 11vh, 124px); --curso: clamp(256px, 23.5vw, 470px); --canto: clamp(10px, 2vw, 34px); }
+:is(.viagem-outras button, .viagem-segunda) { min-height: 46px; padding: 4px 8px; border: 1px solid rgba(237,237,234,.24); border-radius: 4px; color: #EDEDEA; font-size: .92rem; line-height: 1.2; transition: border-color .2s; } .viagem-outras button { flex: 1; } .viagem-segunda { width: 100%; margin-top: 10px; }
+:is(.viagem-outras button, .viagem-segunda):hover { border-color: #F3AE3E; }
+.viagem-leitura { margin-top: 10px; } .viagem-leitura summary { display: flex; align-items: center; min-height: 40px; width: fit-content; color: #EDEDEA; font-size: .92rem; text-decoration: underline; text-decoration-color: rgba(243,174,62,.7); text-underline-offset: 4px; cursor: pointer; }
+.viagem-leitura h3 { margin: 1.3em 0 .4em; font-size: 1.02rem; line-height: 1.25; color: #F3AE3E; } .viagem-leitura p { margin: 0 0 .6em; font-size: .95rem; } .viagem-leitura .quadro { padding: .5em .8em .6em; background: rgba(237,237,234,.07); border-radius: 4px; font-size: .88rem; } .viagem-leitura b { color: #EDEDEA; }
+:is(.viagem-convite, .viagem-voo, .viagem-proxima) :is(button, a, summary, input[type=range]):focus-visible { outline: 2px solid #FFE08F; outline-offset: 3px; }
+/* O filme pronto no lugar do 3D ao vivo (ui/Filme.jsx): por cima da cena, que descansa, e por baixo dos comandos */
+.viagem-filme { position: fixed; inset: 0; z-index: 8990; width: 100%; height: 100%; object-fit: contain; background: #000; opacity: 0; pointer-events: none; transition: opacity .4s; } .viagem-filme.na-tela { opacity: 1; }
+.viagem-espera { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: .6em 1.1em; background: rgba(8,11,16,.86); border-radius: 4px; }
+.viagem-voo { position: fixed; inset: 0; z-index: 9000; color: #EDEDEA; cursor: default; touch-action: manipulation; --alta: clamp(44px, 7.4vh, 84px); --baixa: clamp(78px, 11.5vh, 170px); --em-volta: 0 0 .1em rgb(var(--sombra) / .7), 0 0 .5em rgb(var(--sombra) / .6), 0 .08em 1.1em rgb(var(--sombra) / .5); --canto: clamp(10px, 2vw, 34px); }
 .viagem-movimento { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; color: #CFCFCA; font-size: .86rem; line-height: 1.4; cursor: pointer; }
 .viagem-movimento input { flex: none; width: 20px; height: 20px; margin-top: 1px; accent-color: #F3AE3E; }
-.viagem-escuro { position: absolute; inset: 0; background: #000; pointer-events: none; }
-.viagem-tarja { position: absolute; inset: 0; border: 0 solid #000; border-width: var(--alta) 0 var(--baixa); pointer-events: none; animation: viagem-surge 1s ease both; }
+.viagem-escuro { position: absolute; z-index: -2; inset: 0; background: #000; pointer-events: none; }
+/* Sem tarja: a imagem ocupa a tela toda, e a beira de baixo, onde mora a legenda, escurece de leve no tom do mundo; a de cima, só enquanto os comandos estão à vista. --alta e --baixa são margens de segurança: as bordas transparentes dela */
+.viagem-tarja { position: absolute; z-index: -1; inset: 0; pointer-events: none; border: 0 solid transparent; border-width: var(--alta) 0 var(--baixa); background: linear-gradient(0deg, rgb(var(--sombra) / .68), rgb(var(--sombra) / .5) 10.5vh, rgb(var(--sombra) / 0) 31vh) border-box; animation: viagem-surge 1s ease backwards; transition: opacity .35s; }
+.viagem-voo::before { content: ''; position: absolute; inset: 0 0 auto; height: 17vh; pointer-events: none; background: linear-gradient(180deg, rgb(var(--sombra) / .62), rgb(var(--sombra) / 0)); transition: opacity .5s; }
+/* Mouse, dedo e teclado parados por 2,5 s: fica só a imagem, o texto do filme e a legenda */
+.viagem-voo :is(.viagem-area, .viagem-comandos, .viagem-progresso) { transition: opacity .5s; } .viagem-voo.quieto { cursor: none; } .viagem-voo.quieto :is(.viagem-area, .viagem-comandos, .viagem-progresso), .viagem-voo.quieto::before { opacity: 0; }
+/* O primeiro toque só acorda os comandos: o escudo por cima deles ainda fica um instante, para o dedo não acertar o Sair sem ver */
+:is(.viagem-comandos, .viagem-progresso)::after { content: ''; position: absolute; z-index: 1; inset: 0; visibility: hidden; transition: visibility 0s .35s; } .viagem-voo.quieto :is(.viagem-comandos, .viagem-progresso)::after { visibility: visible; transition-delay: 0s; }
 .viagem-area { position: absolute; top: 0; left: clamp(16px, 3vw, 44px); height: var(--alta); display: flex; align-items: center; gap: 14px; animation: viagem-surge .9s .35s ease both; }
-.viagem-area strong { font-family: 'Exo 2', sans-serif; font-weight: 700; font-size: clamp(.98rem, 2vw, 1.3rem); color: #F3AE3E; white-space: nowrap; }
-.viagem-area span { font-size: clamp(.82rem, 1.5vw, 1rem); color: #CFCFCA; }
-/* Na abertura o texto já está no céu, e dentro da nave a legenda é projetada na cabine (viagem/legenda.js): a da página fica só para o leitor de tela */
-.viagem-voo.legenda-na-cena .viagem-legenda { width: 1px; height: 1px; bottom: 8px; overflow: hidden; clip-path: inset(50%); font-size: 1px; transform: none; }
-.viagem-abertura { position: absolute; inset: var(--alta) 0 var(--baixa); overflow: hidden; perspective: 62vh; perspective-origin: 50% 12%; pointer-events: none; opacity: 0; -webkit-mask-image: linear-gradient(transparent 6%, #000 46%, #000 82%, transparent 98%); mask-image: linear-gradient(transparent 6%, #000 46%, #000 82%, transparent 98%); }
-.viagem-abertura > div { width: min(15.2em, 78vw); margin: 0 auto; transform-origin: 50% 0; color: #F3AE3E; font-family: 'Exo 2', sans-serif; font-weight: 600; font-size: clamp(1.25rem, min(2.7vw, 3.75vh), 2.5rem); line-height: 1.34; text-align: center; text-wrap: balance; text-shadow: 0 0 .14em #000, 0 0 .34em #000, 0 0 .9em #000; will-change: transform; }
-.viagem-abertura h2 { font-size: 1.7em; font-weight: 700; letter-spacing: .1em; text-align: center; margin: 0 0 1.1em; line-height: 1.1; }
-.viagem-abertura p { margin: 0 0 1em; }
-/* Em tela larga, o texto sobe à esquerda, e a luz da fábrica fica livre à direita */
-@media (min-width: 900px) and (min-aspect-ratio: 4/3) { .viagem-abertura { right: 44vw; } }
-/* Fora da nave, a legenda mora na tarja de baixo */
-.viagem-legenda { position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; height: var(--baixa); width: min(62rem, calc(100% - 32px)); display: grid; place-items: center; text-align: center; font-family: 'Exo 2', sans-serif; font-weight: 600; color: #FFCE7A; font-size: clamp(1.05rem, min(2.9vw, var(--baixa) * .35), 2.6rem); line-height: 1.17; padding-bottom: .2em; text-wrap: balance; }
-/* Painel dos cursos: projeção à direita da janela, inclinada como a parede da cabine */
-.viagem-cursos { position: absolute; right: var(--canto); top: calc(var(--alta) + 2.2vh); width: var(--curso); perspective: 900px; font-size: clamp(.88rem, min(1.25vw, 2.2vh), 1.55rem); line-height: 1.3; }
-.viagem-cursos > div { transform: rotateY(-13deg); transform-origin: 100% 40%; animation: vc-entra .7s ease both; background: linear-gradient(160deg, rgba(8,10,14,.96), rgba(8,10,14,.92)); border: 1px solid rgba(243,174,62,.42); border-radius: 10px; box-shadow: 0 0 34px rgba(243,174,62,.10); }
-.viagem-cursos section { padding: 14px 18px 16px; }
-.vc-marca { margin: 0; padding: 9px 16px 7px; font-family: 'Exo 2', sans-serif; font-weight: 700; color: #F4F2EC; border-bottom: 1px solid rgba(243,174,62,.22); }
-.vc-marca span { font: 400 max(12px, .86em) 'Space Grotesk', sans-serif; color: #C9C7C0; margin-left: .4em; }
-.vc-onde { color: #F3AE3E; font-size: max(12px, .8em); }
-.viagem-cursos h3 { margin: 3px 0 9px; font-family: 'Exo 2', sans-serif; font-weight: 700; font-size: 1.28em; line-height: 1.16; color: #F4F2EC; text-wrap: balance; }
-.viagem-cursos ol { margin: 0; padding: 0; list-style: none; counter-reset: m; }
-.viagem-cursos li { counter-increment: m; display: grid; grid-template-columns: 1.7em 1fr; padding: .17em 0; color: #DCDAD3; animation: vc-linha .45s ease both; }
-.viagem-cursos li::before { content: counter(m); color: #F3AE3E; font-variant-numeric: tabular-nums; }
-.viagem-cursos li:nth-child(2) { animation-delay: .1s; } .viagem-cursos li:nth-child(3) { animation-delay: .2s; } .viagem-cursos li:nth-child(4) { animation-delay: .3s; } .viagem-cursos li:nth-child(5) { animation-delay: .4s; } .viagem-cursos li:nth-child(6) { animation-delay: .5s; } .viagem-cursos li:nth-child(n+7) { animation-delay: .6s; }
-.viagem-cursos a { display: flex; align-items: center; justify-content: center; gap: .5em; min-height: 40px; margin-top: 12px; border: 1.5px solid #F3AE3E; border-radius: 6px; background: rgba(243,174,62,.10); color: #FFCE7A; font-weight: 600; transition: background .2s, color .2s; }
-/* Em voo o botão é só contorno, para não disputar o olho com a cena; na pausa, com o mouse ou com o teclado, ele se enche */
-.viagem-cursos section > a:is(:hover, :focus-visible), .em-pausa .viagem-cursos section > a { background: #F3AE3E; color: #17130a; }
-.vc-vizinhos { display: flex; justify-content: space-between; gap: 1em; margin: 0; padding: 8px 18px 9px; border-top: 1px solid rgba(243,174,62,.22); color: #B9B7AF; font-size: max(12px, .8em); }
-.vc-vizinhos b { color: #EDEDEA; font-weight: 600; }
-/* Na Terra, a lista inteira: cada linha leva à aula */
-.vc-todos { margin: 0; padding: 0; list-style: none; font-size: .87em; }
-.paradas .vc-todos { font-size: 1em; }
-.viagem-cursos .vc-todos li { display: block; padding: 0; }
-.viagem-cursos .vc-todos li::before { content: none; }
-.viagem-cursos .vc-todos :is(a, button) { display: block; width: 100%; text-align: left; min-height: 40px; margin: 0; padding: .34em 0 .34em .7em; background: none; border: 0 solid rgba(243,174,62,.55); border-left-width: 2px; border-radius: 0; color: #F1EFE9; font-weight: 500; line-height: 1.2; margin-bottom: .34em; }
-.viagem-cursos .vc-todos :is(a, button):hover { background: rgba(243,174,62,.14); }
-.viagem-cursos .vc-em-cena a { background: rgba(243,174,62,.20); border-color: #F3AE3E; color: #FFF6E2; }
-.vc-todos small { display: block; color: #D9B26A; font-size: max(12px, .84em); font-weight: 400; }
-@keyframes vc-entra { from { opacity: 0; transform: rotateY(-38deg) translateX(40px); } }
-@keyframes vc-linha { from { opacity: 0; transform: translateX(10px); } }
-/* Janela baixa: os módulos em letra menor e sem os vizinhos; celular em pé: um cartão sobre o console, só com o essencial */
-/* Notebook: com mouse, as linhas da lista inteira podem ser mais baixas que um dedo */
-@media (max-height: 800px) and (orientation: landscape) and (pointer: fine) { .viagem-cursos .vc-todos :is(a, button) { min-height: 0; padding: .16em 0 .16em .7em; margin-bottom: .22em; } .viagem-cursos section { padding: 8px 16px 9px; } }
-@media (max-height: 680px) and (orientation: landscape) { .viagem-cursos { font-size: .8rem; } .viagem-cursos section { padding: 8px 14px 10px; } .viagem-cursos li { padding: .1em 0; } }
-@media (max-height: 590px) and (orientation: landscape) { .vc-vizinhos { display: none; } }
-/* Aí o painel desce até a tarja: a legenda dela fica no espaço que sobra à esquerda. Nos sete cursos, os vizinhos dão lugar à lista */
-@media (max-height: 680px) and (orientation: landscape) {
-  .viagem-voo.com-cursos:not(.legenda-na-cena) .viagem-legenda { left: calc((100% - var(--curso) - var(--canto)) / 2); width: min(54rem, calc(100% - var(--curso) - var(--canto) - 32px)); }
-  .viagem-cursos section:has(.vc-todos) ~ .vc-vizinhos { display: none; }
-  .viagem-cursos .vc-todos :is(a, button) { min-height: 34px; padding-block: .2em; margin-bottom: .24em; }
+.viagem-area strong { font-family: 'Exo 2', sans-serif; font-weight: 700; font-size: clamp(.98rem, 2vw, 1.3rem); color: var(--legenda); text-shadow: var(--em-volta); white-space: nowrap; }
+.viagem-area span { font-size: clamp(.82rem, 1.5vw, 1rem); color: var(--legenda); text-shadow: var(--em-volta); }
+/* O texto do filme sobre a cor de cada mundo (o mundo é o da parada: data-mundo, em ui/Viagem.jsx). legenda: a letra clara sobre a imagem; tinta: o texto do quadro; fraco: o apoio; fio: as linhas; cheio: as formas neutras;
+   acende: o que acabou de ser dito; perigo: o erro; veu: a cor que cobre o lado do texto, com a força de --denso; sombra: o tom fundo do mundo, em volta da legenda e na beira de baixo.
+   Quadro.test.jsx refaz a conta do contraste (4,5:1) nos doze mundos, do preto da cabine à nuvem branca */
+.viagem-voo { --legenda: #FFF9EF; --tinta: #F4F1EA; --fraco: #C9C8C4; --fio: #96958F; --cheio: #D0CEC8; --acende: #F3AE3E; --perigo: #FF9080; --veu: 7 9 14; --sombra: 5 7 11; --denso: .82; }
+.viagem-voo[data-mundo=Sun] { --legenda: #FFECC4; --tinta: #2E1500; --fraco: #543B1F; --fio: #826946; --cheio: #6D5434; --acende: #7D3C00; --perigo: #A31200; --veu: 255 230 174; --sombra: 74 34 0; --denso: .9; }
+.viagem-voo[data-mundo=Mercury] { --legenda: #ECE6DE; --tinta: #1F1A16; --fraco: #443E38; --fio: #706A62; --cheio: #5C564F; --acende: #7F4200; --perigo: #A31700; --veu: 234 225 213; --sombra: 42 36 31; --denso: .9; }
+.viagem-voo[data-mundo=Moon] { --legenda: #E2E6EC; --tinta: #F2F4F8; --fraco: #CBCFD5; --fio: #9CA1AA; --cheio: #D0D3D9; --acende: #F7BE5C; --perigo: #FFA597; --veu: 28 36 52; --sombra: 20 27 40; }
+.viagem-voo[data-mundo=Titan] { --legenda: #F8DAAC; --tinta: #FFF1D8; --fraco: #DCCBB2; --fio: #B29C83; --cheio: #E0CFB6; --acende: #FFC765; --perigo: #FFAC9C; --veu: 62 28 4; --sombra: 46 20 2; }
+.viagem-voo[data-mundo=Venus] { --legenda: #FAF3E2; --tinta: #2C1B04; --fraco: #51412A; --fio: #7E7059; --cheio: #6A5B44; --acende: #8A4B00; --perigo: #A61700; --veu: 250 240 216; --sombra: 59 38 8; --denso: .9; }
+.viagem-voo[data-mundo=Mars] { --legenda: #F7D8CA; --tinta: #FFF0E6; --fraco: #DCC8BE; --fio: #B2988E; --cheio: #E0CDC3; --acende: #FFC364; --perigo: #FFAC9A; --veu: 63 19 10; --sombra: 48 13 6; }
+.viagem-voo[data-mundo=Jupiter] { --legenda: #F5ECDE; --tinta: #2A150A; --fraco: #4F3B2F; --fio: #7B6A5C; --cheio: #675547; --acende: #874700; --perigo: #A31600; --veu: 245 233 214; --sombra: 51 25 12; --denso: .9; }
+.viagem-voo[data-mundo=Saturn] { --legenda: #F8F1DE; --tinta: #291E0A; --fraco: #4E442F; --fio: #7C725C; --cheio: #675D47; --acende: #884A00; --perigo: #A51700; --veu: 248 239 214; --sombra: 51 39 15; --denso: .9; }
+.viagem-voo[data-mundo=Uranus] { --legenda: #E7F7F7; --tinta: #04262D; --fraco: #2C4B51; --fio: #5C797D; --cheio: #466469; --acende: #8A4400; --perigo: #A81800; --veu: 224 246 245; --sombra: 7 51 59; --denso: .9; }
+.viagem-voo[data-mundo=Neptune] { --legenda: #B7D1F8; --tinta: #F1F6FF; --fraco: #C7CEDE; --fio: #939CB7; --cheio: #CCD2E2; --acende: #F8BE5B; --perigo: #FFA396; --veu: 7 22 74; --sombra: 5 15 54; }
+.viagem-voo[data-mundo=Pluto] { --legenda: #F2E7E5; --tinta: #FFF6F2; --fraco: #D9D0CF; --fio: #ABA1A4; --cheio: #DDD4D3; --acende: #FAC468; --perigo: #FFB0A4; --veu: 44 33 48; --sombra: 34 25 38; }
+.viagem-voo[data-mundo=Earth] { --legenda: #D4EAFA; --tinta: #FFFFFF; --fraco: #D3DAE2; --fio: #9DACBF; --cheio: #D8DEE5; --acende: #FFCB6B; --perigo: #FFB8AB; --veu: 11 47 94; --sombra: 8 37 72; }
+/* O quadro que a Dora comenta (ui/Quadro.jsx), escrito direto no céu do mundo, do lado contrário ao do planeta. O título, em cartaz, fica sempre na mesma altura. --a: quanto cada parte já acendeu; --brilha: o clarão de quem acabou de acender */
+.vq { --f: clamp(13px, min(1.6vw, 2.9vh), 44px); --some: clamp(0, calc((var(--sai, 1) - .4) * 1.7), 1); position: absolute; top: 11.5vh; bottom: calc(var(--baixa) + 2vh); left: var(--coluna); width: min(45vw, 1240px); display: flex; flex-direction: column; font-size: var(--f); line-height: 1.24; color: var(--tinta); pointer-events: none; }
+.vq-d { left: auto; right: var(--coluna); }
+/* O véu, na cor do mundo: do lado do texto, e a névoa embaixo, atrás da legenda */
+.vq::before, .vq::after { content: ''; position: fixed; z-index: -1; inset: 0; opacity: calc(var(--entra, 0) * var(--sai, 1)); } .vq::after { background: linear-gradient(0deg, rgb(var(--veu) / var(--denso)) 0 12vh, rgb(var(--veu) / 0) 28vh); }
+.vq::before { background: linear-gradient(90deg, rgb(var(--veu) / var(--denso)) 0 51%, rgb(var(--veu) / 0) 82%); } .vq-d::before { transform: scaleX(-1); }
+.vq h3 { position: relative; flex: none; margin: 0 0 .9em; padding-bottom: .62em; font-family: 'Exo 2', sans-serif; font-size: 1em; font-weight: 900; line-height: .96; letter-spacing: -.02em; opacity: min(1, calc(var(--sai, 1) * 2)); }
+.vq h3::after { content: ''; position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: var(--fio); transform: scaleX(var(--entra, 0)); transform-origin: 0 50%; }
+.vq h3 span { display: block; text-transform: uppercase; clip-path: inset(-.3em -1em calc((1 - var(--entra, 0)) * 130% - .3em) -.2em); transform: translateY(calc((1 - var(--entra, 0)) * .35em)); }
+.vq h3 .grande { line-height: 1.13; font-size: calc(var(--corpo) * var(--cartaz, 1) * var(--tela, 1) * 1em); } .vq h3 .menor { font-size: 1.34em; font-weight: 600; line-height: 1.16; letter-spacing: 0; text-transform: none; } .vq h3 .menor:first-child { margin-bottom: .3em; } .vq h3 .menor:last-child { margin-top: .42em; }
+.vq:is(.tipo-nota, .tipo-compara, .tipo-telefones, .tipo-dono, .tipo-triangulo, .tipo-mapa, .tipo-colunas, .tipo-barras, .tipo-faixas) { --cartaz: .72; } /* desenho alto, título menor */
+.vq > :not(h3) { opacity: var(--some); }
+/* Com o véu no lugar (.forte, em Quadro.jsx), o que fica embaixo também passa para a tinta do quadro: é um cartaz só */
+.vq.forte ~ .viagem-tarja { opacity: 0; } .vq.forte ~ :is(.viagem-legenda, .vq-chamada) { color: var(--tinta); text-shadow: 0 0 .4em rgb(var(--veu)); } .vq.forte ~ .vq-chamada i { background: currentColor; } .vq.forte ~ .vq-chamada.falso :is(b, i) { color: var(--perigo); }
+.vq.forte ~ .viagem-progresso .viagem-tempo { color: var(--fraco); } .vq.forte ~ .viagem-progresso .viagem-trechos > div { background: linear-gradient(rgb(var(--veu) / .6), rgb(var(--veu) / .6)), var(--fio); } .vq.forte ~ .viagem-progresso .viagem-trechos i { background: var(--acende); }
+.vq :is(h3 span, b, span, p) { text-wrap-style: balance; }
+.vq-termo { margin-top: 1.2em; font-size: 1.16em; color: var(--fraco); }
+.vq.tipo-versus h3 { padding-bottom: .1em; } .vq.tipo-versus h3::after { content: none; } /* cada lado já traz a sua linha */
+.vq-i { opacity: var(--a, 0); }
+.vq b { font-weight: 700; } .vq ul, .vq ol { list-style: none; margin: 0; padding: 0; }
+.vq-sinal { flex: none; width: 1.3em; height: 1.3em; fill: none; stroke: var(--acende); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.vq-sinal.ponto { fill: var(--acende); stroke: none; } .vq-sinal.nao { stroke: var(--perigo); }
+.vq-lista li { display: flex; gap: .65em; align-items: flex-start; margin-bottom: .62em; font-size: 1.66em; line-height: 1.16; transform: translateX(calc((1 - var(--a, 0)) * -.5em)); } .vq-lista li b { font-weight: 600; } .vq-lista .vq-sinal { margin-top: -.06em; }
+.vq-passos li { position: relative; display: flex; gap: .75em; align-items: center; min-height: 1.5em; padding-bottom: .74em; font-size: 1.62em; line-height: 1.12; } .vq-passos li b { font-weight: 600; }
+.vq-passos li > i { flex: none; position: relative; z-index: 1; display: grid; place-items: center; width: 1.16em; height: 1.16em; border-radius: 50%; border: .11em solid var(--acende); }
+.vq-passos li > i:empty::after { content: ''; width: .4em; height: .4em; border-radius: 50%; background: var(--acende); } .vq-passos li > i .vq-sinal { width: .8em; height: .8em; stroke-width: 4; } .vq-passos li.nao > i { border-color: var(--perigo); }
+.vq-passos li:not(:first-child)::before { content: ''; position: absolute; left: calc(.58em - 1px); bottom: calc(100% - .17em); width: 2px; height: .74em; background: var(--acende); transform: scaleY(var(--a, 0)); transform-origin: 50% 0; }
+.vq-passos li.com-d { padding-bottom: .62em; } .vq-passos span { display: block; margin-top: .1em; font-size: .74em; color: var(--fraco); } .vq-passos li.com-d::before { height: 1.3em; bottom: calc(100% - .48em); }
+.vq-numeros { display: grid; gap: 1.3em; } .vq-numeros .vq-i { transform: translateY(calc((1 - var(--a, 0)) * .4em)); }
+.vq-numeros b { display: block; font-family: 'Exo 2', sans-serif; font-weight: 900; font-size: 4.1em; line-height: .95; letter-spacing: -.02em; white-space: nowrap; color: var(--acende); } .vq-numeros span { display: block; margin-top: .3em; font-size: 1.36em; }
+.vq-ferramentas li { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: .8em; padding: .42em 0 .46em; } .vq-ferramentas li + li::before { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 2px; background: var(--fio); transform: scaleX(var(--a, 0)); transform-origin: 0 50%; }
+.vq-ferramentas i { display: none; } .vq-ferramentas b { font-family: 'Exo 2', sans-serif; font-size: 2.1em; font-weight: 800; line-height: 1.1; } .vq-ferramentas span { color: var(--fraco); font-size: 1.24em; }
+.vq-versus { display: flex; align-items: flex-start; gap: 1.2em; } .vq-versus > div { position: relative; flex: 1 1 0; min-width: 0; padding-top: .8em; } .vq-versus > div::before { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 3px; background: var(--fio); transform: scaleX(var(--a, 0)); transform-origin: 0 50%; }
+.vq-versus > em { align-self: center; font-style: normal; font-weight: 700; font-size: 2.4em; line-height: 1; color: var(--acende); } .vq-versus > em:empty { display: none; }
+.vq-versus b { display: block; font-family: 'Exo 2', sans-serif; font-size: 1.96em; font-weight: 800; line-height: 1.04; overflow-wrap: anywhere; } .vq-versus span { display: block; margin-top: .36em; font-size: 1.3em; line-height: 1.18; }
+.vq-versus > :is(.ok, .alerta)::before { background: var(--acende); } .vq-versus > :is(.ok, .alerta) b { color: var(--acende); } .vq-versus > .nao::before { background: var(--perigo); } .vq-versus > .nao b { color: var(--perigo); }
+.vq-versus.empilha { flex-direction: column; align-items: stretch; gap: .75em; } .vq-versus.empilha > em { align-self: flex-start; margin: -.1em 0; font-size: 1.9em; } .vq-versus.empilha > div { flex: none; padding-top: .55em; }
+.vq-faixas > div:last-child { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; } .vq-faixas i { display: block; height: 3em; background: var(--acende); transform: scaleX(var(--a, 0)); transform-origin: 0 50%; }
+.vq-faixas span { display: block; height: 1.5em; margin: .35em -50% .3em 50%; text-align: center; white-space: nowrap; font-size: 1.3em; font-weight: 700; color: var(--acende); } .vq-faixas span:empty { margin-inline: 0; } .vq-faixas > div:last-child b { display: block; padding-right: .3em; font-size: 1.54em; line-height: 1.1; }
+.vq-casos { position: relative; height: 3.1em; } .vq-casos > div { position: absolute; bottom: .3em; transform: translate(-50%, calc((1 - var(--a, 0)) * -.6em)); text-align: center; white-space: nowrap; } .vq-casos b { display: block; font-size: 1.54em; } .vq-casos > div:first-child:not(:only-child) b { transform: translateX(-24%); } .vq-casos > div + div b { transform: translateX(24%); } .vq-casos > div::after { content: ''; display: block; width: 0; margin: .15em auto 0; border: .46em solid transparent; border-top-color: var(--tinta); border-bottom: 0; }
+.vq-folha { width: min(100%, 23em); padding: 1em 1.3em 1.1em; border: 2px solid var(--fio); border-radius: 2px; } /* uma folha só de contorno, na tinta do mundo */
+.vq-folha header strong { display: block; font-family: 'Exo 2', sans-serif; font-weight: 800; font-size: 1.4em; } .vq-folha header i, .vq-folha.contrato > i { display: block; height: 3px; margin-top: .55em; width: 72%; background: var(--fio); } .vq-folha header i + i { width: 48%; }
+.vq-folha.nota svg:not(.vq-sinal) { display: block; width: 100%; height: 1.7em; margin: .9em 0 .3em; fill: var(--fraco); } .vq-folha li { display: flex; justify-content: space-between; align-items: center; gap: .8em; padding: .34em 0; font-size: 1.5em; line-height: 1.16; } .vq-folha li + li { border-top: 2px solid var(--fio); } .vq-folha li b { font-weight: 600; }
+.vq-folha.contrato p { margin: .8em 0 .5em; font-size: 1.44em; line-height: 1.22; font-weight: 600; } .vq-folha.contrato em { display: block; font-style: normal; font-weight: 800; color: var(--acende); } .vq-folha.contrato em::before { content: '= '; }
+.vq-folha.contrato footer { display: flex; align-items: flex-end; gap: 1em; margin-top: 1em; font-size: 1.12em; line-height: 1.15; color: var(--fraco); } .vq-folha.contrato footer svg { flex: none; width: 9em; height: 2.6em; border-bottom: 2px solid var(--fio); } .vq-folha.contrato footer path { stroke: var(--acende); stroke-width: 2.6; }
+.vq-traco { fill: none; stroke: var(--tinta); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--a, 0)); opacity: min(1, calc(var(--a, 0) * 12)); } .vq-traco.grosso { stroke-width: 6; } .vq-traco.ouro { stroke: var(--acende); } .vq-traco.perigo { stroke: var(--perigo); } .vq-traco.clara { stroke: var(--fio); }
+.vq-svg { width: 100%; height: auto; max-height: 44vh; overflow: visible; } .vq-svg text { fill: var(--tinta); font: 600 28px 'Space Grotesk', Arial, sans-serif; } .vq-svg .grande { font: 800 40px 'Exo 2', Arial, sans-serif; } .vq-svg .pequeno { font-size: 24px; } .vq-svg .fraco { fill: var(--fraco); font-weight: 500; font-size: 24px; } .vq-svg text.ouro { fill: var(--acende); } .vq-svg text.perigo { fill: var(--perigo); } .vq-svg text.escuro { fill: rgb(var(--veu)); }
+.vq-svg :is(.anel, .vazio, .trilha, .arco, .corta, .fone, .soquete) { fill: none; stroke: var(--fio); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; } .vq-svg .anel { stroke: var(--acende); stroke-width: 6; } .vq-svg .anel.fundo { stroke-width: 4; } .vq-svg .vazio { stroke-width: 3; stroke-dasharray: 9 8; } .vq-svg .soquete { stroke-width: 3; } .vq-svg .fone { stroke: var(--tinta); stroke-width: 5; } .vq-svg .arco { stroke: var(--acende); stroke-width: 7; } .vq-svg .arco.perigo { stroke: var(--perigo); } .vq-svg .corta { stroke: var(--tinta); stroke-width: 9; } .vq-svg .corta.fina { stroke-width: 4; } .vq-svg .corta.certo { stroke: var(--acende); stroke-width: 6; }
+.vq-svg :is(.moeda, rect.ouro, .apagada) { fill: var(--acende); } .vq-svg .apagada { fill-opacity: .34; } .vq-svg :is(.cheio, .papel, .ponto) { fill: var(--cheio); } .vq-svg .apagado { fill-opacity: .4; } .vq-svg :is(.vazado, .linha) { fill: rgb(var(--veu)); } .vq-svg :is(circle, rect).perigo, .vq-svg path.perigo:not(.vq-traco, .arco) { fill: var(--perigo); } .vq-svg .falta { fill: none; stroke: var(--acende); stroke-width: 5; stroke-dasharray: 9 7; }
+.vq-estica { transform-box: fill-box; transform-origin: 0 50%; transform: scaleX(var(--a, 0)); } .vq-sobe { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(var(--a, 0)); } .vq-cresce { transform-box: fill-box; transform-origin: 50% 50%; transform: scale(calc(.55 + .45 * var(--a, 0))); } .vq-pulsa { filter: brightness(calc(1 + var(--brilha, 0) * .5)); }
+.vq.tipo-mapa { width: min(60vw, 1500px); } .vq.tipo-mapa::before { background: linear-gradient(90deg, rgb(var(--veu) / var(--denso)) 0 66%, rgb(var(--veu) / 0) 94%); }
+.vq-pistas { padding-left: 2em !important; } .vq-pistas li { position: relative; margin-bottom: .6em; font-size: 1.66em; line-height: 1.16; transform: translateX(calc((1 - var(--a, 0)) * -.5em)); } .vq-pistas li b { font-weight: 600; } .vq-pistas li:not(.ok)::before { content: ''; position: absolute; left: -1.06em; top: .34em; width: .5em; height: .5em; transform: rotate(45deg); background: var(--perigo); } .vq-pistas li:not(:first-child, .ok)::after { content: ''; position: absolute; left: calc(-.81em - 1px); bottom: calc(100% - .3em); width: 2px; height: calc(100% - .2em); background: var(--perigo); } .vq-pistas .vq-sinal { position: absolute; left: -1.24em; top: .02em; width: 1.1em; height: 1.1em; }
+.tipo-golpe h3 { color: var(--perigo); } .tipo-golpe h3::after { background: var(--perigo); }
+.vq-onda { display: block; width: 100%; height: 3em; fill: currentColor; clip-path: inset(0 calc((1 - var(--a, 0)) * 100%) 0 0); } .vq-vozes { display: grid; gap: 1.5em; } .vq-vozes span { display: block; margin-top: .45em; font-size: 1.5em; font-weight: 600; } .vq-vozes .vq-onda { height: 4em; }
+.vq-compara > :is(header, div:not(.gravada)) { display: grid; grid-template-columns: 1.1fr 1fr; gap: 1em; align-items: center; } .vq-compara header { margin-bottom: .3em; font-size: 1.24em; color: var(--fraco); } .vq-compara > div:not(.gravada) { padding: .2em 0; font-size: 1.62em; } .vq-compara u { display: flex; align-items: center; justify-content: space-between; padding: .3em .6em; border: 2px solid var(--fio); border-radius: 2px; } .vq-compara u i { width: 52%; height: 3px; background: var(--fio); } .vq-compara u .vq-sinal { width: 1.05em; height: 1.05em; }
+.vq-compara .gravada { display: grid; grid-template-columns: auto 1fr auto; gap: .8em; align-items: center; margin-top: .9em; color: var(--acende); font-size: 1.36em; font-weight: 700; } .vq-compara .gravada i { width: .8em; height: .8em; border-radius: 50%; background: var(--perigo); }
+.vq-biro > div { display: grid; grid-template-columns: repeat(12, 1fr); gap: .42em; margin-bottom: 1.3em; } .vq-biro > div > span { aspect-ratio: 1 / 1.5; background: var(--cheio); border-radius: 2px; } .vq-biro > div > .falhou { background: var(--perigo); } .vq-biro p { display: flex; align-items: center; gap: .6em; margin: 0 0 .4em; font-size: 1.66em; font-weight: 600; }
+/* Quem está ao telefone, e de onde veio o número: sobre a imagem, sem moldura */
+.vq-chamada { position: absolute; left: 50%; bottom: calc(var(--baixa) + 2.6vh); transform: translateX(-50%); display: grid; grid-template-columns: auto auto; column-gap: .9em; align-items: center; font-size: clamp(15px, min(1.5vw, 2.7vh), 30px); line-height: 1.16; color: var(--legenda); text-shadow: var(--em-volta); opacity: calc(var(--entra, 0) * var(--sai, 1)); pointer-events: none; white-space: nowrap; }
+.vq-chamada > div { grid-row: 1 / span 2; display: flex; align-items: center; gap: 3px; height: 2.1em; filter: drop-shadow(0 0 6px rgb(var(--sombra) / .6)); } .vq-chamada i { width: 4px; border-radius: 2px; background: var(--legenda); height: calc(20% + 80% * var(--h) * var(--v, .6)); } .vq-chamada b { font-weight: 700; } .vq-chamada span { font-size: .84em; }
+/* com a legenda projetada na cabine, embaixo, o nome vai para o alto da janela */
+.legenda-na-cena .vq-chamada { bottom: auto; top: calc(var(--alta) + 2.4vh); }
+.vq-chamada.falso i { background: #FF9080; } .vq-chamada.falso b { color: #FFB3A6; }
+@media (orientation: portrait) {
+  .vq, .vq-d { --tela: .8; --f: clamp(12px, min(3.7vw, 1.85vh), 25px); left: 20px; right: 20px; width: auto; max-width: 720px; margin-inline: auto; top: calc(var(--alta) + 1vh); bottom: auto; } .vq.tipo-mapa { width: auto; }
+  .vq::before, .vq.tipo-mapa::before { position: absolute; inset: -20vh calc(50% - 50vw) -15vh; background: linear-gradient(0deg, rgb(var(--veu) / 0), rgb(var(--veu) / var(--denso)) 14vh); } /* termina logo abaixo do quadro: o resto da tela é da imagem */
+  .vq h3 { margin-bottom: .8em; }
+  .vq-svg { max-height: 30vh; } .vq-numeros { gap: .8em; } .vq-numeros b { font-size: 3.2em; } .vq-casos b { font-size: 1.3em; } .vq-folha { padding: .7em 1em; } .vq-folha header i + i { display: none; } .vq-versus.empilha { gap: .5em; } .vq-versus:not(.empilha) b { font-size: 1.5em; }
 }
-/* Celular deitado: duas colunas de módulos, e a lista só com os nomes */
-@media (max-height: 480px) and (orientation: landscape) {
-  .viagem-voo { --curso: 290px; --baixa: 62px; }
-  .viagem-voo.com-cursos:not(.legenda-na-cena) .viagem-legenda { font-size: 1.05rem; padding-bottom: 0; } /* três linhas, nos mais estreitos */
-  .viagem-cursos { top: calc(var(--alta) + 5px); font-size: .76rem; }
-  .viagem-cursos > div { transform: none; animation: none; }
-  .vc-marca { padding: 5px 12px 4px; }
-  .viagem-cursos section { padding: 6px 12px 8px; }
-  .viagem-cursos ol { columns: 2; column-gap: 10px; } .viagem-cursos li { break-inside: avoid; }
-  .viagem-cursos a { min-height: 34px; margin-top: 7px; }
-  .viagem-cursos .vc-todos :is(a, button) { min-height: 27px; display: flex; align-items: center; justify-content: flex-start; padding-block: 0; line-height: 1.12; margin-bottom: 4px; } .vc-todos small { display: none; }
-}
-@media (max-height: 480px) and (max-width: 620px) and (orientation: landscape) { .viagem-voo.com-cursos:not(.legenda-na-cena) .viagem-legenda { font-size: .9rem; } }
-@media (max-height: 340px) and (orientation: landscape) { .viagem-cursos section:has(.vc-todos) .vc-onde { display: none; } .viagem-cursos .vc-todos a { min-height: 21px; margin-bottom: 2px; } } /* os menores de todos */
-@media (orientation: portrait) { .viagem-cursos { left: 12px; right: 12px; top: auto; bottom: var(--baixa); width: auto; font-size: .86rem; } .viagem-cursos > div { transform: none; animation: none; background: #080A0E; } .viagem-cursos section { padding: 10px 12px; } .viagem-cursos ol { columns: 2; column-gap: 12px; font-size: .78rem; } .viagem-cursos li { break-inside: avoid; } .viagem-cursos h3 { font-size: 1rem; margin-bottom: 4px; } .viagem-cursos a { margin-top: 8px; } .vc-vizinhos { padding: 6px 12px 8px; } .viagem-cursos .vc-todos :is(a, button) { min-height: 32px; margin-bottom: 3px; display: flex; align-items: center; justify-content: flex-start; } .vc-todos small { display: none; } }
-@media (min-width: 641px) and (orientation: portrait) { .viagem-cursos { left: max(24px, calc(50% - 330px)); right: max(24px, calc(50% - 330px)); bottom: calc(var(--baixa) + 2px); font-size: 1.12rem; } .viagem-cursos section { padding: 16px 22px 18px; } .viagem-cursos ol { font-size: 1rem; column-gap: 24px; } .viagem-cursos h3 { font-size: 1.4rem; margin-bottom: 8px; } .viagem-cursos .vc-todos :is(a, button) { min-height: 40px; } .vc-vizinhos { padding: 8px 22px 10px; } }
-/* No fim, as oito paradas, com altura de dedo em qualquer tela; no celular e na janela baixa, em duas colunas */
-.viagem-cursos.paradas .vc-todos button { min-height: 44px; }
-@media (orientation: portrait), (max-height: 600px) { .viagem-cursos.paradas .vc-todos { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; } .viagem-cursos.paradas .vc-todos button { margin-bottom: 0; } }
-.viagem-comandos { position: absolute; right: clamp(4px, 2vw, 32px); top: 0; height: var(--alta); display: flex; align-items: center; gap: 4px; }
-.viagem-comandos button { min-height: 44px; padding: 0 12px; color: #EDEDEA; font-size: .92rem; white-space: nowrap; }
-.viagem-comandos button:hover { color: #F3AE3E; }
-.viagem-progresso { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(237,237,234,.12); }
-.viagem-progresso i { display: block; height: 100%; background: #F3AE3E; transform-origin: 0 50%; transform: scaleX(0); }
-.viagem-dica { position: fixed; z-index: 60; left: 50%; top: 76px; transform: translateX(-50%); width: min(560px, calc(100vw - 24px)); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 12px 18px; background: rgba(8,11,16,.94); border: 1px solid rgba(243,174,62,.4); border-radius: 6px; color: #EDEDEA; font-size: .92rem; animation: viagem-surge .5s ease both; }
-.viagem-dica strong { color: #F3AE3E; }
-.viagem-dica span { flex: 1 1 260px; }
-.viagem-dica button { min-height: 40px; padding: 0 10px; font-weight: 600; }
-@media (max-width: 640px) and (orientation: portrait) { .viagem-voo { --alta: 60px; --baixa: 112px; } .viagem-abertura > div { width: 62vw; font-size: 1.02rem; } .viagem-area { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; max-width: calc(100% - 222px); line-height: 1.15; } .viagem-area strong { font-size: .92rem; white-space: normal; } .viagem-area span { font-size: .78rem; } .viagem-comandos button { padding: 0 7px; font-size: .875rem; } .viagem-comandos button span { display: none; } .viagem-cartao { padding: 24px 22px 20px; } }
+@media (max-height: 480px) and (orientation: landscape) { .vq { --tela: .72; --f: clamp(11px, 3.1vh, 15px); top: calc(var(--alta) + 1vh); bottom: calc(var(--baixa) + 1vh); } .vq h3 { margin-bottom: .6em; padding-bottom: .42em; } .vq-ferramentas li { padding: .2em 0 .24em; } .vq-lista li, .vq-pistas li { margin-bottom: .36em; } .vq-passos li { padding-bottom: .4em; } .vq-numeros { gap: .6em; } .vq-numeros b { font-size: 3em; } .vq-versus.empilha { gap: .3em; } .vq-versus:not(.empilha) b { font-size: 1.5em; } .vq-folha { padding-block: .5em; } .vq-folha header i, .vq-folha.contrato > i, .vq-folha.nota svg:not(.vq-sinal) { display: none !important; } .vq-folha li { padding: .22em 0; } .vq-svg { max-height: 44vh; } .vq-termo { margin-top: .5em; } .vq-compara > div:not(.gravada) { padding: .1em 0; } .vq-compara .gravada { margin-top: .4em; } }
+/* Na abertura o texto já está no céu, e dentro da nave a legenda é projetada na cabine (viagem/legenda.js): a da página fica transparente, para o leitor de tela e para dar as medidas */
+.viagem-voo.legenda-na-cena .viagem-legenda { opacity: 0; }
+.viagem-abertura { position: absolute; inset: var(--alta) 0 var(--baixa); overflow: hidden; pointer-events: none; }
+.viagem-abertura > div { position: absolute; left: var(--coluna); top: 20%; display: grid; width: min(17em, 78vw); color: var(--legenda); font-family: 'Exo 2', sans-serif; font-weight: 600; font-size: clamp(1.25rem, min(2.5vw, 3.6vh), 3rem); line-height: 1.3; text-wrap: balance; text-shadow: var(--em-volta); }
+.viagem-abertura h2 { grid-area: 1 / 1; width: min-content; margin: 0 0 .22em; font-size: min(3.7em, 14vw); font-weight: 900; line-height: .92; letter-spacing: -.02em; text-transform: uppercase; } .viagem-abertura h2::first-line { font-size: .5em; } .viagem-abertura p { grid-area: 2 / 1; margin: 0; } .viagem-abertura :is(h2, p) { opacity: 0; }
+/* A legenda mora embaixo, sobre a imagem: até duas linhas (quatro em pé), quebradas entre ideias (viagem/legenda.js), a de baixo a 4% da borda. A sombra no tom do mundo segura a leitura */
+.viagem-legenda { position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; height: var(--baixa); width: min(33em, calc(100% - 32px)); display: grid; place-items: end center; text-align: center; font-family: 'Exo 2', sans-serif; font-weight: 600; color: var(--legenda); text-shadow: var(--em-volta); font-size: clamp(1.05rem, min(2.75vw, 3.05vh), 3rem); line-height: 1.14; padding-bottom: 4.1vh; text-wrap: balance; }
+.viagem-legenda i { display: inline-block; font-style: normal; }
+.viagem-legenda.comprida { width: min(48em, calc(100% - 32px)); }
+@media (max-height: 480px) and (orientation: landscape) { .viagem-legenda { font-size: clamp(15px, 2.4vw, 17px); } }
+/* As paradas, durante a viagem */
+.viagem-paradas { position: absolute; z-index: 2; right: var(--canto); top: calc(var(--alta) + 1.4vh); width: min(560px, calc(100% - 2 * var(--canto))); max-height: calc(100% - var(--alta) - var(--baixa) - 2.8vh); overflow-y: auto; padding: 12px; background: rgba(8,11,16,.95); border: 1px solid rgba(243,174,62,.38); border-radius: 6px; }
+.viagem-paradas ol { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.viagem-paradas button { width: 100%; min-height: 48px; padding: 5px 12px 6px; text-align: left; border-left: 2px solid rgba(243,174,62,.4); color: #F1EFE9; font-weight: 600; line-height: 1.2; transition: background .2s; }
+.viagem-paradas button:hover { background: rgba(243,174,62,.14); } .viagem-paradas [aria-current] { background: rgba(243,174,62,.20); border-color: #F3AE3E; }
+.viagem-paradas small { display: block; color: #C9C7C0; font-size: .82rem; font-weight: 400; }
+/* A tela do fim. Continua depois da viagem, até o visitante escolher o que fazer */
+.viagem-fim { position: fixed; z-index: 60; outline: none; right: clamp(10px, 2.6vw, 56px); top: clamp(62px, 11vh, 140px); width: min(clamp(370px, 32vw, 660px), calc(100vw - 20px)); max-height: calc(100vh - clamp(62px, 11vh, 140px) - clamp(84px, 13vh, 150px)); overflow-y: auto; padding: 1.25em 1.35em 0; font-size: clamp(.92rem, min(1.05vw, 2vh), 1.5rem); line-height: 1.35; background: rgba(8,11,16,.93); border: 1px solid rgba(243,174,62,.42); border-radius: 6px; color: #EDEDEA; animation: viagem-surge .8s ease both; } .viagem-fim.parada { animation: none; }
+.viagem-fim h2 { margin: 0 0 .35em; font-size: 1.62em; line-height: 1.1; text-wrap: balance; } .viagem-fim p { margin: 0 0 .9em; color: #CFCFCA; text-wrap: pretty; } .viagem-fim small { display: block; margin: .9em 0 1em; color: #B9B7AF; font-size: max(12px, .82em); }
+.viagem-fim ol { margin: 0 0 .5em; padding: 0; list-style: none; counter-reset: curso; }
+.viagem-fim li { counter-increment: curso; border-top: 1px solid rgba(237,237,234,.16); } .viagem-fim li:last-child { border-bottom: 1px solid rgba(237,237,234,.16); }
+.viagem-fim li :is(a, button) { display: grid; grid-template-columns: 1.3em 1fr auto; gap: .5em; align-items: center; width: 100%; min-height: 44px; padding: .42em .2em; color: #F4F2EC; font-weight: 600; line-height: 1.2; text-align: left; transition: background .2s, color .2s; }
+.viagem-fim li a::before { content: counter(curso); color: #F3AE3E; font-variant-numeric: tabular-nums; } .viagem-fim li small { display: inline; margin: 0; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; } .viagem-fim li svg { color: #F3AE3E; }
+.viagem-fim li :is(a, button):is(:hover, :focus-visible) { background: rgba(243,174,62,.16); color: #FFE3AE; }
+.viagem-licoes button { padding-block: .3em; } .viagem-licoes span { font-weight: 400; color: #CFCFCA; } .viagem-licoes b { display: block; color: #F4F2EC; font-weight: 600; } .viagem-seguinte { margin-bottom: .9em; }
+.viagem-fim > div { position: sticky; bottom: 0; display: flex; gap: 10px; margin: 0 -1.35em; padding: .7em 1.35em 1.2em; background: rgba(8,11,16,.97); } .viagem-fim > div button { flex: 1; min-height: 46px; padding: 0 10px; border: 1px solid rgba(237,237,234,.28); border-radius: 4px; font-weight: 600; line-height: 1.2; transition: border-color .2s; } .viagem-fim > div button:hover { border-color: #F3AE3E; }
+.viagem-fim :is(a, button):focus-visible { outline: 2px solid #FFE08F; outline-offset: 2px; } .viagem-creditos { display: block; width: fit-content; margin: -.4em auto 0; padding: .3em .6em 1em; color: #B9B7AF; font-size: max(12px, .82em); text-decoration: underline; text-underline-offset: 3px; }
+@media (orientation: portrait) { .viagem-paradas { left: 10px; right: 10px; width: auto; } .viagem-fim { left: 10px; right: 10px; top: auto; bottom: 118px; width: auto; max-width: 640px; margin-inline: auto; max-height: min(66vh, calc(100vh - 190px)); padding: 14px 16px 0; font-size: .95rem; } .viagem-fim p { margin-bottom: 8px; } .viagem-fim ol { margin-bottom: 4px; } .viagem-fim li :is(a, button) { padding-block: 2px; } .viagem-fim > div { margin: 0 -16px; padding: 8px 16px 14px; } }
+@media (max-height: 700px) and (orientation: landscape) { .viagem-fim p { margin-bottom: .6em; } .viagem-fim li :is(a, button) { min-height: 40px; padding-block: .3em; } }
+@media (max-height: 480px) and (orientation: landscape) { .viagem-voo { --alta: 48px; --baixa: 62px; } .viagem-fim { top: 52px; width: min(660px, calc(100vw - 20px)); max-height: calc(100vh - 118px); padding: 10px 14px 0; font-size: .84rem; } .viagem-fim ol { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; margin-bottom: 2px; } .viagem-fim li :is(a, button) { min-height: 40px; padding-block: 0; } .viagem-fim > div { margin: 0 -14px; padding: 6px 14px 10px; } .viagem-fim > div button { min-height: 40px; } .viagem-paradas ol { grid-template-columns: 1fr 1fr 1fr; } }
+.viagem-comandos { position: absolute; right: clamp(4px, 2vw, 32px); top: 0; height: var(--alta); display: flex; align-items: center; gap: 2px; }
+.viagem-comandos > button { min-width: 44px; min-height: 44px; padding: 0 11px; color: #EDEDEA; font-size: .92rem; white-space: nowrap; } .viagem-comandos > button svg { margin-inline: auto; } .viagem-comandos > button:hover { color: #F3AE3E; }
+.viagem-progresso { position: absolute; inset: auto 0 0; height: 24px; font-variant-numeric: tabular-nums; }
+.viagem-tempo { position: absolute; left: clamp(12px, 2vw, 34px); bottom: 11px; color: #B9B7AF; font-size: 13px; line-height: 1; pointer-events: none; } .viagem-tempo b { color: #EDEDEA; font-weight: 600; }
+.viagem-trechos { position: absolute; inset: auto 0 0; height: 4px; display: flex; gap: 3px; transition: height .15s; } .viagem-progresso:is(:hover, :focus-within) .viagem-trechos { height: 8px; }
+.viagem-trechos > div { flex: 1 1 0; background: rgba(237,237,234,.24); } .viagem-trechos i { display: block; height: 100%; background: #F3AE3E; transform-origin: 0 50%; transform: scaleX(0); }
+.viagem-progresso input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; appearance: none; cursor: pointer; touch-action: none; } .viagem-progresso input:focus-visible { outline-offset: -2px !important; }
+.viagem-progresso input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: 13px; border-radius: 50%; background: #F3AE3E; opacity: 0; } .viagem-progresso input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #F3AE3E; opacity: 0; } .viagem-progresso:is(:hover, :focus-within) input::-webkit-slider-thumb { opacity: 1; }
+.viagem-ponta { position: absolute; bottom: 30px; left: clamp(84px, calc(var(--onde) * 100%), calc(100% - 84px)); transform: translateX(-50%); padding: .35em .75em .4em; background: rgba(8,11,16,.95); border: 1px solid rgba(243,174,62,.42); border-radius: 4px; font-size: .86rem; line-height: 1.2; white-space: nowrap; pointer-events: none; }
+/* Depois da lição aberta por uma ficha: a seguinte */
+.viagem-proxima { position: fixed; z-index: 60; left: 50%; top: 68px; transform: translateX(-50%); width: min(620px, calc(100vw - 16px)); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 10px 8px 16px; background: rgba(8,11,16,.95); border: 1px solid rgba(243,174,62,.42); border-radius: 6px; color: #EDEDEA; font-size: .92rem; animation: viagem-surge .5s ease both; }
+.viagem-proxima span { flex: 1 1 11rem; } .viagem-proxima button { min-height: 44px; padding: 0 12px; border-radius: 4px; } .viagem-proxima .viagem-principal { width: auto; }
+/* Nome à vista em todos os comandos só onde cabem; antes disso, nos que mais se usam. Os outros ficam com o desenho, o rótulo e o nome no mouse */
+@media (max-width: 1270px) { .viagem-comandos > button:not(.com-nome) { padding: 0; } .viagem-comandos > button:not(.com-nome) span { display: none; } }
+@media (max-width: 1000px) { .viagem-comandos > .volta { padding: 0; } .viagem-comandos > .volta span { display: none; } }
+@media (max-width: 640px) and (orientation: portrait) { .viagem-voo { --alta: 60px; --baixa: 112px; } .viagem-area { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; max-width: calc(100% - 246px); line-height: 1.12; } .viagem-area strong { font-size: .92rem; white-space: normal; } .viagem-area span { font-size: .78rem; } .viagem-comandos { gap: 0; } .viagem-comandos > button { padding: 0; } .viagem-comandos > button span, .so-largo { display: none; } .viagem-tempo { left: 12px; font-size: 12px; bottom: 9px; } }
 @media (min-width: 641px) and (max-width: 700px), (max-width: 700px) and (orientation: landscape) { .viagem-area span { display: none; } }
-@media (max-width: 380px) { .viagem-area { max-width: calc(100% - 200px); } .viagem-comandos button { padding: 0 5px; font-size: .8rem; } .viagem-outras { flex-direction: column; } .viagem-area span { display: none; } }
-@media (max-height: 680px) { .viagem-convite { padding: 8px 16px; } .viagem-cartao { padding: 16px 24px 12px; } .viagem-cartao img { height: 34px; margin-bottom: 8px; } .viagem-cartao h2 { font-size: 1.45rem; margin-bottom: 6px; } .viagem-cartao p { font-size: .92rem; line-height: 1.45; margin-bottom: 12px; } .viagem-cartao small { margin-top: 8px; } .viagem-principal { min-height: 44px; } .viagem-outras button { min-height: 44px; } }
-@media (max-height: 420px) { .viagem-cartao { width: min(680px, 100%); } }
+@media (max-width: 760px) and (orientation: landscape) { .viagem-comandos { gap: 0; } .viagem-comandos > button { padding: 0; } .viagem-comandos > button span { display: none; } }
+@media (max-width: 380px) { .viagem-area { left: 12px; max-width: calc(100% - 222px); } .viagem-area strong { font-size: .84rem; } .viagem-comandos > button { min-width: 40px; } .viagem-area span { display: none; } }
+@media (max-height: 700px) { .viagem-convite { padding-block: 8px; } .viagem-cartao { padding: 16px 24px 12px; } .viagem-cartao img { height: 32px; margin-bottom: 8px; } .viagem-cartao h2 { font-size: 1.9rem; margin-bottom: 6px; } .viagem-cartao p { font-size: .92rem; line-height: 1.42; margin-bottom: 10px; } .viagem-cartao small, .viagem-leitura { margin-top: 6px; } .viagem-principal, .viagem-outras button, .viagem-segunda { min-height: 44px; } .viagem-escolha { margin-bottom: 10px; } .viagem-escolha span { min-height: 44px; } }
+@media (orientation: portrait) { .viagem-convite { padding: 10px; } .viagem-cartao { width: min(560px, 100%); margin: auto auto 0; box-shadow: 0 0 44px 26px rgba(5,7,11,.92); } }
+@media (max-width: 640px) and (orientation: portrait) { .viagem-cartao { padding: 14px 18px 10px; } .viagem-cartao img { height: 28px; margin-bottom: 8px; } .viagem-cartao h2 { font-size: 1.9rem; margin-bottom: 6px; } .viagem-cartao p { font-size: .94rem; line-height: 1.4; margin-bottom: 10px; } .viagem-escolha { gap: 6px; margin-bottom: 10px; } .viagem-escolha legend { margin-bottom: 6px; } .viagem-escolha span { min-height: 46px; font-size: .86rem; } .viagem-outras { gap: 8px; margin-top: 8px; } .viagem-leitura { margin-top: 4px; } .viagem-cartao small { margin-top: 2px; font-size: .78rem; } }
 @keyframes viagem-surge { from { opacity: 0; } to { opacity: 1; } }
-.sem-movimento .viagem-abertura { -webkit-mask-image: none; mask-image: none; }
-.sem-movimento .viagem-abertura > div { font-size: clamp(1.1rem, min(2.7vw, 3.1vh), 2.5rem); }
-@media (prefers-reduced-motion: reduce) { .viagem-cursos > div, .viagem-cursos li { animation: none; } .viagem-convite, .viagem-area, .viagem-tarja, .viagem-dica, .cin-star, .cin-loader__sun, .cin-loader__ring, .animate-slide-in { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .viagem-convite, .viagem-fim, .viagem-area, .viagem-tarja, .viagem-proxima, .cin-star, .cin-loader__sun, .cin-loader__ring, .animate-slide-in { animation: none; } }

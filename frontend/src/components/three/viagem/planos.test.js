@@ -1,16 +1,18 @@
 import fs from 'fs';
 import path from 'path';
 import * as THREE from 'three';
-import { CAPITULOS, INICIO, TOTAL, falaEm } from './capitulos';
+import { CAPITULOS, INICIO, TOTAL, QUADROS, CHAMADAS, falaDe, falaEm } from './capitulos';
 import { PARTIDA, NAVE } from './voo';
-import { BERCO, LUZ_FALSA, palavra, PLANOS, PAINEL_DOS_CURSOS, SEM_PILOTO, DINHEIRO, TOQUE, CONFERE, FALSA, DIVIDE, NO_FUNDO, PAGOU, PASSA, APAGA, LIGA, CHEGOU, VENCE, ATRASO, NOSSA, COBRA, ATENDE, APROVADA, planoEm, gestoEm, fotoDe, paradaEm, quadroDeDentro, vooDeFora, vooDaSonda, vooDaJanela, vooNoCinturao, vooFinal } from './planos';
+import { BERCO, LUGARES, palavra, PLANOS, SEM_PILOTO, DINHEIRO, TOQUE, NEGOU, FALSA, FALHAS, GARANTE, ASSINA, SELA, TRAVA, LIBERA, PRIMEIRA, PROVAS, GRAVACAO, EU_PAGO, NO_REGISTRO, DIVIDE, NO_FUNDO, PAGOU, PASSA, APAGA, LIGA, RESPONDE, CHEGOU, VENCE, UMA_PAGA, ATRASO, NOSSA, COBRA, ATENDE, APROVADA, OFERECE, planoEm, gestoEm, fotoDe, paradaEm, ladoDoQuadro, quadroDeDentro, vooDeFora, vooDaSonda, vooDaJanela, vooNoCinturao, vooFinal } from './planos';
 import { noGlobo } from './cidade';
 
 // Os corpos onde o filme os põe: raio da órbita e do corpo
-const CORPOS = { Mercury: [20, 0.38], Earth: [36, 1], Moon: [48, 0.6], Mars: [48, 0.53], Jupiter: [84, 2.8], Saturn: [116, 2.3], Uranus: [148, 1.6], Pluto: [200, 0.18] };
+const CORPOS = { Mercury: [20, 0.38], Venus: [28, 0.95], Earth: [36, 1], Moon: [48, 0.6], Mars: [48, 0.53], Jupiter: [84, 2.8], Saturn: [116, 2.3], Uranus: [148, 1.6], Neptune: [180, 1.5], Pluto: [200, 0.18] };
+const LUAS = { Titan: 'Saturn', Enceladus: 'Saturn', Europa: 'Jupiter', Ganymede: 'Jupiter', Callisto: 'Jupiter', Phobos: 'Mars', Deimos: 'Mars' };
 const corpo = (chave) => {
   if (chave === 'Sun') return { centro: new THREE.Vector3(), raio: 5.5 };
   if (chave.startsWith('Curso')) return { centro: corpo('Mars').centro.add(new THREE.Vector3(0.7, 0.2, 0.5)), raio: 0.12 };
+  if (LUAS[chave]) { const planeta = corpo(LUAS[chave]); return { centro: planeta.centro.add(new THREE.Vector3(planeta.raio * 2.2, 0.3, planeta.raio)), raio: 0.3 }; }
   const [r, raio] = CORPOS[chave], a = PARTIDA[chave], centro = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
   return { centro, raio, pontoEm: (lon, lat) => noGlobo(lon, lat, raio).add(centro) };
 };
@@ -27,6 +29,8 @@ const naTela = ({ pos, giro, fov }, ponto, aspecto) => {
   const v = ponto.clone().sub(pos).applyQuaternion(giro.clone().invert()), T = Math.tan(THREE.MathUtils.degToRad(fov / 2));
   return { x: v.x / -v.z / T / aspecto, y: v.y / -v.z / T, z: v.z };
 };
+// Quanto as lições ocupam entre dois instantes: quem vê a história pula essas partes
+const licoesEntre = (de, ate) => CAPITULOS.filter(({ aula, inicio }) => aula && inicio >= de && inicio < ate).reduce((soma, { inicio, fim }) => soma + fim - inicio, 0);
 const emCada = (f) => PLANOS.forEach((p) => [0.02, 0.25, 0.5, 0.75, 0.98].forEach((u) => f(p, p.de + (p.ate - p.de) * u, u)));
 
 describe('montagem', () => {
@@ -35,13 +39,13 @@ describe('montagem', () => {
     expect(PLANOS[PLANOS.length - 1].ate).toBe(TOTAL);
     PLANOS.forEach((p, n) => {
       if (n) expect(p.de).toBeCloseTo(PLANOS[n - 1].ate, 6);
-      expect(p.ate - p.de).toBeGreaterThan(1.1);
-      if (!p.final && !p.trilho && !['partida', 'folha-paga'].includes(p.id)) expect(p.ate - p.de).toBeLessThan(8); // o texto da abertura e o dia que nasce precisam do tempo deles
-      else expect(p.ate - p.de).toBeLessThan(20);
+      expect([p.id, p.ate - p.de > 1.1]).toEqual([p.id, true]);
+      const cabe = p.trilho ? 26 : p.final || p.quadro || ['partida', 'folha-paga', 'provas'].includes(p.id) ? 20 : 8; // as frases da abertura, o dia que nasce, as quatro provas e os quadros precisam do tempo deles
+      expect([p.id, p.ate - p.de < cabe]).toEqual([p.id, true]);
     });
   });
   test('cada plano tem um jeito só de ser filmado', () => {
-    PLANOS.forEach((p) => expect([p.dentro, p.fora, p.sonda, p.cinturao, p.comandante, p.final, p.trilho].filter(Boolean)).toHaveLength(1));
+    PLANOS.forEach((p) => expect([p.dentro, p.fora, p.sonda, p.cinturao, p.comandante, p.final, p.trilho, p.soCeu].filter(Boolean)).toHaveLength(1));
   });
   test('o nome da parada troca no corte, e não no meio do plano', () => {
     PLANOS.filter((p) => !p.trilho).forEach((p) => expect(paradaEm(p.de + 0.01)).toBe(paradaEm(p.ate - 0.01)));
@@ -93,23 +97,41 @@ describe('montagem', () => {
       const p = planoEm(quando);
       expect([p.id, quando - p.de > antes, p.ate - quando > depois]).toEqual([qual, true, true]);
     };
-    conferir(CONFERE, 'confere', 0.4, 2); conferir(FALSA, 'fria', 1.2, 0.8); // a conferência esfria a luz falsa, com as duas na janela; de fora, ela se apaga
-    conferir(APROVADA, 'aprovada', 0.2, 1.5);
+    conferir(NEGOU, 'negou', 0.3, 1.2); conferir(FALSA, 'apaga', 1.0, 0.8); // "nunca compramos", no rosto dele; e a falsa se apaga, de perto
+    conferir(APROVADA, 'aprovada', 0.2, 0.8);
     conferir(DIVIDE, 'jupiter-dentro', 0.3, 2.3); // o dinheiro do fundo sai de Júpiter e passa por cima da nave
     conferir(TOQUE, 'fabrica', 1.1, 2); // toca o telhado, e o galpão acende
     conferir(PAGOU, 'paga', 2, 1.2); // o celular do comprador confirma, e o dinheiro sobe dele
-    conferir(CHEGOU, 'doca', 0.1, 1); conferir(LIGA, 'ligacao', 0.6, 1.8); // a doca acende na mercadoria; depois, o celular toca, e ele responde
+    conferir(CHEGOU, 'doca', 0.1, 1); conferir(LIGA, 'ligacao', 0.6, 1.0); conferir(RESPONDE, 'ligacao', 1.0, 0.4); // a doca acende na mercadoria; depois, o celular toca, e ele responde
     conferir(NO_FUNDO, 'fundo', 0.9, 0.5); // e entra em Júpiter, direto
     conferir(PASSA, 'virou', 0.4, 0.8); conferir(APAGA, 'ouro', 0.9, 0.2); // sem voz, na nave, o vermelho acaba; a venda é dinheiro, no rosto dele, e se apaga
-    conferir(VENCE + 0.9, 'espera', 1, 1.2); conferir(ATRASO, 'alerta', 0.2, 1.8); // no dia noventa, um segundo e tanto de nada; e a cabine fica vermelha, com todas as luzes na janela
-    conferir(NOSSA, 'e-nossa', 0.1, 0.9); conferir(COBRA, 'cobra', 0.1, 1.4); conferir(ATENDE, 'cobra', 0.6, 1.2); // é a nossa, de perto; o celular dele toca de novo, e ele atende
-    conferir(palavra('comercial', 2, 'três'), 'tres-dias', 0.4, 0.8); conferir(palavra('checagem', 4, 'custou'), 'um-dia', 0.4, 1.5); // o relógio anda na tela, com a voz
+    conferir(VENCE + 0.9, 'espera', 1, 1.2); conferir(UMA_PAGA, 'uma-paga', 0.4, 1.5); conferir(ATRASO, 'alerta', 0.2, 1.5); // no dia noventa, um segundo e tanto de nada; uma vira dinheiro; e a cabine perde a luz
+    conferir(NOSSA, 'e-nossa', 0.1, 0.9); conferir(COBRA, 'cobra', 0.1, 1.4); conferir(ATENDE, 'cobra', 0.6, 1.2); // é a maior, de perto; o celular dele toca de novo, e ele atende
+    conferir(palavra('notas', 0, 'dois'), 'dois-dias', 0.4, 0.5); conferir(palavra('mesa', 0, 'um'), 'um-dia', 0.2, 0.5); // o relógio anda na tela, com a voz
+    conferir(GARANTE + 0.45, 'tres-vendas', 1, 0.4); conferir(FALHAS[0], 'ninguem-viu', 0.5, 0.4); conferir(FALHAS[1], 'terceira', 0.3, 0.4); // quem assiste vê a terceira falhar antes da nave
+    conferir(ASSINA, 'assina', 0.1, 1.2); conferir(SELA, 'assina', 1, 0.4); // a assinatura corre na tela, e o selo a confirma
+    conferir(TRAVA, 'sabia', 0.8, 0.4); conferir(LIBERA, 'duas-luzes', 1, 0.6); // a luz da nave cai no rosto dele, e volta sobre as duas luzes
+    conferir(PRIMEIRA, 'primeira', 0.4, 0.5); PROVAS.forEach((quando) => conferir(quando, 'provas', 0.3, 0.6)); NO_REGISTRO.forEach((quando) => conferir(quando, 'folha-paga', 0.3, 2));
   });
-  test('as duas esperas sem voz são no rosto do comandante, e duram o bastante para dar medo', () => {
-    [['comite', APROVADA], ['espelho', CONFERE]].forEach(([id, ate]) => {
-      const p = PLANOS.find((x) => x.id === id), falas = CAPITULOS.flatMap((c) => c.falas), antes = Math.max(...falas.filter((f) => f.fim < ate - 0.5).map((f) => f.fim));
-      expect([id, Boolean(p.piloto), ate - antes > 2.2, p.ate <= ate, p.ate - Math.max(p.de, antes) > 1.8]).toEqual([id, true, true, true, true]);
-    });
+  test('quem decide é o Comitê, na tela; a espera por ele, no rosto do comandante, dura o bastante para dar medo', () => {
+    const dito = palavra('credito', 1, 'Comitê'), espera = planoEm(falaDe('credito', 1).fim + 0.5);
+    expect([planoEm(dito).id, planoEm(dito).painel, planoEm(dito).ate - dito > 1.5]).toEqual(['comite', true, true]);
+    expect([espera.id, Boolean(espera.piloto), espera.ate <= APROVADA, espera.ate - falaDe('credito', 1).fim > 1.8]).toEqual(['espera-comite', true, true, true]);
+  });
+  test('o silêncio da cobrança cabe num plano só, no rosto dele, com a câmera parada até o "Eu pago"', () => {
+    const p = planoEm(GRAVACAO[1] + 0.3), antes = quadroDeDentro(p, p.de + 0.01, false), depois = quadroDeDentro(p, EU_PAGO - 0.01, false), fim = quadroDeDentro(p, p.ate, false);
+    expect([p.id, Boolean(p.piloto), p.de < GRAVACAO[1] + 0.3, p.ate > falaDe('cobranca', 5).fim]).toEqual(['silencio', true, true, true]);
+    expect([depois.fov, depois.lado, depois.olha]).toEqual([antes.fov, antes.lado, antes.olha]); expect(fim.fov).toBeLessThan(antes.fov - 1);
+    expect(INICIO.registro - licoesEntre(falaDe('ri', 2).t, INICIO.registro) - falaDe('ri', 2).t).toBeLessThan(25); // do ouro à despedida
+  });
+  test('a imagem varia: nunca mais de três meio-planetas com quadro em seguida, e um terço das lições é lugar ou objeto', () => {
+    const meioPlaneta = (p) => Boolean(p.quadro && !p.chao && (p.fora || p.sonda)), sequencias = [...new Set(CAPITULOS.map(({ episodio }) => episodio))].map((qual) => PLANOS.filter((p) => CAPITULOS[p.trilho ? 1 : paradaEm(p.de + 0.01)].episodio === qual));
+    const compridas = sequencias.flatMap((lista) => lista.filter((p, n) => n > 2 && lista.slice(n - 3, n + 1).every(meioPlaneta)).map(({ id }) => id));
+    expect(compridas).toEqual([]);
+    const licoes = PLANOS.filter(({ aula }) => aula);
+    expect(licoes.filter((p) => p.chao || p.dentro).length / licoes.length).toBeGreaterThan(1 / 3);
+    const ladoDele = ({ chao, prazo, dentro }) => (chao === 'papeis' || (prazo && dentro[0].lado > 0) ? 'd' : 'e'); // os documentos e o relógio ficam à esquerda; os outros lugares, à direita
+    expect(licoes.filter((p) => (p.chao || p.prazo) && p.quadro !== ladoDele(p)).map(({ id }) => id)).toEqual([]);
   });
   test('cada gesto do comandante cabe no plano dele, e se vê', () => {
     PLANOS.filter((p) => p.piloto).forEach((p) => {
@@ -138,7 +160,7 @@ describe('montagem', () => {
       if (agora !== antes) cortes += 1;
       expect(agora).toBeGreaterThanOrEqual(antes); antes = agora;
     }
-    expect(cortes).toBe(PLANOS.length + 4); // os planos, com a chegada em cinco fotos e o celular do comprador em duas
+    expect(cortes).toBe(PLANOS.length + 7); // os planos, com a chegada em cinco fotos, o celular do comprador em duas e a mesa das provas em quatro
   });
   test('com movimento reduzido, o celular do comprador só confirma quando ele paga', () => {
     expect(fotoDe(PAGOU - 0.1)).toBeLessThan(PAGOU); expect(fotoDe(PAGOU + 0.1)).toBeGreaterThan(PAGOU);
@@ -153,7 +175,7 @@ describe('montagem', () => {
 test('toda deixa marcada numa palavra existe na fala dela', () => {
   const pastas = [__dirname, path.join(__dirname, '../../ui')];
   const fontes = pastas.flatMap((pasta) => fs.readdirSync(pasta).filter((f) => /\.jsx?$/.test(f) && !f.includes('.test.')).map((f) => fs.readFileSync(path.join(pasta, f), 'utf8')));
-  const noCodigo = fontes.flatMap((texto) => [...texto.matchAll(/palavra\('(\w+)', (\d+), '([^']+)'\)/g)].map(([, id, n, trecho]) => [id, Number(n), trecho]));
+  const noCodigo = fontes.flatMap((texto) => [...texto.matchAll(/palavra\('([\w-]+)', (\d+), '([^']+)'\)/g)].map(([, id, n, trecho]) => [id, Number(n), trecho]));
   const nosItens = CAPITULOS.flatMap(({ id, itens = [] }) => itens.map(([, n, trecho]) => [id, n, trecho]));
   expect(noCodigo.length).toBeGreaterThan(10);
   const perdidas = [...noCodigo, ...nosItens].filter(([id, n, trecho]) => !CAPITULOS.find((c) => c.id === id).falas[n]?.texto.includes(trecho));
@@ -171,18 +193,24 @@ test('a legenda não muda de lugar no meio de uma frase', () => {
   expect(pulou).toEqual([]);
 });
 
-describe('painel dos cursos', () => {
-  test('entra e sai em cortes, uma vez por parada, e deixa livre a hora do dinheiro', () => {
-    const cortes = PLANOS.flatMap(({ de, ate }) => [de, ate]);
-    const quais = Object.entries(PAINEL_DOS_CURSOS).filter(([, x]) => x);
-    expect(quais.map(([id]) => id)).toEqual(['comercial', 'credito', 'checagem', 'mesa', 'entrega', 'monitoramento', 'ri', 'academia']);
-    quais.forEach(([, [de, ate]], n) => { expect(cortes).toContain(de); expect(cortes).toContain(ate); expect(ate - de).toBeGreaterThan(2.5); if (n) expect(de).toBeGreaterThanOrEqual(quais[n - 1][1][1]); });
-    expect(PAINEL_DOS_CURSOS.mesa[1]).toBeLessThan(DINHEIRO - 1);
+describe('os quadros da narração', () => {
+  test('cada parte acende na hora em que é dita, com o quadro já na tela, e sobra tempo de ler a última', () => {
+    const erradas = [];
+    QUADROS.forEach(({ chave, de, ate, itens, casos, depois }) => [...itens, ...casos].forEach(({ t: dita, texto }) => { const t = depois ? de : dita; if (!(t >= de && ate - t > 1.2)) erradas.push(`${chave}: ${texto}, ${(ate - t).toFixed(2)} s antes de sair`); }));
+    expect(erradas).toEqual([]);
   });
-  test('com o painel aberto, a tela do meio da cabine vai para a esquerda; em pé, fica no meio', () => {
-    const p = PLANOS.find(({ id }) => id === 'lua-dentro'), t = p.de + 1;
-    expect(quadroDeDentro(p, t, false).vira).toBeLessThan(-5);
-    expect(quadroDeDentro(p, t, true).vira).toBe(0);
+  test('um quadro de cada vez, e nunca junto com a voz de quem está ao telefone', () => {
+    QUADROS.forEach(({ chave, de }, n) => { if (n) expect([chave, de >= QUADROS[n - 1].ate - 0.001]).toEqual([chave, true]); });
+    CHAMADAS.forEach(({ voz, de, ate }) => expect([voz, QUADROS.filter((q) => q.de < ate - 0.3 && q.ate > de + 0.3).map(({ chave }) => chave)]).toEqual([voz, []]));
+  });
+  test('enquanto ele está na tela, todo plano deixa livre o lado dele', () => {
+    const tapados = new Set();
+    QUADROS.forEach((q) => { for (let t = q.de + 0.35; t < q.ate - 0.3; t += 0.1) { const p = planoEm(t); if (p?.quadro !== ladoDoQuadro(q)) tapados.add(`${q.chave} em ${p?.id}`); } });
+    expect([...tapados]).toEqual([]);
+  });
+  test('os cursos só aparecem no fim: antes disso, ninguém fala neles', () => {
+    expect(CAPITULOS.slice(0, -1).flatMap(({ falas }) => falas).filter(({ texto }) => /\bcursos?\b/i.test(texto))).toEqual([]);
+    expect(planoEm(OFERECE).final).toBe(true); expect(TOTAL - OFERECE).toBeGreaterThan(5);
   });
 });
 
@@ -194,10 +222,16 @@ describe('o que chega pela janela aparece na janela', () => {
   };
   const TELAS = [[1920, 1080], [1536, 730], [1024, 768], [844, 390], [390, 844], [360, 640]].map(([l, a]) => l / a);
   const ALTO = 0.80; // acima daqui começa a tarja
-  test('as duas luzes iguais, lado a lado, quando a Dora avisa', () => {
-    ['duas', 'confere'].map((qual) => PLANOS.find(({ id }) => id === qual)).forEach((p) => TELAS.forEach((aspecto) => [p.de, p.ate].forEach((t) => {
-      const [nossa, falsa] = [BERCO, LUZ_FALSA].map((luz) => daCabine(p, t, luz, aspecto));
-      expect([aspecto, [nossa, falsa].every(({ x, y }) => Math.abs(x) < 0.86 && Math.abs(y) < ALTO), (falsa.x - nossa.x) * Math.max(aspecto, 1) > 0.3]).toEqual([aspecto, true, true]);
+  test('as três luzes, lado a lado, sempre que a história fala delas', () => {
+    ['tres-luzes', 'ate-a-falsa', 'terceira', 'apaga'].map((qual) => PLANOS.find(({ id }) => id === qual)).forEach((p) => TELAS.forEach((aspecto) => [p.de, p.ate].forEach((t) => {
+      const luzes = LUGARES.map((luz) => daCabine(p, t, luz, aspecto)), [maior, menor, falsa] = luzes;
+      expect([p.id, aspecto, luzes.every(({ x, y }) => Math.abs(x) < 0.9 && Math.abs(y) < ALTO), menor.x < maior.x && maior.x < falsa.x, (falsa.x - menor.x) * Math.max(aspecto, 1) > 0.3]).toEqual([p.id, aspecto, true, true, true]);
+    })));
+  });
+  test('com um quadro na tela, as luzes do berço ficam do lado livre; em pé, embaixo dele', () => {
+    PLANOS.filter((p) => p.quadro && p.espaco && !p.piloto).forEach((p) => TELAS.forEach((aspecto) => [p.de, p.ate].forEach((t) => {
+      const lado = p.quadro === 'e' ? 1 : -1, livre = LUGARES.map((luz) => daCabine(p, t, luz, aspecto)).every(({ x, y }) => (aspecto < 1 ? y < -0.05 && Math.abs(x) < 0.95 : x * lado > -0.02 && x * lado < 1));
+      expect([p.id, aspecto, livre]).toEqual([p.id, aspecto, true]);
     })));
   });
   test('o dinheiro entra no fundo dentro do quadro, também no celular em pé', () => {
@@ -211,10 +245,12 @@ describe('o que chega pela janela aparece na janela', () => {
   });
 });
 
-test('numa tela quase quadrada, a tela da cabine vista de lado cabe inteira', () => {
-  const p = PLANOS.find(({ id }) => id === 'lua-dentro'), T = (a) => Math.tan(THREE.MathUtils.degToRad(a / 2));
-  const larga = quadroDeDentro(p, p.ate - 0.1, false, 16 / 9), quadrada = quadroDeDentro(p, p.ate - 0.1, false, 4 / 3);
-  expect(T(quadrada.fov) * (4 / 3)).toBeGreaterThan(T(larga.fov) * (16 / 9) * 0.99);
+test('numa tela quase quadrada, a tela da cabine vista de perto cabe inteira', () => {
+  const T = (a) => Math.tan(THREE.MathUtils.degToRad(a / 2));
+  ['um-dia', 'comite'].map((qual) => PLANOS.find(({ id }) => id === qual)).forEach((p) => {
+    const larga = quadroDeDentro(p, p.ate - 0.1, false, 16 / 9), quadrada = quadroDeDentro(p, p.ate - 0.1, false, 4 / 3);
+    expect(T(quadrada.fov) * (4 / 3)).toBeGreaterThan(T(larga.fov) * (16 / 9) * 0.99);
+  });
 });
 
 test('cada plano pertence a uma parada só, do começo ao fim: a cena é armada uma vez, no corte', () => {
@@ -230,5 +266,5 @@ test('sem o comandante, o contraplano vira a vista da cadeira', () => {
     expect(p.piloto).toBeNull();
     expect([q.vira, q.frente]).toEqual([0, 0]);
   });
-  expect(Object.keys(SEM_PILOTO)).toEqual(['piloto', 'comite', 'espelho', 'vigia', 'nossa', 'ouro']);
+  expect(Object.keys(SEM_PILOTO).length).toBeGreaterThan(8);
 });

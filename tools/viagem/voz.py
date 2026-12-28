@@ -3,6 +3,7 @@
 aprovada, no ritmo do filme, e tudo o que a Dora diz sai com o timbre dela. Um segundo modelo (wav2vec2 em português, Apache 2.0) acha, no
 som, o instante de cada palavra. O que já foi gravado fica guardado: mudar uma frase do roteiro só refaz o capítulo dela."""
 import hashlib, json, re, warnings
+from difflib import SequenceMatcher
 from functools import lru_cache
 from pathlib import Path
 import numpy as np, soundfile as sf
@@ -10,7 +11,23 @@ MODELO, ALINHADOR, SR, SEMENTE = 'edwixx/omnivoice-brpt-v15', 'jonatasgrosman/wa
 AMOSTRA = Path(__file__).resolve().parent / 'vozes/dora.flac'
 DIZ = ('Boas-vindas a bordo, comandante. Eu sou a Dora, a voz da Aurora sete. Nossa missão é trazer o dinheiro dessa luz até sexta. '
        'Há mais de vinte e cinco anos, o Grupo Bê Quatro faz essa travessia.')
-QUEM = {'dora': dict(speed=.97), 'comprador': dict(instruct='male, middle-aged, low pitch', speed=.9)}
+# Quem fala pelo telefone: o comprador; a voz falsa, que se passa por outro; a empresa verdadeira; e o dono da fábrica
+QUEM = {'dora': dict(speed=.97), 'comprador': dict(instruct='male, middle-aged, low pitch', speed=.9), 'falso': dict(instruct='male, young adult, high pitch', speed=1.06),
+        'empresa': dict(instruct='female, middle-aged, low pitch', speed=.95), 'fabrica': dict(instruct='male, elderly, moderate pitch', speed=.93)}
+# Como a voz deve dizer o que se lê de outro jeito, palavra por palavra
+FALADO = {'B4': 'bê quatro', 'FX': 'éfe xis', 'FIDC': 'éfe, í, dê, cê', 'NP': 'êne pê', '7': 'sete', 'XML': 'xis ême éle', 'PDF': 'pê dê éfe', 'SEFAZ': 'sefáz', 'CNPJ': 'cê êne pê jóta', 'CPF': 'cê pê éfe',
+          'CVM': 'cê vê ême', 'RH': 'érre agá', 'RI': 'érre í', 'PDD': 'pê dê dê', 'CEO': 'ci i ôu', '175': 'cento e setenta e cinco', '2026': 'dois mil e vinte e seis', 'WhatsApp': 'uótisápi', 'Score': 'iscór', 'checklist': 'chéclist',
+          'factoring': 'féctorin', 'compliance': 'complaiance', 'mail': 'meil', 'mails': 'meils'}
+dizer = lambda texto: [re.sub(r'\w+', lambda w: FALADO.get(w[0], w[0]), p).replace('E-meil', 'Iméil').replace('e-meil', 'iméil') for p in texto.split()]
+
+def tomadas(falas, quem, maximo=46):
+    """Em quantas vezes a voz da Dora é gravada: até umas 46 palavras de cada uma, para o tom não cansar. quem: {"n": voz}, as falas que são de outra pessoa."""
+    grupos, conta = [], 0
+    for n in (n for n in range(len(falas)) if str(n) not in quem):
+        k = len(falas[n].split())
+        if not grupos or conta + k > maximo: grupos.append([]); conta = 0
+        grupos[-1].append(n); conta += k
+    return grupos
 
 @lru_cache(maxsize=1)
 def _motor():
@@ -62,6 +79,11 @@ def _alinhar(x, palavras):
         k = de_quem[s]
         if k >= 0: onde[k] = [t * passo, (onde[k] or [0, (t + 1) * passo])[1]]
         s -= int(volta[t, s])
+    # às vezes a voz engole a primeira ou a última palavra da tomada. As letras que o alinhador ouviu ali dizem se ela saiu inteira
+    ouvidas, nomes = P.argmax(1), {n: c for c, n in letras.items()}
+    for k in {0, len(palavras) - 1}:
+        i, f = (int(q / passo) + m for q, m in zip(onde[k], (-2, 6))); trecho = ouvidas[max(i, 0):f]; quer = re.sub('[^a-zà-ü]', '', palavras[k].lower()); soou = ''.join(nomes[int(n)] for j, n in enumerate(trecho) if n and (j == 0 or n != trecho[j - 1])).strip('|'); igual_ao_ouvido = lambda t: t.replace('ss', 's').replace('ç', 's')
+        if len(quer) > 3 and sum(q.size for q in SequenceMatcher(None, igual_ao_ouvido(quer), igual_ao_ouvido(soou), autojunk=False).get_matching_blocks()) < .67 * len(igual_ao_ouvido(quer)): print(f'  CONFIRA: "{palavras[k]}" saiu como "{soou}" em "{" ".join(palavras)[:50]}…". Se faltar som, ponha a fala em refeitas, no roteiro.json', flush=True)
     return [[round(a, 3), round(b, 3)] for a, b in onde]
 
 def falar(quem, palavras, guarda, semente=SEMENTE):

@@ -15,10 +15,10 @@ export const DADOS_URL = `${process.env.PUBLIC_URL || ''}/dados/corpos.json`;
 const lerArquivoDeDados = async () => {
   const response = await fetch(DADOS_URL);
   if (!response.ok) throw new Error(`${DADOS_URL} respondeu ${response.status}`);
-  const { corpos, esteira, academia } = (await response.json()) || {};
+  const { corpos, esteira, apoio, academia } = (await response.json()) || {}, validas = (lista) => (Array.isArray(lista) ? lista.filter((etapa) => etapa && typeof etapa.id === 'string') : []);
   if (!Array.isArray(corpos)) throw new Error(`${DADOS_URL} não traz a lista "corpos"`);
-  // A esteira é opcional: sem ela o painel das etapas não aparece
-  return { objects: corpos, esteira: Array.isArray(esteira) ? esteira.filter((etapa) => etapa && typeof etapa.id === 'string') : [], academia: academia || null };
+  // A esteira é opcional: sem ela o painel das etapas não aparece. As áreas de apoio entram depois das etapas, marcadas
+  return { objects: corpos, esteira: [...validas(esteira), ...validas(apoio).map((area) => ({ ...area, apoio: true }))], academia: academia || null };
 };
 
 export const useSolarSystemStore = create((set, get) => ({

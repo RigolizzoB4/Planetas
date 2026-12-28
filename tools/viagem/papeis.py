@@ -1,7 +1,8 @@
-"""O que está escrito nos objetos da história: os documentos da visita, o comprovante de entrega, as duas telas do celular do
-comprador (a ligação da Checagem e o pagamento do dia noventa) e o adesivo da marca no capacete. Linhas de texto miúdo são barras: não há dado de ninguém aqui.
-Precisa de Pillow e das duas fontes do site. Uso: python papeis.py <pasta de saída>"""
+"""O que está escrito nos objetos da história: os documentos da visita, as três notas, o comprovante de entrega, as duas telas do celular do
+comprador (a ligação da Checagem e o pagamento do dia noventa), as da mesa das provas (o contrato e a ligação gravada) e o adesivo da marca no capacete. Linhas de texto miúdo são barras: não há dado de ninguém aqui.
+Precisa de Pillow, de NumPy e das duas fontes do site. Uso: python papeis.py <pasta de saída>"""
 import math, random, sys
+import numpy as np
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 FONTES = Path(__file__).resolve().parents[2] / "frontend/public/fontes"
@@ -52,6 +53,20 @@ for k in range(5): barra(d, 128, 652 + k * 94, random.randint(260, 460), 22, (96
 d.text((100, 1190), 'MERCADORIA RECEBIDA', font=fonte(GROTESK, 56, 700), fill=(40, 42, 46)); rubrica(d, 180, 1330, 760, 170); d.rectangle((100, 1540, 1144, 1545), fill=(90, 90, 88)); barra(d, 100, 1572, 420)
 i.save(f'{SAI}/comprovante.png')
 
+# as três notas que a fábrica emite. A do meio é a maior, a 4012: a mesma que o comprador dita em Saturno
+for n in (4011, 4012, 4013):
+    i, d = folha(1240, 1754)
+    d.text((96, 104), 'NOTA FISCAL', font=fonte(EXO, 118, 700), fill=(28, 30, 34)); d.text((100, 238), 'eletrônica', font=fonte(GROTESK, 74, 500), fill=(90, 92, 96)); d.text((1144, 330), f'Nº {n}', font=fonte(EXO, 92, 700), fill=(28, 30, 34), anchor='rs'); d.rectangle((96, 356, 1144, 364), fill=(28, 30, 34))
+    sorte, x = random.Random(n), 100
+    while x < 1136: larga = sorte.choice((5, 5, 9, 14)); d.rectangle((x, 420, x + larga, 560), fill=(28, 30, 34)); x += larga + sorte.choice((6, 9, 13))  # o código de barras da chave de acesso
+    for k in range(3): barra(d, 100, 624 + k * 50, sorte.randint(560, 1000))
+    d.rectangle((100, 820, 1140, 1384), outline=(120, 118, 112), width=5)
+    for k in range(1, 6): d.line([(100, 820 + k * 94), (1140, 820 + k * 94)], fill=(150, 148, 142), width=4)
+    for x in (640, 890): d.line([(x, 820), (x, 1384)], fill=(150, 148, 142), width=4)
+    for k in range(6): barra(d, 128, 852 + k * 94, sorte.randint(260, 460), 22, (96, 96, 94)); barra(d, 676, 852 + k * 94, 130, 22); barra(d, 930, 852 + k * 94, 160, 22)
+    barra(d, 100, 1450, 760); barra(d, 100, 1500, 560); d.rounded_rectangle((760, 1560, 1140, 1650), 12, outline=(28, 30, 34), width=6); barra(d, 800, 1592, 300, 28, (60, 62, 66))
+    i.save(f'{SAI}/nota_{n}.png')
+
 
 def tela(): i = Image.new('L', (750, 1580), 5); return i, ImageDraw.Draw(i)
 def no_meio(d, y, texto, f, claro): d.text((375, y), texto, font=f, fill=claro, anchor='mm')
@@ -72,6 +87,20 @@ i, d = tela(); no_meio(d, 230, 'Dia 90', fonte(GROTESK, 92, 700), 210)
 d.ellipse((375 - 190, 640 - 190, 375 + 190, 640 + 190), fill=255); d.line([(285, 645), (350, 712), (472, 572)], fill=5, width=44, joint='curve')
 no_meio(d, 990, 'Pago', fonte(EXO, 176, 700), 255); no_meio(d, 1130, 'valor cheio', fonte(GROTESK, 80, 500), 205); d.rounded_rectangle((120, 1300, 630, 1420), 60, outline=150, width=6); no_meio(d, 1358, 'para o fundo', fonte(GROTESK, 64, 600), 200)
 i.save(f'{SAI}/pagamento.png')
+# as telas da mesa das provas, lado a lado e de frente; quem as põe na perspectiva de cada aparelho, e as acende por partes, é fabrica.js. No vermelho, o que está
+# sempre ali; no verde, o que se escreve com a voz: a assinatura, ou as ondas da gravação; no azul, o selo da assinatura
+def canais(w, h, claro): c = [Image.new('L', (w, h), claro if k == 0 else 0) for k in range(3)]; return c, [ImageDraw.Draw(x) for x in c]
+contrato, (d, tinta, selo) = canais(1020, 1410, 232)
+d.text((80, 76), 'CONTRATO-MÃE', font=fonte(EXO, 104, 700), fill=20); d.rectangle((80, 212, 940, 218), fill=20)
+for k in range(11): barra(d, 80, 272 + k * 54 + (k > 4) * 26, (860, 830, 850, 790, 520, 860, 820, 845, 860, 800, 430)[k], 15, 150)
+d.rectangle((80, 1160, 560, 1165), fill=60); d.text((80, 1186), 'pela fábrica', font=fonte(GROTESK, 44, 500), fill=70); rubrica(tinta, 100, 1010, 420, 130, 255, em_voltas=True)
+selo.ellipse((650, 960, 950, 1260), outline=255, width=14); selo.ellipse((680, 990, 920, 1230), outline=255, width=5); selo.line([(735, 1108), (785, 1160), (872, 1052)], fill=255, width=26, joint='curve')
+selo.text((800, 1312), 'ASSINADO', font=fonte(EXO, 58, 700), fill=255, anchor='mm'); selo.text((800, 1364), 'certificado digital', font=fonte(GROTESK, 36, 600), fill=255, anchor='mm')
+gravada, (d, ondas, _) = canais(670, 1410, 8); f = lambda y, t, q, claro: d.text((335, y), t, font=q, fill=claro, anchor='mm')
+f(210, 'Ligação', fonte(EXO, 128, 700), 250); f(340, 'gravada', fonte(EXO, 128, 700), 250); f(470, 'nota 4012', fonte(GROTESK, 66, 500), 180)
+for k in range(11): ondas.rounded_rectangle((104 + k * 42, 790 - 190, 126 + k * 42, 790 + 190), 11, fill=255)  # todas da mesma altura: a voz é que as encolhe
+d.rounded_rectangle((100, 1090, 570, 1100), 5, fill=70); d.ellipse((335 - 74, 1236 - 74, 335 + 74, 1236 + 74), outline=200, width=8); [d.rounded_rectangle((335 + x - 9, 1204, 335 + x + 9, 1268), 5, fill=230) for x in (-20, 20)]
+Image.merge('RGB', [Image.fromarray(np.hstack([np.asarray(a), np.asarray(b)])) for a, b in zip(contrato, gravada)]).resize((1183, 987), Image.LANCZOS).save(f'{SAI}/telas_da_mesa.png')  # o dobro do que elas ocupam na tela
 # o adesivo do capacete: a marca branca sobre fundo escuro, como no ombro do comandante
 i = Image.new('RGBA', (1024, 640), (0, 0, 0, 0)); d = ImageDraw.Draw(i); d.rounded_rectangle((4, 4, 1019, 635), 90, fill=(243, 174, 62, 255)); d.rounded_rectangle((30, 30, 993, 609), 70, fill=(24, 26, 30, 255))
 marca = Image.open(FONTES.parent / 'logo-b4-branco.png').convert('RGBA'); marca = marca.crop(marca.getchannel('A').getbbox()); marca = marca.resize((760, round(760 * marca.height / marca.width)), Image.LANCZOS)

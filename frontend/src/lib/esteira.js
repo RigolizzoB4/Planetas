@@ -13,16 +13,9 @@ export const cursosDe = (objects) => objects
     return { ...curso, id: obj.id, titulos: Array.isArray(titulos) ? titulos.filter((t) => typeof t === 'string') : [], link: typeof link === 'string' && link.startsWith('https://') ? link : null };
   });
 
-// Que cursos a ficha de um corpo mostra: o próprio, se for um satélite de curso; todos, na nave da Academia; os da área,
-// no corpo dela; e, onde a área não tem curso próprio, os que valem para toda a equipe.
-export function cursosDaFicha(objects, obj) {
-  const cursos = cursosDe(objects), chave = obj?.sceneKey || obj?.name;
-  if (obj?.type === 'curso') return cursos.filter(({ id }) => id === obj.id);
-  if (chave === 'Aurora 7') return cursos;
-  if (!obj?.customFields?.moduleName) return [];
-  const daArea = cursos.filter(({ area }) => area === chave);
-  return daArea.length ? daArea : cursos.filter(({ grupo }) => grupo === 'toda a equipe');
-}
+// Que cursos a ficha de um corpo mostra: o próprio, se for um satélite de curso, ou os da área dele. Área sem curso não oferece nenhum.
+export const cursosDaFicha = (objects, obj) => cursosDe(objects)
+  .filter(({ id, area }) => (obj?.type === 'curso' ? id === obj.id : area === (obj?.sceneKey || obj?.name)));
 
 // Os cursos em fila, na ordem em que a viagem passa por eles: para andar de um para o anterior ou o próximo
 const NA_ORDEM = ['Mercury', 'Moon', 'Mars', 'Saturn', 'Earth'];

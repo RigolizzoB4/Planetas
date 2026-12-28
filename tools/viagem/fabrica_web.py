@@ -1,11 +1,13 @@
-"""Junta as dezoito imagens de fabrica.py nas catorze que o site usa. De perto: o luar, com o céu transparente; as três levas de
+"""Junta as imagens de fabrica.py nas que o site usa. De perto: o luar, com o céu transparente; as três levas de
 luz, em cinza, uma em cima da outra; e a luz dourada que chega, no alto (vermelho) e perto do telhado (verde). De longe: o luar e a luz branca que
 sai, nos mesmos dois lugares. Na visita, na doca do comprador e na fábrica acesa do fim: o luar e uma leva só, com as cores dela;
-na doca, também a luz do pagamento e a da ligação; no fim, a do amanhecer. As luzes são guardadas em raiz.
-Precisa de OpenEXR, OpenCV e Pillow. Uso: python -I fabrica_web.py <pasta dos .exr> <pasta de saída> [largura]"""
-import sys, cv2, numpy as np, OpenEXR
-ENT, SAI = sys.argv[1:3]
-L = int((sys.argv[3:] or ['2400'])[0])  # a largura de cada imagem; a altura sai dela, em 16:9
+na doca, também a luz do pagamento e a da ligação; no fim, a do amanhecer. No tablet, nas notas e na mesa das provas, uma leva só, com o
+escuro em volta; na estrada, o luar e o pisca-alerta. As luzes são guardadas em raiz.
+Precisa de OpenEXR, OpenCV e Pillow. Uso: PAPEIS=<pasta de papeis.py> python -I fabrica_web.py <pasta dos .exr> <pasta de saída> [largura] [só estas]"""
+import os, sys, cv2, numpy as np, OpenEXR
+ENT, SAI = sys.argv[1:3]; SO = sys.argv[4:]
+L = int((sys.argv[3:] or ['2400'])[0])  # a largura de cada imagem
+A = -(-L * 9 // 64) * 4  # a altura, em 16:9, até o múltiplo de quatro: só assim a placa consegue comprimir a imagem (compactar.js)
 TETO = 2.2  # a luz mais forte que cabe no arquivo; fabrica.js desfaz a conta
 GANHO_DO_LUAR = 6  # o luar é fraco: sobe seis vezes, e fabrica.js desconta
 CINZA = np.array([.30, .59, .11], 'f4')  # quanto cada cor pesa no claro que o olho vê
@@ -14,7 +16,7 @@ CINZA = np.array([.30, .59, .11], 'f4')  # quanto cada cor pesa no claro que o o
 def ler(nome):
     c = OpenEXR.File(f'{ENT}/{nome}.exr').channels()
     p = c['RGBA'].pixels if 'RGBA' in c else np.dstack([c[k].pixels for k in 'RGBA'])
-    return cv2.resize(p.astype('f4'), (L, L * 9 // 16), interpolation=cv2.INTER_AREA)
+    return cv2.resize(p.astype('f4'), (L, A), interpolation=cv2.INTER_AREA)
 
 
 def gravar(arquivo, rgb, qualidade):
@@ -120,14 +122,12 @@ def colorida(nome):
 
 
 LUAR = {'fabrica': 'luar'}  # o luar de perto tem o nome sem a vista
-for vista in ('fabrica', 'longe', 'visita', 'folha', 'doca'):
-    luar(vista)
-levas(['luz1', 'luz2', 'luz3'], 'fabrica_luzes.webp', 93)
-levas(['ouro1', 'ouro2'], 'fabrica_ouro.webp', 94)
-levas(['longe_luz1', 'longe_luz2'], 'longe_luz.webp', 94)
-colorida('visita_luz')
-colorida('folha_luz')
-colorida('doca_luz')
-for nome in ('doca_ouro', 'doca_tela'):  # uma imagem para cada: juntas, a compressão deixava uma sombra da ligação no pagamento
-    levas([nome], f'{nome}.webp', 94, lambda x: outra_palavra(x, *OUTRAS[nome]))
-levas(['folha_dia'], 'folha_dia.webp', 92)
+TAREFAS = {f'{v}_luar': lambda v=v: luar(v) for v in ('fabrica', 'longe', 'visita', 'folha', 'doca', 'estrada')}
+TAREFAS |= {f'{v}_luz': lambda v=v: colorida(f'{v}_luz') for v in ('visita', 'folha', 'doca', 'assina', 'notas', 'provas')}
+TAREFAS |= {'fabrica_luzes': lambda: levas(['luz1', 'luz2', 'luz3'], 'fabrica_luzes.webp', 93), 'fabrica_ouro': lambda: levas(['ouro1', 'ouro2'], 'fabrica_ouro.webp', 94),
+            'longe_luz': lambda: levas(['longe_luz1', 'longe_luz2'], 'longe_luz.webp', 94), 'folha_dia': lambda: levas(['folha_dia'], 'folha_dia.webp', 92),
+            'estrada_pisca': lambda: levas(['estrada_pisca'], 'estrada_pisca.webp', 90)}
+TAREFAS |= {n: lambda n=n: levas([n], f'{n}.webp', 94, lambda x: outra_palavra(x, *OUTRAS[n])) for n in OUTRAS}  # uma imagem para cada: juntas, a compressão deixava uma sombra da ligação no pagamento
+TAREFAS['telas_da_mesa'] = lambda: cv2.imwrite(f'{SAI}/telas_da_mesa.webp', cv2.imread(f"{os.environ['PAPEIS']}/telas_da_mesa.png"), [cv2.IMWRITE_WEBP_QUALITY, 101])  # sem perda: cada cor é um canal, e a compressão as misturaria
+for nome, faz in TAREFAS.items():
+    if not SO or nome in SO: faz()
