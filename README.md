@@ -17,21 +17,20 @@ Simulação interativa 3D do Sistema Solar com metáfora ERP/APIs, construída c
 - **Cinturão de Asteroides**: Entre Marte e Júpiter
 
 ### 🎮 Controles
-- **Tempo**: Play/Pause, velocidade ajustável (0.1x - 5x)
-- **Câmera**: 5 presets (Visão Geral, Foco no Sol, Terra, Satélites, Top View)
-- **Modo de Visualização**: 3D ou 2D (vista superior)
-- **Orbit Controls**: Zoom, pan, rotação com mouse
+- **Barra**: Pausar, Nomes, Aproximar e Afastar, com o nome à vista. Em "Mais" ficam girar por botão, a vista de cima, as órbitas e o corte do Sol
+- **Sem arrastar**: com o foco na cena, as setas giram, e `+` e `−` aproximam e afastam (`lib/gestos.js`)
+- **Perto de um planeta**: aparece "Ver o sistema inteiro"
+- **Lista**: os planetas e o que cada um é na B4, as etapas da operação, as áreas de apoio e uma busca que também acha as perguntas dos cursos
 
 ### 📊 Painel de Informações
-- Popup editável ao clicar em objetos
-- Campos: Nome, Descrição, Imagem, Tipo de API, Endpoints
+- Ficha de cada planeta: o nome da área, a ferramenta, o que acontece ali, as etapas, a lição e o curso da área
+- Com o backend ligado, a ficha também edita: Nome, Descrição, Imagem, Tipo de API, Endpoints
 - Versionamento de edições
 - Upload de imagens
 
 ### 💾 Backend API
 - REST API completa para objetos e cena
 - Persistência em MongoDB
-- Export de cena em JSON
 
 ## 🌐 Ver online
 
@@ -62,7 +61,7 @@ O script envia tudo para o GitHub; o **Produção faz o deploy automaticamente**
 **Resumo:** você altera o código aqui → roda `npm run deploy` → o site na nuvem atualiza sozinho.
 
 Tudo o que o site mostra (texturas, modelos, fotos, fontes, voz e trilha) está em `frontend/public/` e sai do próprio site:
-a página não chama nenhum outro endereço. O único link para fora é o botão que abre a aula do curso no portal da empresa.
+a página não chama nenhum outro endereço. Os links para fora são os dos cursos, no portal da empresa, o do site da B4 e os das licenças, no painel de créditos.
 
 ---
 
@@ -104,21 +103,15 @@ Sem `REACT_APP_BACKEND_URL` (é assim que o site está publicado na Vercel), a l
 
 - `sceneKey` é o nome que a cena 3D usa para achar o corpo e não muda;
 - `name` é o nome do corpo celeste: aparece na lista, na ficha e no rótulo do planeta. `description` fala do corpo e aparece na ficha;
-- `customFields.moduleName` é o módulo da B4 que o corpo representa: aparece embaixo do nome no rótulo do planeta
-  e é o próprio rótulo nos satélites do anel;
-- `customFields.papel`, `esteira` e `ligacao` são as três linhas da ficha: o que o módulo faz, em que gate da
-  esteira ele entra e como se liga ao FX. A busca da lista também olha para elas (procure por `G5`, por exemplo);
+- `customFields.moduleName` é a área da B4 que o corpo representa, com o mesmo nome que a viagem usa naquela parada: a ficha,
+  a lista e o rótulo dizem "Marte · Checagem";
+- `customFields.ferramenta` é o programa usado ali; `papel`, o que acontece ali, em duas ou três frases;
+- `customFields.gates` são as etapas da operação e as áreas de apoio que ficam no corpo. O nome e o texto delas saem das listas
+  `esteira` e `apoio`, uma vez só, para a ficha e para a lista;
 - `customFields.exemplo: true` marca um módulo ilustrativo e mostra o aviso "exemplo" na ficha, na lista e no rótulo.
 
-O que cada corpo representa:
-
-| Corpo | Representa |
-|---|---|
-| Sol | o FX, sistema núcleo das operações |
-| Planetas | módulos do FX, do Sol para fora na ordem em que entram na esteira |
-| Satélites do anel | ferramentas que orbitam o FX |
-| Aurora 7 | a Academia B4 e a nave da viagem guiada |
-| Parker Solar Probe | não é módulo: fica com a ficha do próprio corpo |
+As perguntas dos cursos que a busca acha ficam em [`perguntas.json`](frontend/public/dados/perguntas.json), por curso e por planeta, sem a
+resposta. O arquivo só é baixado quando alguém busca. O curso de cada área aparece só na ficha dela.
 
 Com `REACT_APP_BACKEND_URL` definido, os dados vêm da API e a ficha pode ser editada; se a API não responder,
 entra o mesmo arquivo, com um aviso na tela. O conteúdo real da B4 está só no arquivo: o backend, que não está
@@ -187,64 +180,72 @@ Ponta a ponta, com a cena 3D e a viagem: [`frontend/e2e/README.md`](frontend/e2e
 | POST | `/api/scene` | Salvar cena |
 | POST | `/api/upload` | Upload de imagem |
 
-## 🔗 Metáfora: o FX e o que orbita em volta
+## 🔗 Metáfora: o que cada planeta é na B4
 
-O Sol é o FX. Os planetas são módulos do FX, do Sol para fora na ordem em que entram na esteira (gates G0 a G14).
-Os satélites do anel são as ferramentas que orbitam o FX. A lista vale enquanto
-[`frontend/public/dados/corpos.json`](frontend/public/dados/corpos.json) disser o mesmo: é lá que se edita.
+O Sol é o FX, o sistema da casa. Em volta dele, cada parada da viagem é uma área da empresa, e as luas e satélites do anel são as
+ferramentas que elas usam. Quem manda é [`frontend/public/dados/corpos.json`](frontend/public/dados/corpos.json): é lá que se edita, e um
+teste confere que cada etapa aponta o planeta em que a nave para.
 
-| Corpo celeste | Módulo | Na esteira |
-|---------------|--------|------------|
-| Sol | FX | toda a esteira |
-| Mercúrio | Cadastro de Cedentes | G0–G1 |
-| Vênus | Portal do Cliente | início de cada operação |
-| Terra | Curva B/C | depois da entrada das notas fiscais |
-| Marte | Contatos de Sacados | G5 e G9 |
-| Júpiter | Gestor de Recursos | G6 |
-| Saturno | Agendamento de Checagem | G9 |
-| Urano | Sistema Sino | G10 |
-| Netuno | Score | G10 |
-| Plutão | Extrato de Operações | G14 |
-| Aurora 7 | Academia B4 | antes e ao longo da esteira |
+| Corpo | Na B4 | Ferramenta | Etapas |
+|---|---|---|---|
+| Sol | FX | | todas |
+| Mercúrio | Comercial | Cadastro de Cedentes | G0–G1 |
+| Lua | Informação de Mercado e Crédito | Serasa Experian | G2, G3 e G3.5 |
+| Titã | Formalização e Jurídico | QCertifica | G4 |
+| Vênus | Portal do cliente | www.b4.com.br | G5 |
+| Marte | Checagem | Contatos de Sacados | G5 |
+| Júpiter | Mesa de Operações e o fundo | Gestor de Recursos | G6, G7 e G8, e o Financeiro |
+| Saturno | Checagem da entrega | Agendamento de Checagem | G9 |
+| Urano | Monitoramento | Alarme de atraso (Sino) | G10 |
+| Netuno | Cobrança e Recuperação | Score | G11 e G12 |
+| Plutão | Controladoria e RI | Extrato de Operações | G13 e G14 |
+| Terra | Academia B4 | Portal da Academia | Governança, RH, Tecnologia, Marketing e Secretaria |
 
-Os satélites do anel são descritos pela função, sem marca de fornecedor. O site e este repositório são públicos.
+| Lua ou satélite | O que faz | Ferramenta |
+|---|---|---|
+| Fobos | Pesquisa de compradores | AllCheck |
+| Deimos | Dados cadastrais | Assertiva |
+| Europa | Prevenção à lavagem de dinheiro | programa de compliance |
+| Ganimedes | Painéis de gestão | Power BI |
+| Calisto | Análise de empresas | CreditHub |
+| Encélado | Tarefas do Comercial | Monday.com |
+| Jason-2 | Documentos e reuniões | Microsoft 365 |
 
-| Satélite do anel | Ferramenta | Na esteira |
-|------------------|------------|------------|
-| Lua | Birô de Crédito | G2 e G10 |
-| Fobos | Consulta de Compradores | G2 e G5 |
-| Deimos | Dados Cadastrais | G2 e G5 |
-| Europa | Prevenção à Lavagem de Dinheiro | G2 |
-| Calisto | Análise de Empresas | G3 |
-| Titã | Assinatura Digital | G4 |
-| Ganimedes | Painéis de Gestão | G14 |
-| Encélado | Gestão Comercial | G0–G1 |
-| Jason-2 | Comunicação e Documentos | todas as áreas |
+A Aurora 7 é a nave da viagem guiada; a Parker Solar Probe fica só com a ficha do próprio corpo. O site e este repositório são públicos.
 
 ## 🚀 A viagem guiada
 
-Um convite abre a viagem. A luz de uma fábrica sobe da Terra à noite, chega à palma da mão do comandante e vai dela para a
-nave; o volante da escotilha gira, a porta abre e a mesma tomada, sem corte, termina na cadeira do piloto. A partir daí a
-Dora, a voz da nave, conta a história dessa luz, uma venda a prazo, por cada área da B4. Branca, ela é a receber; dourada, é
-dinheiro; vermelha, está atrasada; azulada, é nota fria. Uma tela da cabine conta os dias até sexta, quando os salários vencem.
-Em Júpiter, o fundo compra a venda, e o dinheiro desce até a fábrica, que acende. Na doca do comprador, uma lâmpada mostra a
-mercadoria e o comprovante assinado; a Checagem liga, e ele confirma. No dia noventa ele não paga: a cabine perde a luz, com todas
-as vendas na janela, e a que atrasou é a nossa; aí tudo fica vermelho, a Cobrança liga, e ele promete pagar. No dia noventa e dois
-o dinheiro vai dele direto para o fundo, e na nave a luz vira ouro. Depois dos satélites da Academia, o dia nasce na fábrica, e
-o comandante estende a mão, com uma luz nova, para quem assiste. No fim, um painel traz as oito paradas:
-tocar numa termina a viagem ali, com a ficha aberta. São 3 min 53 s, e dá para pular a qualquer momento. Só o comandante aparece; a
-visita do Comercial e as ligações ao comprador são contadas por objetos. A operação é um exemplo: prazos e valores são ilustrativos.
+Um convite abre a viagem e deixa escolher: a história com as lições (23 min 49 s) ou só a história (6 min 52 s). Uma fábrica
+vendeu tudo o que produziu; quem comprou só paga em noventa dias, e os salários vencem em quinze. As três vendas são três luzes, que
+sobem da Terra à noite e entram na nave com o comandante. Uma delas é falsa, e ninguém a bordo sabe. A Dora, a voz da nave, leva as três
+por cada área: a Informação de Mercado acha dois atrasos, que a fábrica explica; o Crédito propõe menos do que ela pediu, e o Comitê
+aprova; as três notas passam, até a falsa; em Marte, um telefonema denuncia a fraude, a luz falsa se apaga e tudo trava; em Júpiter, a
+fábrica mostra que foi enganada, o fundo compra as outras duas, e o salário sai no dia quinze. No dia noventa, uma é paga, e a maior,
+não. Quem convence o comprador é a voz dele, gravada na entrega (a fala `gravacao`: o mesmo som, tocado de novo), e o dinheiro vai direto
+para o fundo. Só o comandante aparece; as outras pessoas são voz ao telefone. A operação é um exemplo: prazos e valores são ilustrativos.
+
+Entre uma cena e outra vêm as **lições** (`"aula": 1` no roteiro): o conceito daquele ponto, a tecnologia que a área usa e a resposta das
+perguntas dos cursos, sempre com um **quadro** que acende junto com a voz (`ui/Quadro.jsx`). O papel de cada área da empresa também está
+nelas. Dá para pausar, pular uma lição, trocar de parada pela lista ou sair. Os cursos só são oferecidos no fim, com o link de cada aula.
+Alçadas, limites, percentuais e nomes de ferramentas entram por decisão do Grupo B4; nomes de pessoas, metas e dados de clientes, não.
 
 Quem pede menos movimento no aparelho recebe a viagem em imagens paradas, uma por plano, com a mesma voz e a mesma legenda; no
 convite dá para ligar o movimento. Sem WebGL não há viagem: ficam a lista e as fichas. E se a placa de vídeo ficar sem memória
-no caminho, a viagem para e um aviso oferece abrir de novo, com texturas menores.
+no caminho, a viagem para e um aviso oferece abrir de novo, com texturas menores. No Windows, `texturasLeves.js` cria as texturas de um
+jeito que ocupa um terço a menos dessa memória, com a mesma imagem. Em todos os sistemas, a imagem de cada textura é fechada assim que
+sobe para a placa: a página passou de 660 para 360 MB de memória comum (medido no Chromium, em 1920 × 1080).
+
+No computador, a cena do filme é desenhada com quatro amostras por ponto, para a beira dos planetas não virar escada. Elas são juntadas uma vez
+por quadro, logo depois da cena e sem a profundidade (`criarAmostras`, em `acabamento.js`), e a cor do filme entra no mesmo passo que leva a
+imagem à tela. Numa placa Intel Iris Xe, em 1920 × 1080, o quadro caiu de 20 a 27 ms para 10 a 19 ms na placa, com a mesma imagem;
+no primeiro minuto, o mais pesado, de 44 para 49 quadros por segundo.
 
 O código fica em `frontend/src/components/three/viagem/`. O que se edita é o `roteiro.json`; o resto é gerado:
 
 | Mudou | Rode |
 |---|---|
 | Plano, corte ou enquadramento | nada: `planos.js` tem um plano por linha, cortado nas falas. Os testes conferem buracos, colisões e a direção da nave |
-| Texto falado ou legenda (`roteiro.json`) | `tools/viagem/gerar_audio.sh` (OmniVoice BR-PT, wav2vec2 em português e FFmpeg): grava só os capítulos que mudaram, mede o instante de cada palavra e refaz a trilha e o `tempos.json` |
+| Texto falado, legenda ou quadro (`roteiro.json`) | `tools/viagem/gerar_audio.sh` (OmniVoice BR-PT, wav2vec2 em português e FFmpeg): grava só as falas que mudaram, mede o instante de cada palavra e refaz a trilha e o `tempos.json`. Se avisar que a voz engoliu uma palavra, ponha a fala em `refeitas`: ela é dita de novo sozinha. Mudou só o quadro ou o fundo de uma lição: nada |
 | A voz da Dora | a amostra `tools/viagem/vozes/dora.flac`, o texto dela em `tools/viagem/voz.py` e, depois, `gerar_audio.sh` |
 | Cabine ou escotilha | `tools/viagem/cabine.py` e `escotilha.py` (Blender), depois `cabine_web.sh` |
 | Traje do comandante | `tools/viagem/astronauta_tinta.py` e `astronauta.py` (Blender, a partir do traje Z2 da NASA), depois `emblema_maior.mjs`, `braco_que_segura.mjs`, `luvas_claras.mjs` e `pernas_soltas.mjs` |
@@ -255,25 +256,28 @@ O código fica em `frontend/src/components/three/viagem/`. O que se edita é o `
 ## 🎓 Os cursos
 
 Cada curso da Academia B4 é um satélite clicável, com o modelo de uma sonda ou telescópio diferente, em volta do corpo da
-área a que serve. A ficha e o painel à direita da viagem trazem o nome do curso, os títulos dos módulos, o curso anterior, o
-seguinte e o botão que abre a aula no portal da empresa. O conteúdo das aulas não está aqui. Textos e links ficam em
+área a que serve. A ficha traz o nome do curso, os títulos dos módulos, o curso anterior, o seguinte e o botão que abre a aula no
+portal da empresa. Na viagem, os sete só aparecem no fim, na ordem recomendada. As aulas em si ficam no portal. Textos e links ficam em
 `frontend/public/dados/corpos.json` (tipo `curso`); as órbitas, em `frontend/src/components/three/orbitasDosCursos.js`.
 
 ## 📜 Atribuição
 
 - Mapas das luas e modelos 3D da Aurora 7, das sondas Parker Solar Probe e Jason-2, dos satélites dos cursos (MESSENGER, LRO, MRO, Cassini, Hubble, Landsat 8 e TDRS) e do traje espacial Z2, sem as insígnias da agência: [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources) (domínio público / NASA Media Guidelines).
 - Mapas de perto da Lua (LRO), de Mercúrio (MESSENGER), de Plutão (New Horizons), da Terra de dia e de noite (Blue Marble e Black Marble), as alturas de Marte (MOLA) e o céu com a Via Láctea (Deep Star Maps 2020): NASA e USGS Astrogeology. A lista, com o arquivo de origem de cada um, está em [`tools/blender/fontes/ORIGEM.md`](tools/blender/fontes/ORIGEM.md).
-- Fotos do Sol, de Vênus, de Marte, de Júpiter, de Saturno e seu anel, de Urano e de Netuno: [Solar System Scope](https://www.solarsystemscope.com) - CC BY 4.0, com ajustes de cor e nitidez.
-- O uso desse material não significa que a NASA ou o USGS apoiem o Grupo B4 ou este site.
+- Mapas do Sol, de Mercúrio, de Vênus, das nuvens da Terra, de Marte, de Júpiter, de Saturno e seu anel, de Urano e de Netuno: [Solar System Scope](https://www.solarsystemscope.com/textures/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), com cor e nitidez alteradas.
+- Mapas de Plutão: NASA/Johns Hopkins APL/SwRI. Estrelas: NASA/Goddard SVS e ESA/Gaia/DPAC. Relevo de Mercúrio e Plutão: cortesia do U.S. Geological Survey.
+- NASA, USGS e ESA não participam deste site nem o endossam. As marcas citadas pertencem a seus donos.
+- O site mostra estes créditos em um painel próprio (`ui/Creditos.jsx`), que abre no rodapé ou em qualquer link para `#creditos`.
 - Anéis finos de Júpiter, Urano e Netuno: desenhados a partir dos raios medidos de cada anel, com largura e brilho exagerados para aparecerem na tela.
 - Fotos das fichas dos planetas: feitas aqui, com os mesmos mapas (`tools/blender/fotos_das_fichas.py`).
 - Fontes Exo 2 e Space Grotesk: SIL Open Font License 1.1, em [`frontend/public/fontes/`](frontend/public/fontes/ORIGEM.md).
 - Sol, planetas e luas são montados no Blender e exportados em GLB leve: veja [`tools/blender/README.md`](tools/blender/README.md).
 - A fábrica da história é inventada, e tudo o que aparece nela foi modelado aqui (`tools/viagem/fabrica.py`). Os papéis e o celular não trazem dado de ninguém.
-- Vozes da Dora e do comprador: criadas por computador, sem copiar ninguém, com o [OmniVoice BR-PT v1.5](https://huggingface.co/edwixx/omnivoice-brpt-v15) (Apache 2.0), treinado só com português do Brasil. O codificador de áudio dele é o do Higgs Audio 2, de licença própria, para uso com até 100 mil usuários por ano: Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Right Reserved.
+<!-- VOZ -->
+- Vozes da Dora e de quem fala ao telefone: criadas por computador, sem copiar ninguém, com o [OmniVoice BR-PT v1.5](https://huggingface.co/edwixx/omnivoice-brpt-v15) (Apache 2.0), treinado só com português do Brasil. O codificador de áudio dele é o do Higgs Audio 2, de licença própria, para uso com até 100 mil usuários por ano: Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Right Reserved.
 - Inspiração visual: [NASA Eyes](https://science.nasa.gov/eyes/).
 
 ## 📄 Licença
 
-MIT License - Grupo B4
+Código: MIT. Textos, voz, roteiro e marca B4: direitos reservados. Material de terceiros: ver [Atribuição](#-atribuição).
 1

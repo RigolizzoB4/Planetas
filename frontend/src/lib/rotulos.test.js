@@ -1,4 +1,4 @@
-import { textoDoRotulo, desenharRotulo, casaBusca } from './rotulos';
+import { textoDoRotulo, desenharRotulo, casaBusca, achado, nomeNaB4 } from './rotulos';
 
 describe('rótulo de cada corpo na cena', () => {
   test('planeta: o nome do corpo e, embaixo, o módulo da B4', () => {
@@ -7,23 +7,22 @@ describe('rótulo de cada corpo na cena', () => {
     expect(textoDoRotulo({ chave: 'Jupiter' }, jupiter)).toEqual({ texto: 'Júpiter, o gigante', sub: 'Gestor de Recursos' });
   });
 
-  test('satélite do anel: só o módulo', () => {
-    const lua = { name: 'Lua', customFields: { moduleName: 'Birô de Crédito' } };
-    expect(textoDoRotulo({ chave: 'Moon', modulo: true }, lua)).toEqual({ texto: 'Birô de Crédito', sub: '' });
-  });
-
   test('módulo ilustrativo (exemplo: true) leva a marca "(exemplo)"', () => {
     const terra = { name: 'Terra', customFields: { moduleName: 'User Interface', exemplo: true } };
     expect(textoDoRotulo({ chave: 'Earth' }, terra)).toEqual({ texto: 'Terra', sub: 'User Interface (exemplo)' });
-    expect(textoDoRotulo({ chave: 'Phobos', modulo: true }, { name: 'Fobos', customFields: { moduleName: 'Auth API', exemplo: true } }))
-      .toEqual({ texto: 'Auth API (exemplo)', sub: '' });
   });
 
   test('sem registro ou sem módulo nos dados, vale o nome do corpo em português', () => {
     expect(textoDoRotulo({ chave: 'Mercury' }, undefined)).toEqual({ texto: 'Mercúrio', sub: '' });
-    expect(textoDoRotulo({ chave: 'Moon', modulo: true }, { name: 'Lua', customFields: {} })).toEqual({ texto: 'Lua', sub: '' });
-    expect(textoDoRotulo({ chave: 'Jason-2', modulo: true }, undefined)).toEqual({ texto: 'Jason-2', sub: '' });
+    expect(textoDoRotulo({ chave: 'Moon' }, { name: 'Lua', customFields: {} })).toEqual({ texto: 'Lua', sub: '' });
+    expect(textoDoRotulo({ chave: 'Jason-2' }, undefined)).toEqual({ texto: 'Jason-2', sub: '' });
   });
+});
+
+test('o nome no site inteiro é "planeta · área"; o curso e a sonda ficam só com o próprio nome', () => {
+  expect(nomeNaB4({ name: 'Marte', type: 'planet', customFields: { moduleName: 'Checagem' } })).toBe('Marte · Checagem');
+  expect(nomeNaB4({ name: 'Antifraude', type: 'curso', customFields: { moduleName: 'Curso · 7 módulos' } })).toBe('Antifraude');
+  expect(nomeNaB4({ name: 'Parker Solar Probe', type: 'satellite', customFields: {} })).toBe('Parker Solar Probe');
 });
 
 describe('desenho do rótulo na tela da cena', () => {
@@ -62,6 +61,11 @@ describe('busca da lista', () => {
 
   test('hífen digitado acha o travessão dos dados', () => {
     expect(casaBusca('G0–G1 · Comercial.', 'g0-g1')).toBe(true);
+  });
+
+  test('com mais de uma palavra, cada uma precisa aparecer em algum texto do item', () => {
+    expect(achado(['Marte', 'Checagem'], ' checagem marte ')).toBe(true);
+    expect(achado(['Marte', 'Checagem'], 'checagem vênus')).toBe(false);
   });
 
   test('campo que não é texto não casa nem derruba a busca', () => {

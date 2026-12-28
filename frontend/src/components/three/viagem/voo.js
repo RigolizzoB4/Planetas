@@ -1,13 +1,13 @@
 // Voo da câmera em função do tempo: pular quadros não muda o caminho. Só o lado de cada volta é lembrado, por quem chama.
 import * as THREE from 'three';
-import { CAPITULOS, INICIO, capituloEm } from './capitulos';
+import { CAPITULOS, INICIO, PARADAS } from './capitulos';
 
 const { smoothstep, smootherstep, degToRad, lerp, clamp } = THREE.MathUtils;
 const CIMA = new THREE.Vector3(0, 1, 0);
 const VIAGEM = 4.4; // segundos entre um corpo e o seguinte
 const PERTO_DO_SOL = 15;
 const SAIDA = 0.4; // a nave só sai no corte para a parada seguinte: antes disso, o planeta fugiria da janela
-const PRIMEIRO_VOO = CAPITULOS.findIndex(({ id }) => id === 'cabine') + 1, ULTIMA_PARADA = CAPITULOS.findIndex(({ id }) => id === 'ri'); // depois dela, tudo é visto de fora da nave (planos.js)
+const PRIMEIRO_VOO = PARADAS.findIndex(({ corpo }) => corpo === 'Sun') + 1, ULTIMA_PARADA = PARADAS.findIndex(({ corpo }) => corpo === 'Pluto'); // depois dela, tudo é visto de fora da nave (planos.js)
 export const TELA_EM_PE = 1.3; // no celular em pé a janela é mais estreita: a nave para mais longe
 export const JANELA = degToRad(13.5); // quanto o meio da janela fica acima do meio da tela
 
@@ -17,13 +17,16 @@ const olhar = (de, para) => new THREE.Quaternion().setFromRotationMatrix(vista.l
 // Enquadramento de cada parada. longe: 1 = o corpo ocupa metade da janela; sol: ângulo entre a nave e o Sol, visto do
 // corpo (perto de 0 = cheio, perto de 180 = contraluz); lado: graus fora do centro; alto: quanto a nave olha de cima.
 export const QUADROS = {
-  comercial: { longe: 1.3, sol: 58, lado: 6, alto: 0.16 },
-  credito: { longe: 0.9, sol: 84, lado: -6.5, alto: 0.1 },
-  checagem: { longe: 1.02, sol: 52, lado: 5, alto: 0.24 },
-  mesa: { longe: 0.78, sol: 60, lado: -1.5, alto: 0.12 },
-  entrega: { longe: 1, sol: 48, lado: 0, alto: 0.4 },
-  monitoramento: { longe: 0.98, sol: 70, lado: 5, alto: 0.2 },
-  ri: { longe: 1.15, sol: 108, lado: -5, alto: 0.1 } // luz de lado: o relevo de Plutão aparece
+  Mercury: { longe: 1.3, sol: 58, lado: 6, alto: 0.16 },
+  Moon: { longe: 0.9, sol: 84, lado: -6.5, alto: 0.1 },
+  Titan: { longe: 0.9, sol: 70, lado: 5, alto: 0.12 },
+  Venus: { longe: 0.98, sol: 62, lado: -4, alto: 0.14 },
+  Mars: { longe: 1.02, sol: 52, lado: 5, alto: 0.24 },
+  Jupiter: { longe: 0.78, sol: 60, lado: -1.5, alto: 0.12 },
+  Saturn: { longe: 1, sol: 48, lado: 0, alto: 0.4 },
+  Uranus: { longe: 0.98, sol: 70, lado: 5, alto: 0.2 },
+  Neptune: { longe: 0.98, sol: 74, lado: -4, alto: 0.14 },
+  Pluto: { longe: 1.15, sol: 108, lado: -5, alto: 0.1 } // luz de lado: o relevo de Plutão aparece
 };
 
 // Onde cada corpo está quando a viagem começa (ângulo na órbita, em radianos). A abertura é preta, então ninguém vê a
@@ -134,18 +137,13 @@ function entrada(t, corpo, emPe) {
 // De onde a nave olha cada corpo. Nunca para: do começo ao fim da parada o corpo cresce na janela
 function parada(capitulo, t, corpo, recuo) {
   const k = clamp((t - capitulo.inicio) / (capitulo.fim - capitulo.inicio), -0.2, 1.15); // andamento da parada
-  if (capitulo.id === 'cabine') { // sentado na cadeira, logo depois da porta, olhando o Sol
+  if (capitulo.corpo === 'Sun') { // sentado na cadeira, logo depois da porta, olhando o Sol
     const { centro } = corpo('Aurora 7');
     return { pos: lugarEm(centro, referencial(centro), [PORTA.fora - FUNDO / METROS, 0, PORTA.alto]), alvo: new THREE.Vector3() };
   }
-  if (capitulo.id === 'fx') {
-    const terra = corpo('Earth').centro, azimute = Math.atan2(terra.x, terra.z) + 0.55 - k * 0.42, raio = lerp(31, 19.5, k);
-    const pos = new THREE.Vector3(Math.sin(azimute) * raio, raio * 0.12, Math.cos(azimute) * raio).multiplyScalar(recuo);
-    return { pos, alvo: new THREE.Vector3() };
-  }
   const { centro, raio, extensao = raio } = corpo(capitulo.corpo);
   const paraOSol = new THREE.Vector3(-centro.x, 0, -centro.z).normalize();
-  const quadro = QUADROS[capitulo.id];
+  const quadro = QUADROS[capitulo.corpo];
   const abertura = degToRad(quadro.sol + 15 - 30 * k);
   const distancia = Math.max(raio * 6.2, extensao * 2.7) * quadro.longe * recuo * lerp(1.85, 0.98, 1 - (1 - clamp(k, 0, 1)) ** 1.5);
   const lado = new THREE.Vector3(-paraOSol.z, 0, paraOSol.x);
@@ -185,11 +183,11 @@ export function encarar(pivo, normal, direcao) {
 // corpo(chave) -> { centro, raio, extensao }; lados -> {} por viagem
 export function vooEm(t, corpo, { lados = {}, recuo = 1 } = {}) {
   if (t < SENTA) return { ...entradaMacia(t, corpo, recuo > 1), rolagem: 0, velocidade: 0 };
-  const i = Math.min(capituloEm(t + SAIDA), ULTIMA_PARADA), capitulo = CAPITULOS[i];
+  const i = Math.min(PARADAS.findIndex(({ fim }) => t + SAIDA < fim) >>> 0, ULTIMA_PARADA), capitulo = PARADAS[i]; // passou de todas: a última
   const b = parada(capitulo, t, corpo, recuo);
   const u = i < PRIMEIRO_VOO ? 1 : (t - (capitulo.inicio - SAIDA)) / VIAGEM; // andamento do trecho, de 0 a 1
   if (u >= 1) return { pos: b.pos, giro: olhar(b.pos, b.alvo), rolagem: 0, velocidade: 0, janela: JANELA };
-  const a = parada(CAPITULOS[i - 1], t, corpo, recuo);
+  const a = parada(PARADAS[i - 1], t, corpo, recuo);
   const e = smootherstep(u, 0, 1), virada = smootherstep(u, 0, 0.72);
   // Chega de frente: mira um ponto atrás da parada, na linha de visada, e o corpo cresce no meio da janela
   const avanco = b.alvo.clone().sub(b.pos).normalize();

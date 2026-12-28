@@ -7,15 +7,22 @@ import { BERCO } from './planos';
 import { segurarBrilho } from '../acabamento';
 import { batidaDoAlerta } from './brilho';
 
+const { lerp } = THREE.MathUtils;
+
 // O que o astro da janela joga nele e no fundo: a força e a cor da luz, e quanto da pintura de trás aparece
 const DA_JANELA = {
   Sun: { forca: 1.5, cor: [1, 0.55, 0.24], fundo: [0.62, 0.62, 0.62] },
   Uranus: { forca: 0.95, cor: [0.50, 0.90, 1], fundo: [0.20, 0.27, 0.30] },
   Pluto: { forca: 0.65, cor: [0.95, 0.80, 0.70], fundo: [0.30, 0.25, 0.19] },
   Moon: { forca: 1.0, cor: [0.92, 0.96, 1], fundo: [0.30, 0.28, 0.25] },
-  Mars: { forca: 1.1, cor: [1, 0.56, 0.36], fundo: [0.40, 0.25, 0.17] }
+  Mars: { forca: 1.1, cor: [1, 0.56, 0.36], fundo: [0.40, 0.25, 0.17] },
+  Mercury: { forca: 1.0, cor: [1, 0.94, 0.86], fundo: [0.32, 0.29, 0.26] },
+  Venus: { forca: 1.15, cor: [1, 0.86, 0.58], fundo: [0.38, 0.32, 0.22] },
+  Jupiter: { forca: 1.05, cor: [1, 0.80, 0.60], fundo: [0.36, 0.28, 0.21] },
+  Saturn: { forca: 1.05, cor: [1, 0.88, 0.64], fundo: [0.36, 0.31, 0.23] },
+  Neptune: { forca: 0.95, cor: [0.42, 0.62, 1], fundo: [0.17, 0.22, 0.34] }
 };
-const BRANCA = new THREE.Color(0xfff2e0), DOURADA = new THREE.Color(0xffa93a), RUBRA = new THREE.Color(0xff2412); // a luz da carga: a receber, já em dinheiro e atrasada
+const BRANCA = new THREE.Color(0xfff2e0), DOURADA = new THREE.Color(0xffa93a), RUBRA = new THREE.Color(0xff2412), FRIA = new THREE.Color(0x4fd0e6); // a luz da carga: a receber, já em dinheiro, atrasada e falsa
 
 const NO_ALERTA = new THREE.Color(0.62, 0.05, 0.03); // o corredor, com a cabine em vermelho
 // O visor é um espelho: além da foto do que há na frente dele, só as luzes da história brilham ali, cada uma no lugar dela. A do astro, que não tem forma, pareceria mais uma
@@ -49,8 +56,8 @@ export function criarPiloto(modelo, medida, atras) {
   });
   const daCarga = new THREE.PointLight(0xffe0b4, 0, 6, 1.7);
   daCarga.position.copy(NO_BERCO);
-  const daFalsa = new THREE.PointLight(0xffe0b4, 0, 6, 1.7); // a nota falsa: na dúvida, o visor mostra duas luzes iguais. Mais para o lado que lá fora: a curva do visor juntaria as duas
-  daFalsa.position.set(1.05, 0.02, -1.45);
+  // A menor e a falsa, dos lados: no visor, são três luzes. Mais para fora que os berços delas: a curva do visor juntaria todas
+  const dosLados = [-1, 1].map((lado) => { const luz = new THREE.PointLight(0xffe0b4, 0, 6, 1.7); luz.position.set(0.62 * lado, -0.10, -1.25); return luz; });
   const daJanela = new THREE.DirectionalLight(0xffffff, 0), alvo = new THREE.Object3D();
   daJanela.position.set(-2.2, 1.2, -1.0); alvo.position.set(0, -0.1, 0); daJanela.target = alvo;
   const pintura = new THREE.MeshBasicMaterial({ map: atras });
@@ -66,7 +73,7 @@ export function criarPiloto(modelo, medida, atras) {
   encosto.visible = false;
   const espelhar = ({ texture }) => [...visores, ...panos].forEach((m) => { m.envMap = texture; });
   return {
-    grupo, luzes: [daCarga, daFalsa, daJanela, alvo, fundo, encosto],
+    grupo, luzes: [daCarga, ...dosLados, daJanela, alvo, fundo, encosto],
     // No ensaio, um reflexo vazio do mesmo tamanho: os programas da placa ficam prontos e o corte não engasga
     preparar(renderer) {
       gerador = new THREE.PMREMGenerator(renderer); gerador.compileCubemapShader();
@@ -96,15 +103,20 @@ export function criarPiloto(modelo, medida, atras) {
       cubo.dispose();
       espelhar(fotos[astro]);
     },
-    // astro: um de DA_JANELA, ou null (fora do contraplano); pulso: a luz respondendo à fala; vigilia: as luzes baixas do Monitoramento;
-    // ouro: 1 = ela virou dinheiro; foi: 1 = já deixou a nave; vermelha: 1 = atrasada; falsa: há outra, igual, do lado de fora; olho: onde a câmera está; pose: [quanto ele vira, quanto se inclina para a luz], em radianos
-    atualizar(astro, t, { pulso = 0, vigilia = false, ouro = 0, foi = 0, vermelha = 0, falsa = false, olho = null, pose = [0.07, 0] } = {}) {
+    // astro: um de DA_JANELA, ou null (fora do contraplano); pulso: a luz respondendo à fala; trava: a meia-luz de quando tudo trava; calma: 1 = o vermelho parou de bater; vigilia: as luzes baixas do Monitoramento;
+    // ouro: 1 = ela virou dinheiro; foi: 1 = já deixou a nave; vermelha: 1 = atrasada; lados: a menor e a falsa, cada qual com forca, ouro e fria; olho: onde a câmera está; pose: [quanto ele vira, quanto se inclina para a luz], em radianos
+    atualizar(astro, t, { pulso = 0, trava = 0, calma = 0, vigilia = false, ouro = 0, foi = 0, vermelha = 0, lados = [{ forca: 0 }, { forca: 0 }], olho = null, pose = [0.07, 0] } = {}) {
       grupo.visible = fundo.visible = encosto.visible = Boolean(astro && gerador);
-      daCarga.intensity = grupo.visible ? FORCA * (1 + pulso * 0.8) * (vigilia ? 0.55 : 1) * (1 + 0.8 * ouro) * (1 - foi) * (1 + vermelha * (0.9 * batidaDoAlerta(t) - 0.55)) : 0; // vermelha e forte demais, o branco do traje fica cor-de-rosa
+      const batida = lerp(batidaDoAlerta(t), 0.35, calma), meia = 1 - 0.5 * trava;
+      daCarga.intensity = grupo.visible ? FORCA * (1 + pulso * 0.8) * (vigilia ? 0.55 : 1) * (1 + 0.8 * ouro) * (1 - foi) * (1 + vermelha * (0.9 * batida - 0.55)) * meia : 0; // vermelha e forte demais, o branco do traje fica cor-de-rosa
       daCarga.color.copy(BRANCA).lerp(DOURADA, ouro).lerp(RUBRA, vermelha);
-      noVisor.value = 5.2 / FORCA; daFalsa.intensity = falsa ? daCarga.intensity * noVisor.value * 1.6 : 0; // está mais longe
+      noVisor.value = 5.2 / FORCA;
+      dosLados.forEach((luz, n) => {
+        const { forca, ouro: virou = 0, fria = 0 } = lados[n];
+        luz.intensity = grupo.visible ? FORCA * 1.5 * forca * (vigilia ? 0.55 : 1) * meia : 0; luz.color.copy(BRANCA).lerp(DOURADA, virou).lerp(FRIA, fria);
+      });
       const janela = DA_JANELA[astro] || DA_JANELA.Uranus;
-      daJanela.intensity = grupo.visible ? janela.forca : 0;
+      daJanela.intensity = grupo.visible ? janela.forca * meia : 0;
       if (!grupo.visible) return;
       panos.forEach((m) => { if (!m.userData.acesa) m.emissiveIntensity = 0.04 * (1 - 0.9 * vermelha); });
       if (olho) {
@@ -113,7 +125,7 @@ export function criarPiloto(modelo, medida, atras) {
         daJanela.position.x = olho.x < 0 ? -2.2 : 2.2; // a do astro vem do outro lado: um lado do traje é da luz, o outro, do planeta, e no meio há sombra
       }
       daJanela.color.setRGB(...janela.cor);
-      fundo.material.color.setRGB(...janela.fundo).lerp(NO_ALERTA, vermelha * (0.45 + 0.55 * batidaDoAlerta(t)));
+      fundo.material.color.setRGB(...janela.fundo).multiplyScalar(meia).lerp(NO_ALERTA, vermelha * (0.45 + 0.55 * batida));
       grupo.rotation.set(Math.sin(t * 0.6) * 0.012 + pose[1], Math.PI + pose[0] + Math.sin(t * 0.37) * 0.03, 0, 'YXZ'); // respira e vira a cabeça de leve
     },
     descartar() {

@@ -1,8 +1,9 @@
 // O céu da viagem: 7 mil estrelas nas posições verdadeiras e a Via Láctea, tiradas do Deep Star Maps 2020 da NASA
 // (tools/blender/mapas_nasa.py). Na exploração continua o céu de sempre; no fim do filme um dá lugar ao outro.
 import * as THREE from 'three';
+import { arquivo } from '../../lib/arquivo';
 
-const PASTA = `${process.env.PUBLIC_URL || ''}/textures/alta`;
+const PASTA = '/textures/alta';
 const LONGE = 1500; // dentro do alcance da câmera, que é 2000
 const NEVOA = LONGE * 1.05; // a Via Láctea fica logo atrás das estrelas
 // Ponto do mapa -> direção, visto de dentro da esfera
@@ -52,7 +53,7 @@ export function criarCeuReal(cena) {
   }));
   leite.raycast = () => {}; leite.renderOrder = -10; leite.frustumCulled = false; leite.visible = false;
   giro.add(leite);
-  new THREE.TextureLoader().load(`${PASTA}/via_lactea.webp`, (t) => {
+  new THREE.TextureLoader().load(arquivo(`${PASTA}/via_lactea.webp`), (t) => {
     t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping;
     leite.material.uniforms.tMapa.value = t;
     leite.visible = true; // sem o mapa, nem névoa nem estrelas sorteadas
@@ -78,7 +79,7 @@ export function criarCeuReal(cena) {
   giro.add(estrelas);
   // Cada estrela ocupa 8 bytes do arquivo: o lugar no mapa, em dois inteiros de 16 bits, e a cor com o brilho, em quatro de 8
   const POR_ESTRELA = 8;
-  fetch(`${PASTA}/estrelas.bin`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((dados) => {
+  fetch(arquivo(`${PASTA}/estrelas.bin`)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((dados) => {
     const n = Math.floor(dados.byteLength / POR_ESTRELA), v = new DataView(dados), pos = new Float32Array(n * 3), cor = new Uint8Array(n * 4);
     for (let k = 0; k < n; k++) {
       const aqui = k * POR_ESTRELA;
@@ -89,11 +90,13 @@ export function criarCeuReal(cena) {
     estrelas.visible = true;
   }).catch((erro) => console.warn('[céu] as estrelas não chegaram:', erro?.message || erro));
 
+  let apagado = false;
   return {
+    apagar(sim) { apagado = sim; }, // num mundo (./mundos), o céu é outro
     virar(angulo) { grupo.rotation.y = angulo; }, // em volta do eixo dos planetas, para um plano escuro ter a Via Láctea atrás
     // forca: 1 na viagem, 0 na exploração
     atualizar(camera, forca, altura) {
-      grupo.visible = forca > 0.01;
+      grupo.visible = forca > 0.01 && !apagado;
       grupo.position.copy(camera.position); // o céu não tem fundo: nunca se chega perto dele
       uForca.value = forca; uPonto.value = Math.max(altura / 1080, 0.7);
     }

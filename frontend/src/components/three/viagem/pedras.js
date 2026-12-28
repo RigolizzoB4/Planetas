@@ -2,6 +2,7 @@
 // projetado por três lados (tools/blender/mapas_nasa.py, "rocha").
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils';
+import { arquivo } from '../../../lib/arquivo';
 
 const CIMA = new THREE.Vector3(0, 1, 0), QUANTAS = 170, FORMAS = 3;
 const acaso = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -51,11 +52,11 @@ export function criarPedras() {
     grupo.add(m);
     return m;
   });
-  const pronta = new THREE.TextureLoader().loadAsync(`${process.env.PUBLIC_URL || ''}/textures/alta/rocha.webp`)
+  const carregar = () => new THREE.TextureLoader().loadAsync(arquivo('/textures/alta/rocha.webp'))
     .then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; textura.value = t; })
     .catch((erro) => console.warn('[viagem] a textura das pedras não carregou:', erro?.message || erro));
   return {
-    grupo, pronta, textura,
+    grupo, carregar, textura,
     // Espalha as pedras num tubo em volta do trecho, deixando livre o meio, por onde a nave passa, o caminho da câmera (olhos)
     // e a frente do planeta: ali elas pareceriam coladas nele
     espalhar(de, ate, olhos, { centro, raio }) {
