@@ -1,55 +1,40 @@
 import React from 'react';
-import { useSolarSystemStore } from '../../store/solarSystemStore';
+import { ChevronRight } from 'lucide-react';
+import { nomeNaB4 } from '../../lib/rotulos';
 import { corposDoGate } from '../../lib/esteira';
-import { cn } from '../../lib/utils';
 
-// Painel da esteira de crédito, no alto da lista: um botão por etapa (G0 a G14). A etapa escolhida mostra
-// o seu texto e deixa na lista só os corpos que entram nela. Sem esteira nos dados, o painel não aparece.
-export default function Esteira() {
-  const { esteira, gateAtivo, setGateAtivo, objects } = useSolarSystemStore();
-  if (!esteira.length) return null;
-
-  const etapa = esteira.find((gate) => gate.id === gateAtivo);
-  const quantos = etapa ? corposDoGate(objects, etapa.id).length : 0;
-
+// Uma etapa da operação ou uma área de apoio: o nome grande e o código miúdo. Aberta, conta o que acontece ali e, na lista
+// (com `irPara`), leva aos planetas, luas e satélites onde ela fica.
+export function Etapa({ etapa, objects = [], irPara, aberta }) {
   return (
-    <section data-testid="esteira" aria-label="Esteira de crédito">
-      <h2 className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: '#B4B4B4' }}>
-        Esteira de crédito
-      </h2>
-      <div className="flex flex-wrap gap-1.5">
-        {esteira.map((gate) => (
-          <button
-            key={gate.id}
-            type="button"
-            data-testid={`gate-${gate.id}`}
-            aria-pressed={gate.id === gateAtivo}
-            title={gate.nome}
-            onClick={() => setGateAtivo(gate.id)}
-            className={cn(
-              'min-h-[40px] min-w-[40px] px-2.5 rounded-md border text-xs font-mono transition-colors',
-              gate.id === gateAtivo
-                ? 'bg-[#F3AE3E]/20 border-[#F3AE3E]/60 text-[#F3AE3E]'
-                : 'border-border/40 text-[#B4B4B4] hover:bg-white/5'
-            )}
-          >
-            {gate.rotulo}
-          </button>
-        ))}
-      </div>
-
-      {etapa && (
-        <div data-testid="gate-ativo" className="mt-3 p-3 rounded-lg border border-[#F3AE3E]/30 bg-[#F3AE3E]/5">
-          <p className="text-sm font-medium" style={{ color: '#EDEDEA' }}>{etapa.rotulo} · {etapa.nome}</p>
-          <p className="text-xs" style={{ color: '#B4B4B4' }}>{etapa.area}</p>
-          <p className="mt-2 text-xs leading-relaxed" style={{ color: '#D1D5DB' }}>{etapa.texto}</p>
-          <p className="mt-2 text-xs" style={{ color: '#B4B4B4' }}>
-            {quantos > 0
-              ? `${quantos} ${quantos === 1 ? 'corpo entra' : 'corpos entram'} nesta etapa: na lista abaixo.`
-              : 'Esta etapa não tem planeta próprio no mapa.'}
-          </p>
+    <details open={aberta} data-testid={`gate-${etapa.id}`} className="group border-t border-border/40 first:border-t-0">
+      <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-3 rounded-md py-2 text-sm hover:text-[#F3AE3E] group-open:text-[#F3AE3E] [&::-webkit-details-marker]:hidden">
+        <span className="flex-1">{etapa.apoio ? etapa.rotulo : etapa.nome}</span>
+        {!etapa.apoio && <small className="text-xs tabular-nums text-muted-foreground">{etapa.rotulo}</small>}
+        <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
+      </summary>
+      <p className="pb-2 text-sm leading-relaxed text-foreground/80">{etapa.texto}</p>
+      {irPara && (
+        <div className="flex flex-wrap gap-2 pb-3">
+          {corposDoGate(objects, etapa.id).map((corpo) => (
+            <button key={corpo.id} type="button" onClick={() => irPara(corpo)} className="min-h-[40px] rounded-md bg-[#F3AE3E]/10 px-2.5 py-1 text-left text-xs text-[#F3AE3E] hover:bg-[#F3AE3E]/20">{nomeNaB4(corpo)}</button>
+          ))}
         </div>
       )}
-    </section>
+    </details>
   );
+}
+
+// As quinze etapas e as áreas de apoio, fechadas no alto da lista. Sem esteira nos dados, nada aparece
+export default function Esteira({ esteira, objects, irPara }) {
+  const daOperacao = esteira.filter(({ apoio }) => !apoio), deApoio = esteira.filter(({ apoio }) => apoio);
+  return [[`As ${daOperacao.length} etapas da operação`, daOperacao], ['Áreas de apoio', deApoio]].filter(([, etapas]) => etapas.length > 0).map(([titulo, etapas]) => (
+    <details key={titulo} data-testid="esteira" className="group/lista rounded-md bg-muted/40 px-3">
+      <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between text-sm font-medium hover:text-[#F3AE3E] [&::-webkit-details-marker]:hidden">
+        <h2 className="font-sans font-medium">{titulo}</h2>
+        <ChevronRight aria-hidden="true" className="h-4 w-4 text-muted-foreground transition-transform group-open/lista:rotate-90" />
+      </summary>
+      {etapas.map((etapa) => <Etapa key={etapa.id} etapa={etapa} objects={objects} irPara={irPara} />)}
+    </details>
+  ));
 }

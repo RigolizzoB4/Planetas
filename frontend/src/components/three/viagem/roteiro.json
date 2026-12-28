@@ -1,127 +1,86 @@
 {
- "comoEditar": "Mudou um texto de fala? Rode tools/viagem/gerar_audio.sh: ele grava a narração de novo e atualiza os tempos em tempos.json. Fala que começa com travessão é de outra pessoa, pelo telefone. Um capítulo mal dito sai diferente com outro número em semente (sem ele, é 7). A legenda mostra uma frase por vez. Em itens, cada linha acende na tela do painel quando a Dora diz a palavra indicada: [texto, número da fala, palavra]; um quarto campo deixa a caixa por marcar, para o que só acontece se for preciso. A fábrica da história é um exemplo, não um cliente.",
+ "comoEditar": "Mudou um texto de fala? Rode tools/viagem/gerar_audio.sh: ele grava a narração de novo e atualiza os tempos em tempos.json. Fala que começa com travessão é de outra pessoa, pelo telefone, e quem diz de quem é a voz. A legenda mostra uma frase por vez. entre pede mais silêncio entre as frases de uma fala. refeitas são as falas em que a voz engoliu uma palavra da ponta, gravadas de novo à parte (fala: semente). aula: 1 marca o que é lição, e não história: a história pula esses capítulos, e eles tocam à parte, no episódio do planeta (episodio; os títulos estão em episodios). silencio pede silêncio de verdade, sem trilha, antes de uma fala. quadros são os desenhos que a Dora comenta (ui/Quadro.jsx): cada item acende quando ela diz a palavra indicada em \"em\", na fala \"n\". A fábrica da história é um exemplo, não um cliente.",
  "abertura": {
   "titulo": "A TRAVESSIA",
   "paragrafos": [
    "Uma fábrica vendeu tudo o que produziu.",
-   "O comprador só paga em noventa dias. Os salários vencem na sexta."
+   "Quem comprou só paga em noventa dias. Os salários vencem em quinze."
   ]
  },
  "capitulos": [
   {
    "id": "prologo",
    "corpo": null,
-   "gates": [],
    "area": "Aurora 7",
    "titulo": "A travessia",
    "respiro": 2.4,
    "fim": 1.1,
-   "falas": [
-    "Uma fábrica vendeu tudo o que produziu.",
-    "O comprador só paga em noventa dias. Os salários vencem na sexta.",
-    "Entre uma data e outra, existe um vazio.",
-    "É esse vazio que o Grupo B4 atravessa."
-   ],
    "pausas": [
     0.45,
     1.75,
     0.6
    ],
-   "semente": 3
+   "falas": [
+    "Uma fábrica vendeu tudo o que produziu.",
+    "Quem comprou só paga em noventa dias. Os salários vencem em quinze.",
+    "Entre uma data e outra, existe um vazio.",
+    "É esse vazio que o Grupo B4 atravessa."
+   ]
   },
   {
    "id": "chegada",
    "corpo": null,
-   "gates": [],
    "area": "Aurora 7",
    "titulo": "A carga",
    "respiro": 1.0,
    "fim": 2.9,
-   "falas": [
-    "A carga de hoje é uma luz: uma venda que ainda não virou dinheiro.",
-    "A fábrica não pode esperar."
-   ],
    "pausas": [
-    0.7
+    0.8
+   ],
+   "entre": {
+    "1": 0.75
+   },
+   "falas": [
+    "Levamos três luzes: três vendas que ainda não viraram dinheiro.",
+    "Uma delas era falsa. Outra ia atrasar. E eu não sabia."
    ]
   },
   {
    "id": "cabine",
    "corpo": "Sun",
-   "gates": [],
    "area": "Cabine",
    "titulo": "Boas-vindas a bordo",
    "respiro": 1.6,
    "fim": 1.7,
+   "pausas": [
+    0.4,
+    0.4
+   ],
    "falas": [
     "Boas-vindas a bordo. Eu sou a Dora, a voz da Aurora 7.",
-    "Nossa missão é levar o dinheiro dessa venda à fábrica até sexta."
+    "Quem vende a prazo tem um direito: o de receber no futuro. É o recebível.",
+    "Um fundo paga por ele hoje. Vamos até lá."
    ]
   },
   {
    "id": "fx",
    "corpo": "Sun",
-   "gates": [],
    "area": "FX",
    "titulo": "O centro das operações",
    "respiro": 0.7,
-   "fim": 1.1,
+   "fim": 0.8,
+   "pausas": [],
    "falas": [
-    "À frente, o FX: o sistema por onde passa cada operação.",
-    "Cada parada é uma área do Grupo B4."
-   ],
-   "itens": [
-    [
-     "Comercial",
-     1,
-     "Cada"
-    ],
-    [
-     "Crédito",
-     1,
-     "parada"
-    ],
-    [
-     "Checagem",
-     1,
-     "é uma"
-    ],
-    [
-     "Mesa de Operações",
-     1,
-     "uma"
-    ],
-    [
-     "Monitoramento",
-     1,
-     "área"
-    ],
-    [
-     "Controladoria e RI",
-     1,
-     "do Grupo"
-    ],
-    [
-     "Academia B4",
-     1,
-     "B4"
-    ]
+    "No centro, o FX, o sistema do Grupo B4. Em volta dele, cada parada é uma área da empresa."
    ]
   },
   {
    "id": "comercial",
    "corpo": "Mercury",
-   "gates": [
-    "G0-G1"
-   ],
    "area": "Comercial",
    "titulo": "O primeiro contato",
-   "respiro": 1.4,
-   "fim": 0.6,
-   "falas": [
-    "Em Mercúrio, a operação começa.",
-    "O Comercial visita a fábrica, conhece o negócio e reúne os documentos.",
-    "Faltam três dias."
+   "gates": [
+    "G0-G1"
    ],
    "itens": [
     [
@@ -130,333 +89,4687 @@
      "visita"
     ],
     [
-     "Perfil do negócio",
-     1,
-     "conhece"
-    ],
-    [
-     "Documentos reunidos",
-     1,
-     "reúne"
+     "Três vendas",
+     2,
+     "três"
     ]
    ],
+   "respiro": 0.75,
+   "fim": 0.6,
    "pausas": [
     0.45,
-    3.0
+    0.8
+   ],
+   "falas": [
+    "Mercúrio. Faltam quinze dias.",
+    "O superintendente comercial visita a fábrica. Sem essa visita, nenhuma proposta nova é avaliada.",
+    "A fábrica mostra três vendas. Garante as três."
+   ]
+  },
+  {
+   "id": "equipe",
+   "corpo": "Mercury",
+   "area": "Comercial",
+   "titulo": "Quem é quem no Comercial",
+   "aula": 1,
+   "fundos": [
+    "meia",
+    "mapa",
+    "papeis/d"
+   ],
+   "respiro": 0.4,
+   "fim": 0.7,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "A Diretoria Comercial define o mercado e as taxas. O superintendente cuida de uma região, orienta os gerentes e dá o primeiro sim à proposta.",
+    "O gerente acompanha o cliente, da visita ao pagamento. Cliente ativo recebe visita a cada noventa dias.",
+    "As assistentes fazem tudo andar: cadastram, conferem os documentos, cobram o que falta e avisam de título vencido."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "passos",
+     "titulo": "A equipe do Comercial",
+     "itens": [
+      {
+       "t": "Diretoria",
+       "n": 0,
+       "em": "Diretoria"
+      },
+      {
+       "t": "Superintendência",
+       "n": 0,
+       "em": "superintendente"
+      },
+      {
+       "t": "Gerência",
+       "n": 1,
+       "em": "gerente",
+       "d": "visita a cada 90 dias"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "ferramentas",
+     "titulo": "A tecnologia do Comercial",
+     "itens": [
+      {
+       "t": "FX",
+       "n": 2,
+       "em": "cadastram"
+      },
+      {
+       "t": "Monday.com",
+       "n": 2,
+       "em": "cobram"
+      },
+      {
+       "t": "Power BI",
+       "n": 2,
+       "em": "avisam"
+      }
+     ]
+    }
+   ],
+   "episodio": "Mercury"
+  },
+  {
+   "id": "proposta",
+   "corpo": "Mercury",
+   "area": "Comercial",
+   "titulo": "Prospectivo ou proposta?",
+   "aula": 1,
+   "fundos": [
+    "noturna",
+    "cheio",
+    "borda"
+   ],
+   "respiro": 0.4,
+   "fim": 0.7,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "A fábrica começa como prospectivo: é relacionamento. A proposta é o pedido formal de limite: quanto a B4 aceita ter em aberto com ela.",
+    "O limite é do grupo econômico: as empresas dele dividem o mesmo teto.",
+    "Com documento faltando, a pesquisa nem começa. E toda proposta passa por todos os trâmites, até o Comitê."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "versus",
+     "sinal": "→",
+     "titulo": "Limite: quanto pode ficar em aberto",
+     "itens": [
+      {
+       "t": "Prospectivo",
+       "n": 0,
+       "em": "prospectivo",
+       "d": "relacionamento"
+      },
+      {
+       "t": "Proposta",
+       "n": 0,
+       "em": "proposta",
+       "d": "pede o limite"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "grupo",
+     "titulo": "Três empresas, um teto",
+     "itens": [
+      {
+       "t": "Fábrica",
+       "n": 1,
+       "em": "empresas"
+      },
+      {
+       "t": "Loja",
+       "n": 1,
+       "em": "empresas"
+      },
+      {
+       "t": "Transportadora",
+       "n": 1,
+       "em": "empresas"
+      },
+      {
+       "t": "limite do grupo",
+       "n": 1,
+       "em": "dividem"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "passos",
+     "titulo": "Ninguém pula etapa",
+     "itens": [
+      {
+       "t": "Documentos completos",
+       "n": 2,
+       "em": "documento"
+      },
+      {
+       "t": "Pesquisa",
+       "n": 2,
+       "em": "pesquisa"
+      },
+      {
+       "t": "Crédito",
+       "n": 2,
+       "em": "trâmites"
+      },
+      {
+       "t": "Aprovada em Comitê",
+       "n": 2,
+       "em": "até o",
+       "m": "ok"
+      }
+     ]
+    }
+   ],
+   "episodio": "Mercury"
+  },
+  {
+   "id": "mercado",
+   "corpo": "Moon",
+   "area": "Informação de Mercado",
+   "titulo": "Quem é essa fábrica?",
+   "gates": [
+    "G2"
+   ],
+   "itens": [
+    [
+     "Birô de crédito",
+     2,
+     "birô"
+    ],
+    [
+     "Dois atrasos",
+     2,
+     "dois"
+    ],
+    [
+     "Falta provar",
+     2,
+     "provar"
+    ]
+   ],
+   "respiro": 1.4,
+   "fim": 0.7,
+   "pausas": [
+    0.6,
+    0.9
+   ],
+   "quem": {
+    "1": "fabrica"
+   },
+   "falas": [
+    "Na Lua, a Informação de Mercado pesquisa a fábrica. Aqui, palavra não basta.",
+    "— Nós nunca atrasamos um pagamento.",
+    "O birô de crédito mostra dois atrasos. A nave espera a fábrica provar que pagou."
+   ],
+   "quadros": [
+    {
+     "n": 2,
+     "tipo": "biro",
+     "titulo": "Birô: o histórico de pagamentos",
+     "itens": [
+      {
+       "t": "2 atrasos",
+       "n": 2,
+       "em": "dois"
+      },
+      {
+       "t": "falta a prova",
+       "n": 2,
+       "em": "espera",
+       "m": "alerta"
+      }
+     ]
+    }
    ]
   },
   {
    "id": "credito",
    "corpo": "Moon",
-   "gates": [
-    "G2",
-    "G3",
-    "G3.5",
-    "G4"
-   ],
-   "area": "Crédito",
+   "area": "Crédito e Comitê",
    "titulo": "Dá para confiar?",
-   "respiro": 1.4,
-   "fim": 3.3,
-   "falas": [
-    "Dá para confiar? Pressa pode ser sinal de problema.",
-    "O Crédito pesquisa a fábrica, mede o risco e propõe um limite.",
-    "Quem decide é o comitê.",
-    "Fábrica aprovada. Contrato assinado."
+   "gates": [
+    "G3",
+    "G3.5"
    ],
    "itens": [
     [
-     "Consulta às bases",
-     1,
-     "pesquisa"
-    ],
-    [
-     "Análise de risco",
-     1,
-     "mede"
-    ],
-    [
-     "Proposta de limite",
-     1,
+     "Limite proposto",
+     0,
      "propõe"
     ],
     [
-     "Comitê",
-     2,
-     "comitê"
+     "Comitê: decisão colegiada",
+     1,
+     "Comitê"
     ],
     [
-     "Contrato",
+     "Limite aprovado",
+     2,
+     "aprovou"
+    ],
+    [
+     "Tranche",
      3,
-     "Contrato"
+     "tranche"
     ]
    ],
+   "respiro": 0.8,
+   "fim": 0.8,
    "pausas": [
-    0.45,
-    0.9,
-    2.6
+    0.5,
+    1.6,
+    1.0
+   ],
+   "falas": [
+    "A fábrica provou. O Crédito lê o balanço e propõe o limite.",
+    "Quem decide é o Comitê de Crédito: ninguém decide sozinho.",
+    "A fábrica pediu três milhões. O Comitê aprovou dois.",
+    "Enquanto a entrega não se confirma, só uma parte fica liberada: a tranche. Faltam quatro dias. E ninguém viu a falsa."
+   ],
+   "quadros": [
+    {
+     "n": 2,
+     "tipo": "limite",
+     "titulo": "Limite: quanto pode ficar em aberto",
+     "itens": [
+      {
+       "t": "pedido: R$ 3 milhões",
+       "n": 2,
+       "em": "três milhões"
+      },
+      {
+       "t": "aprovado: R$ 2 milhões",
+       "n": 2,
+       "em": "dois"
+      },
+      {
+       "t": "tranche",
+       "n": 3,
+       "em": "tranche"
+      }
+     ]
+    }
    ]
+  },
+  {
+   "id": "compliance",
+   "corpo": "Moon",
+   "area": "Compliance",
+   "titulo": "De onde vem o dinheiro?",
+   "aula": 1,
+   "fundos": [
+    "longe@Europa+cabine",
+    "capacete"
+   ],
+   "respiro": 0.4,
+   "fim": 0.7,
+   "pausas": [
+    0.4
+   ],
+   "falas": [
+    "A área também consulta o Banco Central, com autorização da empresa, a Justiça, as notícias, os sócios e as listas contra lavagem de dinheiro. No fim, dá um parecer: apto, revisar ou inapto.",
+    "Viu uma transação fora do comum? Fique alerta e avise a B4."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "ferramentas",
+     "titulo": "A tecnologia da pesquisa",
+     "itens": [
+      {
+       "t": "Serasa",
+       "n": 0,
+       "em": "área"
+      },
+      {
+       "t": "SCR",
+       "n": 0,
+       "em": "Banco",
+       "d": "com autorização"
+      },
+      {
+       "t": "AllCheck",
+       "n": 0,
+       "em": "sócios"
+      },
+      {
+       "t": "Assertiva",
+       "n": 0,
+       "em": "listas"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "lista",
+     "titulo": "Prevenção à lavagem de dinheiro",
+     "itens": [
+      {
+       "t": "Estranhou? Avise",
+       "n": 1,
+       "em": "avise",
+       "m": "ok"
+      }
+     ]
+    }
+   ],
+   "episodio": "Moon"
+  },
+  {
+   "id": "comite",
+   "corpo": "Moon",
+   "area": "Comitê de Crédito",
+   "titulo": "Como o Comitê decide",
+   "aula": 1,
+   "fundos": [
+    "relogio/d",
+    "borda/d",
+    "meia",
+    "cheio"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4,
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "O Comitê se reúne às segundas, a partir das dez: o Presidente e mais dois diretores, no mínimo.",
+    "Às quintas, o Comitê de Revisão olha a carteira que já existe, com a Checagem e o Monitoramento.",
+    "A Diretoria Comercial apresenta, o Crédito dá o parecer, com duas assinaturas, e a decisão fica registrada em ata.",
+    "Limite extraordinário, validado pela Presidência, ainda pede o referendo do Comitê."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "agenda",
+     "semanas": 1,
+     "titulo": "A semana do Comitê",
+     "itens": [
+      {
+       "t": "segunda, 10h",
+       "n": 0,
+       "em": "segundas",
+       "dia": 0,
+       "d": "Presidente + 2 diretores"
+      },
+      {
+       "t": "quinta",
+       "n": 1,
+       "em": "quintas",
+       "dia": 3,
+       "d": "revisão da carteira"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "ferramentas",
+     "titulo": "A tecnologia do Crédito",
+     "itens": [
+      {
+       "t": "CreditHub",
+       "n": 2,
+       "em": "Crédito"
+      },
+      {
+       "t": "Excel",
+       "n": 2,
+       "em": "parecer"
+      },
+      {
+       "t": "FX e ata",
+       "n": 2,
+       "em": "registrada"
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "tipo": "lista",
+     "titulo": "A Presidência validou. Basta?",
+     "itens": [
+      {
+       "t": "Falta o Comitê referendar",
+       "n": 3,
+       "em": "referendo",
+       "m": "alerta"
+      }
+     ]
+    }
+   ],
+   "episodio": "Moon"
+  },
+  {
+   "id": "limites",
+   "corpo": "Moon",
+   "area": "Normativo de Crédito",
+   "titulo": "Os números do limite",
+   "aula": 1,
+   "fundos": [
+    "noturna",
+    "longe@Callisto",
+    "relogio/d"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "Para entrar: três anos de empresa e dois milhões de faturamento bruto por mês. A fábrica tem.",
+    "O limite vai até vinte por cento do faturamento médio mensal. A fábrica fatura dez milhões: por isso, dois.",
+    "Cada título vence em até cento e vinte dias. A carteira, em média, em sessenta."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "numeros",
+     "titulo": "Porta de entrada",
+     "itens": [
+      {
+       "t": "3 anos",
+       "n": 0,
+       "em": "três",
+       "d": "de empresa"
+      },
+      {
+       "t": "R$ 2 milhões",
+       "n": 0,
+       "em": "dois",
+       "d": "de faturamento mensal"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "quintos",
+     "titulo": "20% do faturamento",
+     "itens": [
+      {
+       "t": "R$ 5 mi",
+       "n": 1,
+       "em": "vinte",
+       "v": 50
+      },
+      {
+       "t": "R$ 1 mi",
+       "n": 1,
+       "em": "faturamento"
+      },
+      {
+       "t": "R$ 10 mi",
+       "n": 1,
+       "em": "dez",
+       "v": 100
+      },
+      {
+       "t": "R$ 2 mi",
+       "n": 1,
+       "em": "milhões: por"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "barras",
+     "titulo": "Até 120 dias; 60 na média",
+     "itens": [
+      {
+       "t": "cada título",
+       "n": 2,
+       "em": "Cada",
+       "v": 100
+      },
+      {
+       "t": "carteira",
+       "n": 2,
+       "em": "carteira",
+       "v": 50
+      }
+     ]
+    }
+   ],
+   "episodio": "Moon"
+  },
+  {
+   "id": "setores",
+   "corpo": "Moon",
+   "area": "Normativo de Crédito",
+   "titulo": "Quem entra e quem não entra",
+   "aula": 1,
+   "fundos": [
+    "borda",
+    "ceu",
+    "cabine"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "Armas e munições são setor vetado. Posto de gasolina é restrito: opera, com rigor extra. E quem move ação contra o Grupo é cliente impedido.",
+    "Recusada, a proposta só volta após sessenta dias, com nova defesa e documentos atualizados. Noventa dias sem ir ao Comitê? O Diretor Comercial nega.",
+    "Extralimite não existe para quem já estourou o limite, tem título vencido ou apontamento sem justificativa."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "lista",
+     "titulo": "Vetado, restrito, impedido",
+     "itens": [
+      {
+       "t": "Armas",
+       "n": 0,
+       "em": "vetado",
+       "m": "nao"
+      },
+      {
+       "t": "Posto: rigor extra",
+       "n": 0,
+       "em": "restrito",
+       "m": "alerta"
+      },
+      {
+       "t": "Quem nos processa",
+       "n": 0,
+       "em": "é cliente",
+       "m": "nao"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "numeros",
+     "titulo": "Proposta parada",
+     "itens": [
+      {
+       "t": "60 dias",
+       "n": 1,
+       "em": "sessenta",
+       "d": "para tentar de novo"
+      },
+      {
+       "t": "90 dias",
+       "n": 1,
+       "em": "Noventa",
+       "d": "sem Comitê: negada"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "lista",
+     "titulo": "Extralimite negado",
+     "termo": "Apontamento: restrição no nome",
+     "itens": [
+      {
+       "t": "Limite estourado",
+       "n": 2,
+       "em": "já estourou",
+       "m": "nao"
+      },
+      {
+       "t": "Título vencido",
+       "n": 2,
+       "em": "título",
+       "m": "nao"
+      },
+      {
+       "t": "Apontamento pendente",
+       "n": 2,
+       "em": "apontamento",
+       "m": "nao"
+      }
+     ]
+    }
+   ],
+   "episodio": "Moon"
+  },
+  {
+   "id": "alcadas",
+   "corpo": "Moon",
+   "area": "Alçadas",
+   "titulo": "Quem decide o quê",
+   "aula": 1,
+   "fundos": [
+    "meia+chao",
+    "sonda"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4
+   ],
+   "falas": [
+    "Alçada é até onde cada um pode decidir. Até cinco milhões, o Comitê: é o caso da fábrica. Até sete e meio, Comitê e Presidente do Conselho. Acima, o Conselho.",
+    "E o que está fora da política sobe ao Conselho, por menor que seja."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "faixas",
+     "titulo": "R$ 6,5 milhões: faixa alta",
+     "casos": [
+      {
+       "t": "R$ 6,5 mi",
+       "n": 0,
+       "em": "Até sete",
+       "x": 53
+      }
+     ],
+     "itens": [
+      {
+       "t": "R$ 5 mi",
+       "n": 0,
+       "em": "Até cinco",
+       "d": "Comitê"
+      },
+      {
+       "t": "R$ 7,5 mi",
+       "n": 0,
+       "em": "Até sete",
+       "d": "Comitê + Presidente"
+      },
+      {
+       "t": "",
+       "n": 0,
+       "em": "Acima",
+       "d": "Conselho"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "versus",
+     "sinal": "→",
+     "titulo": "Só R$ 400 mil. Quem decide?",
+     "itens": [
+      {
+       "t": "Fora da política",
+       "n": 1,
+       "em": "fora",
+       "m": "alerta"
+      },
+      {
+       "t": "Conselho",
+       "n": 1,
+       "em": "sobe",
+       "m": "ok"
+      }
+     ]
+    }
+   ],
+   "episodio": "Moon"
+  },
+  {
+   "id": "proibido",
+   "corpo": "Moon",
+   "area": "Governança",
+   "titulo": "O que ninguém aprova",
+   "aula": 1,
+   "fundos": [
+    "capacete",
+    "borda",
+    "nota"
+   ],
+   "respiro": 0.4,
+   "fim": 0.5,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "Decidir sozinho, fora da alçada, é falha de governança, mesmo acertando.",
+    "Pela regra da materialidade, risco relevante sobe ao Conselho, mesmo dentro da alçada.",
+    "E ninguém aprova título sem lastro, a prova da venda. Nem crédito por pressão comercial, sem base técnica."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "lista",
+     "titulo": "Acertou sozinho. Tudo bem?",
+     "itens": [
+      {
+       "t": "Falha de governança",
+       "n": 0,
+       "em": "falha",
+       "m": "nao"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "versus",
+     "sinal": "→",
+     "titulo": "Regra da materialidade",
+     "itens": [
+      {
+       "t": "Risco relevante",
+       "n": 1,
+       "em": "risco",
+       "m": "alerta"
+      },
+      {
+       "t": "Conselho",
+       "n": 1,
+       "em": "Conselho",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "lista",
+     "titulo": "Proibição absoluta",
+     "itens": [
+      {
+       "t": "Título sem lastro",
+       "n": 2,
+       "em": "título",
+       "m": "nao"
+      },
+      {
+       "t": "Pressão comercial",
+       "n": 2,
+       "em": "pressão",
+       "m": "nao"
+      }
+     ]
+    }
+   ],
+   "episodio": "Moon"
+  },
+  {
+   "id": "contrato",
+   "corpo": "Titan",
+   "area": "Formalização e Jurídico",
+   "titulo": "A assinatura",
+   "gates": [
+    "G4"
+   ],
+   "itens": [
+    [
+     "Contrato-mãe",
+     0,
+     "contrato-mãe"
+    ],
+    [
+     "Coobrigação",
+     1,
+     "coobrigação"
+    ],
+    [
+     "Conta no custodiante",
+     2,
+     "conta"
+    ]
+   ],
+   "respiro": 1.2,
+   "fim": 1.0,
+   "pausas": [
+    0.6,
+    0.7
+   ],
+   "falas": [
+    "Titã. Faltam três dias. O Jurídico revisa, a Formalização confere quem pode assinar, e a fábrica assina o contrato-mãe, na tela.",
+    "Uma cláusula ela lê duas vezes: no fundo, se o comprador não pagar, a fábrica responde. É a coobrigação.",
+    "E um último portão: sem conta no custodiante, o banco que guarda os títulos, ninguém opera."
+   ],
+   "quadros": [
+    {
+     "n": 1,
+     "tipo": "contrato",
+     "titulo": "Contrato-mãe: rege todas as cessões",
+     "itens": [
+      {
+       "t": "quem vendeu responde",
+       "n": 1,
+       "em": "se o comprador"
+      },
+      {
+       "t": "coobrigação",
+       "n": 1,
+       "em": "É a"
+      },
+      {
+       "t": "assinatura digital",
+       "n": 1,
+       "em": "Uma"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "portoes",
+     "titulo": "Seis portões, um fechado",
+     "itens": [
+      {
+       "t": "Cadastro",
+       "n": 2,
+       "em": "último"
+      },
+      {
+       "t": "Crédito",
+       "n": 2,
+       "em": "último"
+      },
+      {
+       "t": "Comitê",
+       "n": 2,
+       "em": "último"
+      },
+      {
+       "t": "Formalização",
+       "n": 2,
+       "em": "último"
+      },
+      {
+       "t": "Gestora",
+       "n": 2,
+       "em": "último"
+      },
+      {
+       "t": "Custodiante",
+       "n": 2,
+       "em": "sem conta",
+       "d": "falta a conta",
+       "m": "nao"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "regra",
+   "corpo": "Titan",
+   "area": "Código de Ética",
+   "titulo": "A regra de bordo",
+   "aula": 1,
+   "fundos": [
+    "capacete+aneis@Saturn"
+   ],
+   "respiro": 0.4,
+   "fim": 1.0,
+   "pausas": [],
+   "falas": [
+    "Quem assina segue a regra de bordo. Primeiro, a lei. Depois, o Código de Ética. Por fim, os valores da casa. Se um deles proíbe, não se faz."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "passos",
+     "titulo": "Posso fazer isso?",
+     "itens": [
+      {
+       "t": "Lei",
+       "n": 0,
+       "em": "Primeiro"
+      },
+      {
+       "t": "Código",
+       "n": 0,
+       "em": "Depois"
+      },
+      {
+       "t": "Valores",
+       "n": 0,
+       "em": "Por fim"
+      },
+      {
+       "t": "Um “não” basta",
+       "n": 0,
+       "em": "Se um",
+       "m": "nao"
+      }
+     ]
+    }
+   ],
+   "episodio": "Titan"
+  },
+  {
+   "id": "codigo",
+   "corpo": "Titan",
+   "area": "Código de Ética",
+   "titulo": "Para quem vale o Código?",
+   "aula": 1,
+   "fundos": [
+    "rasante@Saturn",
+    "cheio",
+    "cabine"
+   ],
+   "respiro": 0.4,
+   "fim": 0.8,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "O Código vale inteiro, em qualquer cargo, e alcança terceiros, parceiros, clientes e consultores. Não conhecer não desculpa ninguém.",
+    "Quem supervisiona é o Conselho, com revisão pelo menos anual. A de 2026 trouxe o Canal de Ética e a cláusula de governança.",
+    "A missão é potencializar o sucesso financeiro dos clientes, com inovação e transparência. E um dos valores é democratizar a informação."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "lista",
+     "titulo": "O Código vale para todos",
+     "itens": [
+      {
+       "t": "Da equipe ao consultor",
+       "n": 0,
+       "em": "qualquer",
+       "m": "ok"
+      },
+      {
+       "t": "“Eu não sabia”",
+       "n": 0,
+       "em": "Não conhecer",
+       "m": "nao"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "numeros",
+     "titulo": "O Código se renova",
+     "itens": [
+      {
+       "t": "Todo ano",
+       "n": 1,
+       "em": "revisão",
+       "d": "no mínimo"
+      },
+      {
+       "t": "2026",
+       "n": 1,
+       "em": "2026",
+       "d": "Canal de Ética"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "lista",
+     "titulo": "Missão e valores",
+     "itens": [
+      {
+       "t": "Missão: o cliente prosperar",
+       "n": 2,
+       "em": "missão"
+      },
+      {
+       "t": "Valor: informação para todos",
+       "n": 2,
+       "em": "valores"
+      }
+     ]
+    }
+   ],
+   "episodio": "Titan"
+  },
+  {
+   "id": "convivencia",
+   "corpo": "Titan",
+   "area": "Código de Ética",
+   "titulo": "Como se convive aqui",
+   "aula": 1,
+   "fundos": [
+    "aneis@Saturn",
+    "recibo",
+    "chao@Earth"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "O ambiente é inclusivo, livre de discriminação e assédio. Ofensa e arma não entram.",
+    "De fornecedor, ninguém leva vantagem pessoal. A casa prefere quem tem responsabilidade social, em relação recíproca. Com órgão público, nem suborno nem corrupção.",
+    "O lixo é separado, e a energia, usada com responsabilidade."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "lista",
+     "titulo": "Respeito é regra",
+     "itens": [
+      {
+       "t": "Discriminação",
+       "n": 0,
+       "em": "discriminação",
+       "m": "nao"
+      },
+      {
+       "t": "Assédio",
+       "n": 0,
+       "em": "assédio",
+       "m": "nao"
+      },
+      {
+       "t": "Ofensa e arma",
+       "n": 0,
+       "em": "Ofensa",
+       "m": "nao"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "lista",
+     "titulo": "Com quem é de fora",
+     "itens": [
+      {
+       "t": "Vantagem pessoal",
+       "n": 1,
+       "em": "vantagem",
+       "m": "nao"
+      },
+      {
+       "t": "Responsabilidade social",
+       "n": 1,
+       "em": "prefere",
+       "m": "ok"
+      },
+      {
+       "t": "Suborno",
+       "n": 1,
+       "em": "suborno",
+       "m": "nao"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "lista",
+     "titulo": "Com o planeta",
+     "itens": [
+      {
+       "t": "Reciclar",
+       "n": 2,
+       "em": "lixo",
+       "m": "ok"
+      },
+      {
+       "t": "Poupar energia",
+       "n": 2,
+       "em": "energia",
+       "m": "ok"
+      }
+     ]
+    }
+   ],
+   "episodio": "Titan"
+  },
+  {
+   "id": "conflito",
+   "corpo": "Titan",
+   "area": "Código de Ética",
+   "titulo": "Conflito de interesses",
+   "aula": 1,
+   "fundos": [
+    "cheio/d",
+    "capacete/d",
+    "meia/d"
+   ],
+   "respiro": 0.4,
+   "fim": 0.8,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "Tem interesse no caso? Declare antes e não vote nessa matéria. Só nela.",
+    "Usar para si uma informação do comitê é conflito de interesses. Concorrer com a casa, também.",
+    "Na dúvida, conte ao gestor ou ao RH antes de agir."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "passos",
+     "titulo": "Interesse no caso",
+     "itens": [
+      {
+       "t": "Declarar",
+       "n": 0,
+       "em": "Declare",
+       "m": "ok"
+      },
+      {
+       "t": "Não votar",
+       "n": 0,
+       "em": "não vote",
+       "m": "ok"
+      },
+      {
+       "t": "Nas outras, votar",
+       "n": 0,
+       "em": "nessa",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "lista",
+     "titulo": "Conflito de interesses",
+     "itens": [
+      {
+       "t": "Informação em proveito próprio",
+       "n": 1,
+       "em": "Usar",
+       "m": "nao"
+      },
+      {
+       "t": "Negócio concorrente",
+       "n": 1,
+       "em": "Concorrer",
+       "m": "nao"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "lista",
+     "titulo": "Na dúvida, conte antes",
+     "itens": [
+      {
+       "t": "Gestor",
+       "n": 2,
+       "em": "gestor",
+       "m": "ok"
+      },
+      {
+       "t": "RH",
+       "n": 2,
+       "em": "ao RH",
+       "m": "ok"
+      }
+     ]
+    }
+   ],
+   "episodio": "Titan"
+  },
+  {
+   "id": "canal",
+   "corpo": "Titan",
+   "area": "Canal de Ética",
+   "titulo": "E se for aqui dentro?",
+   "aula": 1,
+   "fundos": [
+    "longe@Earth",
+    "cabine",
+    "ceu"
+   ],
+   "respiro": 0.4,
+   "fim": 0.8,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "E se o erro for dentro da casa? Avise a Diretoria na hora, por escrito, ou use o Canal de Ética, com nome ou sem.",
+    "Desvio de superior segue a mesma regra. Contra a Diretoria, quem trata é o Conselho.",
+    "Relato falso, de má-fé, tem consequência. Desvio, também: ação disciplinar, rescisão e até efeito civil e criminal."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "lista",
+     "titulo": "Dois caminhos para contar",
+     "itens": [
+      {
+       "t": "Diretoria, por escrito",
+       "n": 0,
+       "em": "Diretoria",
+       "m": "ok"
+      },
+      {
+       "t": "Canal de Ética, até anônimo",
+       "n": 0,
+       "em": "Canal",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "lista",
+     "titulo": "Chefe também responde",
+     "itens": [
+      {
+       "t": "Superior: mesma regra",
+       "n": 1,
+       "em": "superior",
+       "m": "ok"
+      },
+      {
+       "t": "Diretoria: o Conselho trata",
+       "n": 1,
+       "em": "Diretoria",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "passos",
+     "titulo": "As consequências",
+     "itens": [
+      {
+       "t": "Ação disciplinar",
+       "n": 2,
+       "em": "ação"
+      },
+      {
+       "t": "Rescisão",
+       "n": 2,
+       "em": "rescisão"
+      },
+      {
+       "t": "Civil e criminal",
+       "n": 2,
+       "em": "efeito"
+      }
+     ]
+    }
+   ],
+   "episodio": "Titan"
+  },
+  {
+   "id": "notas",
+   "corpo": "Venus",
+   "area": "Portal do cliente",
+   "titulo": "A venda existe?",
+   "gates": [
+    "G5"
+   ],
+   "itens": [
+    [
+     "XML assinado",
+     1,
+     "XML"
+    ],
+    [
+     "Conferido na SEFAZ",
+     1,
+     "SEFAZ"
+    ]
+   ],
+   "respiro": 1.2,
+   "fim": 0.9,
+   "pausas": [
+    0.5,
+    1.0
+   ],
+   "entre": {
+    "3": 0.95
+   },
+   "falas": [
+    "Vênus. Faltam dois dias. A fábrica emite três notas, e elas entram pelo portal do cliente.",
+    "PDF, qualquer um edita. Vale o XML assinado, conferido na SEFAZ, o fisco.",
+    "As três passam. Até a falsa."
+   ],
+   "quadros": [
+    {
+     "n": 1,
+     "tipo": "versus",
+     "titulo": "O arquivo que vale",
+     "itens": [
+      {
+       "t": "PDF",
+       "n": 1,
+       "em": "PDF",
+       "m": "nao",
+       "d": "editável"
+      },
+      {
+       "t": "XML",
+       "n": 1,
+       "em": "XML",
+       "m": "ok",
+       "d": "assinado"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lastro",
+   "corpo": "Venus",
+   "area": "Checagem de lastro",
+   "titulo": "Por que uma nota certa engana?",
+   "aula": 1,
+   "fundos": [
+    "nota",
+    "cheio",
+    "borda",
+    "ceu",
+    "estrada",
+    "meia",
+    "recibo"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "Lastro é a venda real por trás do título. Exige chave de acesso e XML autorizado, validados: código 100.",
+    "Mas nota verdadeira pode vestir um título frio, de outro valor ou já usado. Confira emitente, número, valor e duplicata.",
+    "Autorizada não quer dizer vendida: a falsa prova. Nota de consignação ou demonstração não é venda, é divergente.",
+    "Nome igual, raiz do CNPJ diferente? É outro devedor.",
+    "Serviço pede contrato, medição e aceite. Mercadoria pede o conhecimento de transporte: sinal de que a carga andou.",
+    "E a melhor prova pública é o comprador confirmar a compra na SEFAZ. Ele tem noventa dias para isso.",
+    "Venda feita e entregue é recebível performado. Se ela ainda vai acontecer, é não performado, e o risco cresce."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "nota",
+     "titulo": "Lastro: chave e XML validados",
+     "itens": [
+      {
+       "t": "Chave: 44 números",
+       "n": 0,
+       "em": "chave",
+       "m": "ok"
+      },
+      {
+       "t": "XML autorizado",
+       "n": 0,
+       "em": "XML",
+       "m": "ok"
+      },
+      {
+       "t": "Código 100",
+       "n": 0,
+       "em": "validados",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "nota",
+     "titulo": "Título frio: cobrança sem venda",
+     "itens": [
+      {
+       "t": "Emitente",
+       "n": 1,
+       "em": "emitente",
+       "m": "ok"
+      },
+      {
+       "t": "Número",
+       "n": 1,
+       "em": "número",
+       "m": "ok"
+      },
+      {
+       "t": "Valor",
+       "n": 1,
+       "em": "valor e",
+       "m": "alerta"
+      },
+      {
+       "t": "Duplicata: a cobrança",
+       "n": 1,
+       "em": "valor e",
+       "m": "alerta"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "nota",
+     "titulo": "Autorizada, mas sem venda",
+     "itens": [
+      {
+       "t": "Autorizada",
+       "n": 2,
+       "em": "Autorizada",
+       "m": "ok"
+      },
+      {
+       "t": "Consignação",
+       "n": 2,
+       "em": "consignação",
+       "m": "alerta"
+      },
+      {
+       "t": "Demonstração",
+       "n": 2,
+       "em": "demonstração",
+       "m": "alerta"
+      },
+      {
+       "t": "Divergente",
+       "n": 2,
+       "em": "não é venda",
+       "m": "nao"
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "tipo": "versus",
+     "sinal": "≠",
+     "titulo": "Raiz: 8 primeiros números do CNPJ",
+     "itens": [
+      {
+       "t": "12.345.678",
+       "n": 3,
+       "em": "Nome",
+       "d": "sacado"
+      },
+      {
+       "t": "98.765.432",
+       "n": 3,
+       "em": "raiz",
+       "d": "outro devedor",
+       "m": "alerta"
+      }
+     ]
+    },
+    {
+     "n": 4,
+     "tipo": "versus",
+     "titulo": "Cada venda, sua prova",
+     "itens": [
+      {
+       "t": "Serviço",
+       "n": 4,
+       "em": "Serviço",
+       "d": "aceite assinado"
+      },
+      {
+       "t": "Mercadoria",
+       "n": 4,
+       "em": "Mercadoria",
+       "d": "CT-e"
+      }
+     ]
+    },
+    {
+     "n": 5,
+     "tipo": "lista",
+     "titulo": "Manifestação do destinatário",
+     "itens": [
+      {
+       "t": "Confirmação do comprador",
+       "n": 5,
+       "em": "comprador",
+       "m": "ok"
+      },
+      {
+       "t": "90 dias de prazo",
+       "n": 5,
+       "em": "Ele tem"
+      }
+     ]
+    },
+    {
+     "n": 6,
+     "tipo": "linha",
+     "titulo": "A entrega muda o risco",
+     "itens": [
+      {
+       "t": "Não performado",
+       "n": 6,
+       "em": "não performado",
+       "m": "alerta"
+      },
+      {
+       "t": "entrega",
+       "n": 6,
+       "em": "entregue"
+      },
+      {
+       "t": "Performado",
+       "n": 6,
+       "em": "performado",
+       "m": "ok"
+      }
+     ]
+    }
+   ],
+   "episodio": "Venus"
+  },
+  {
+   "id": "titulo-unico",
+   "corpo": "Venus",
+   "area": "Checagem de lastro",
+   "titulo": "Um título, um dono",
+   "aula": 1,
+   "fundos": [
+    "cheio/d",
+    "borda/d",
+    "tablet"
+   ],
+   "respiro": 0.4,
+   "fim": 0.9,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "Sem o XML validado, a operação não nasce.",
+    "Vender o mesmo título a dois fundos é dupla cessão. Registrada, a duplicata tem um único dono. Mas a proteção só vale onde há registro.",
+    "E nunca guarde o certificado digital do cliente: quem guarda pode assinar por ele."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "lista",
+     "titulo": "“O XML vai na sexta.” Libera?",
+     "itens": [
+      {
+       "t": "Não libere",
+       "n": 0,
+       "em": "a operação",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "dono",
+     "titulo": "Dupla cessão",
+     "itens": [
+      {
+       "t": "Fundo A",
+       "n": 1,
+       "em": "Vender"
+      },
+      {
+       "t": "Fundo B",
+       "n": 1,
+       "em": "dois fundos"
+      },
+      {
+       "t": "Registro: um dono só",
+       "n": 1,
+       "em": "Registrada"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "lista",
+     "titulo": "Certificado digital é assinatura",
+     "itens": [
+      {
+       "t": "Guardar",
+       "n": 2,
+       "em": "guarde",
+       "m": "nao"
+      },
+      {
+       "t": "Fica com o cliente",
+       "n": 2,
+       "em": "quem guarda",
+       "m": "ok"
+      }
+     ]
+    }
+   ],
+   "episodio": "Venus"
+  },
+  {
+   "id": "numeros-do-sacado",
+   "corpo": "Venus",
+   "area": "Checagem Avançada",
+   "titulo": "Os números do sacado",
+   "aula": 1,
+   "fundos": [
+    "meia",
+    "ceu",
+    "cabine"
+   ],
+   "respiro": 0.4,
+   "fim": 0.5,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "E o comprador, aguenta? No birô, compare o título com a maior fatura paga, o volume mensal e a sugestão de limite. Acima disso, com muitas consultas: alerta.",
+    "No perfil, só relações recentes, nenhuma antiga? Novato, ou papel frio.",
+    "Com dois sinais, a operação para. Três são padrão de fraude, mesmo com o birô limpo."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "barras",
+     "corte": 56,
+     "titulo": "O título cabe?",
+     "itens": [
+      {
+       "t": "maior fatura paga",
+       "n": 0,
+       "em": "maior",
+       "v": 38
+      },
+      {
+       "t": "volume mensal",
+       "n": 0,
+       "em": "volume",
+       "v": 50
+      },
+      {
+       "t": "limite sugerido",
+       "n": 0,
+       "em": "sugestão",
+       "v": 56
+      },
+      {
+       "t": "este título",
+       "n": 0,
+       "em": "Acima",
+       "v": 96
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "colunas",
+     "valores": [
+      9,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "titulo": "Perfil 9·0·0·0·0·0·0",
+     "itens": [
+      {
+       "t": "só relações recentes",
+       "n": 1,
+       "em": "só"
+      },
+      {
+       "t": "sem passado: alerta",
+       "n": 1,
+       "em": "nenhuma",
+       "m": "alerta"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "numeros",
+     "titulo": "Birô limpo não basta",
+     "itens": [
+      {
+       "t": "2 sinais",
+       "n": 2,
+       "em": "dois",
+       "d": "pare"
+      },
+      {
+       "t": "3 sinais",
+       "n": 2,
+       "em": "Três",
+       "d": "padrão de fraude"
+      }
+     ]
+    }
+   ],
+   "episodio": "Venus"
+  },
+  {
+   "id": "fachada",
+   "corpo": "Venus",
+   "area": "Antifraude",
+   "titulo": "Os sinais no cadastro",
+   "aula": 1,
+   "fundos": [
+    "noturna",
+    "borda/d"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4
+   ],
+   "falas": [
+    "Ativa na Receita, inscrição estadual baixada: a empresa não pode vender mercadoria. É sinal forte de fachada.",
+    "E e-mail de um domínio recém-criado pode ser alguém se passando pela empresa. Confirme em fonte pública."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "lista",
+     "titulo": "Existe, mas não pode vender",
+     "itens": [
+      {
+       "t": "Receita: ativa",
+       "n": 0,
+       "em": "Ativa",
+       "m": "ok"
+      },
+      {
+       "t": "Inscrição estadual: baixada",
+       "n": 0,
+       "em": "inscrição",
+       "m": "nao"
+      },
+      {
+       "t": "Fachada",
+       "n": 0,
+       "em": "sinal",
+       "m": "alerta"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "lista",
+     "titulo": "Empresa antiga, domínio novo",
+     "itens": [
+      {
+       "t": "Disfarce possível",
+       "n": 1,
+       "em": "alguém",
+       "m": "alerta"
+      },
+      {
+       "t": "Buscar fonte pública",
+       "n": 1,
+       "em": "Confirme",
+       "m": "ok"
+      }
+     ]
+    }
+   ],
+   "episodio": "Venus"
   },
   {
    "id": "checagem",
    "corpo": "Mars",
+   "area": "Checagem",
+   "titulo": "Quem está do outro lado?",
    "gates": [
     "G5"
    ],
-   "area": "Checagem · Comprador",
-   "titulo": "Quem vai pagar?",
-   "respiro": 2.0,
-   "fim": 0.6,
+   "itens": [
+    [
+     "Ligação recebida",
+     0,
+     "telefone"
+    ],
+    [
+     "Número desconhecido",
+     1,
+     "Financeiro"
+    ],
+    [
+     "Ninguém perguntou",
+     2,
+     "perguntado"
+    ]
+   ],
+   "respiro": 1.6,
+   "fim": 0.9,
+   "pausas": [
+    0.6,
+    3.0
+   ],
+   "quem": {
+    "1": "falso"
+   },
    "falas": [
-    "Atenção. Outra luz, igual à nossa.",
-    "A Checagem confere.",
-    "Essa é de outra empresa, e ninguém comprou. É nota fria: uma venda que nunca existiu.",
-    "A Checagem também avalia quem comprou da fábrica. É ele quem paga, no dia noventa.",
-    "Conferir custou dois dias. Falta um."
+    "Marte. A Checagem confirma duas vendas. Antes da terceira, o telefone toca.",
+    "— Financeiro do comprador. Confirmo a nota, os cem mil e o vencimento.",
+    "Ninguém tinha perguntado pelos cem mil."
+   ],
+   "quadros": [
+    {
+     "n": 1,
+     "depois": 1,
+     "tipo": "pergunta",
+     "titulo": "O que essa voz não devia saber?",
+     "itens": [
+      {
+       "t": "",
+       "n": 1,
+       "em": "vencimento"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "verdade",
+   "corpo": "Mars",
+   "area": "Checagem",
+   "titulo": "A outra voz",
+   "gates": [
+    "G5"
    ],
    "itens": [
     [
-     "Nota fiscal",
+     "Telefone da empresa",
+     0,
+     "telefone"
+    ],
+    [
+     "“Nunca compramos”",
      1,
-     "confere"
+     "nunca"
     ],
     [
-     "Capacidade de pagamento",
-     3,
-     "avalia"
-    ],
-    [
-     "Relação com a fábrica",
-     3,
-     "comprou"
+     "Luz falsa: fora",
+     2,
+     "Falsa"
     ]
    ],
+   "respiro": 0.8,
+   "fim": 1.7,
    "pausas": [
-    2.6,
-    0.9,
-    0.8,
-    3.0
+    1.2,
+    1.1
+   ],
+   "quem": {
+    "1": "empresa"
+   },
+   "entre": {
+    "1": 0.55,
+    "2": 0.6
+   },
+   "falas": [
+    "Quem liga para nós não é fonte. A Checagem acha o telefone da empresa, e liga.",
+    "— Não. Nós nunca compramos dessa fábrica.",
+    "O CNPJ era limpo. Falsa era a pessoa. A fábrica sabia? Tudo trava."
    ]
+  },
+  {
+   "id": "ligacao",
+   "corpo": "Mars",
+   "area": "Checagem Avançada",
+   "titulo": "A ligação que vale",
+   "aula": 1,
+   "fundos": [
+    "capacete/d",
+    "cheio",
+    "recibo",
+    "estrada",
+    "longe",
+    "borda",
+    "sonda"
+   ],
+   "respiro": 0.4,
+   "fim": 0.7,
+   "pausas": [
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "Quem liga para nós não é fonte. Fonte é o número que nós achamos.",
+    "O telefone nunca vem do cedente: quem atende pode ser o comparsa, treinado para confirmar.",
+    "Não sopre a resposta. O comprador dita nota, valor e vencimento, e você compara.",
+    "Se a mercadoria ainda está na transportadora do comprador, é alerta.",
+    "O WhatsApp só complementa. No e-mail, domínio conferido e mensagem nova.",
+    "Resposta em sete minutos, de um domínio quase igual? Não responda. Ligue para o telefone do site oficial.",
+    "E se o contato é desconhecido, ache a empresa por outra fonte e pergunte por ele lá."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "setas",
+     "titulo": "Qual ligação prova?",
+     "itens": [
+      {
+       "t": "Ligaram para nós",
+       "n": 0,
+       "em": "Quem liga",
+       "m": "nao",
+       "d": "confirmaram sem ninguém perguntar"
+      },
+      {
+       "t": "Nós ligamos",
+       "n": 0,
+       "em": "Fonte é",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "lista",
+     "titulo": "De onde vem o número",
+     "itens": [
+      {
+       "t": "Do cedente",
+       "n": 1,
+       "em": "cedente",
+       "m": "nao"
+      },
+      {
+       "t": "Contato já validado",
+       "n": 1,
+       "em": "comparsa",
+       "m": "ok"
+      },
+      {
+       "t": "Fonte pública",
+       "n": 1,
+       "em": "treinado",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "lista",
+     "titulo": "Ele dita, você compara",
+     "itens": [
+      {
+       "t": "Nota",
+       "n": 2,
+       "em": "nota",
+       "m": "ok"
+      },
+      {
+       "t": "Valor",
+       "n": 2,
+       "em": "valor",
+       "m": "ok"
+      },
+      {
+       "t": "Vencimento",
+       "n": 2,
+       "em": "vencimento",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "tipo": "lista",
+     "titulo": "“Está na transportadora deles”",
+     "itens": [
+      {
+       "t": "Ainda não foi entregue",
+       "n": 3,
+       "em": "transportadora",
+       "m": "alerta"
+      }
+     ]
+    },
+    {
+     "n": 4,
+     "tipo": "lista",
+     "titulo": "Por escrito, só complemento",
+     "itens": [
+      {
+       "t": "WhatsApp: depois da ligação",
+       "n": 4,
+       "em": "WhatsApp",
+       "m": "alerta"
+      },
+      {
+       "t": "E-mail: escreva um novo",
+       "n": 4,
+       "em": "domínio",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 5,
+     "tipo": "versus",
+     "sinal": "≠",
+     "titulo": "Quase o mesmo endereço",
+     "itens": [
+      {
+       "t": "empresa-exemplo-sa.com",
+       "n": 5,
+       "em": "domínio",
+       "m": "nao",
+       "d": "7 minutos depois"
+      },
+      {
+       "t": "empresaexemplo.com.br",
+       "n": 5,
+       "em": "Ligue",
+       "m": "ok",
+       "d": "site oficial"
+      }
+     ]
+    },
+    {
+     "n": 6,
+     "tipo": "ferramentas",
+     "titulo": "A tecnologia da Checagem",
+     "itens": [
+      {
+       "t": "AllCheck",
+       "n": 6,
+       "em": "ache"
+      },
+      {
+       "t": "Assertiva",
+       "n": 6,
+       "em": "outra"
+      },
+      {
+       "t": "Portal da SEFAZ",
+       "n": 6,
+       "em": "fonte"
+      },
+      {
+       "t": "FX",
+       "n": 6,
+       "em": "pergunte"
+      }
+     ]
+    }
+   ],
+   "episodio": "Mars"
+  },
+  {
+   "id": "pressao",
+   "corpo": "Mars",
+   "area": "Checagem Avançada",
+   "titulo": "A pressa como arma",
+   "aula": 1,
+   "fundos": [
+    "relogio/d",
+    "capacete",
+    "chao",
+    "meia"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4,
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "A pressão mais comum é a urgência: vence hoje, a folha é amanhã.",
+    "Reconhecer a voz não basta: segundos de áudio já clonam uma.",
+    "Dúvida de fraude não se compensa com taxa: ou se esclarece, ou se recusa.",
+    "E se você só desconfia, sem prova, leve a uma segunda instância. O jeito como a operação chega também é um dado."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "lista",
+     "titulo": "Urgência é a isca",
+     "itens": [
+      {
+       "t": "“Vence hoje”",
+       "n": 0,
+       "em": "vence",
+       "m": "alerta"
+      },
+      {
+       "t": "“Folha amanhã”",
+       "n": 0,
+       "em": "a folha",
+       "m": "alerta"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "voz",
+     "titulo": "Qual das duas é verdadeira?",
+     "itens": [
+      {
+       "t": "a voz dele",
+       "n": 1,
+       "em": "Reconhecer"
+      },
+      {
+       "t": "voz clonada",
+       "n": 1,
+       "em": "segundos"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "lista",
+     "titulo": "Taxa boa não paga dúvida",
+     "itens": [
+      {
+       "t": "Esclarecer ou recusar",
+       "n": 2,
+       "em": "ou se esclarece",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "tipo": "lista",
+     "titulo": "Desconfiança também é dado",
+     "itens": [
+      {
+       "t": "Segunda instância",
+       "n": 3,
+       "em": "leve",
+       "m": "ok"
+      },
+      {
+       "t": "Pressa atípica",
+       "n": 3,
+       "em": "jeito",
+       "m": "alerta"
+      }
+     ]
+    }
+   ],
+   "episodio": "Mars"
+  },
+  {
+   "id": "fraude",
+   "corpo": "Mars",
+   "area": "Checagem",
+   "titulo": "O que a Checagem entrega",
+   "aula": 1,
+   "fundos": [
+    "cabine",
+    "cheio@Phobos"
+   ],
+   "respiro": 0.4,
+   "fim": 0.7,
+   "pausas": [
+    0.4
+   ],
+   "falas": [
+    "Calote se cobra. Na fraude, a venda não existiu, e a perda costuma ser total.",
+    "Por isso a Checagem entra antes da cessão. Ela não decide crédito: entrega o fato."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "versus",
+     "titulo": "Calote não é fraude",
+     "itens": [
+      {
+       "t": "Calote",
+       "n": 0,
+       "em": "Calote",
+       "d": "ainda se cobra"
+      },
+      {
+       "t": "Fraude",
+       "n": 0,
+       "em": "fraude",
+       "m": "nao",
+       "d": "perda total, nada a cobrar"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "linha",
+     "titulo": "A Checagem vem antes",
+     "itens": [
+      {
+       "t": "Análise",
+       "n": 1,
+       "em": "Por isso"
+      },
+      {
+       "t": "Checagem",
+       "n": 1,
+       "em": "Checagem",
+       "m": "ok"
+      },
+      {
+       "t": "Cessão",
+       "n": 1,
+       "em": "cessão"
+      }
+     ]
+    }
+   ],
+   "episodio": "Mars"
+  },
+  {
+   "id": "golpes",
+   "corpo": "Mars",
+   "area": "Antifraude",
+   "titulo": "Os golpes",
+   "aula": 1,
+   "fundos": [
+    "borda",
+    "ceu",
+    "capacete",
+    "estrada",
+    "noturna"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4,
+    0.4,
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "Três meses de vida, capital mínimo, escritório virtual e uma compra enorme: sacado fantasma.",
+    "Sócio em comum com o cedente: partes relacionadas, risco de conluio, e a confirmação perde valor. Com sócios recém-trocados, pior.",
+    "Empresa real, mas o telefone veio do cedente: sacado cooperativo.",
+    "E-mail parecido, entrega fora da sede, transportadora do comprador: falso comprador. Foi esse. Pare e cheque na fonte.",
+    "E o mais comum: o cliente bom que, com o caixa quebrado, antecipa uma venda que não existe. Histórico não dispensa checagem."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "golpe",
+     "titulo": "Sacado fantasma",
+     "itens": [
+      {
+       "t": "3 meses de CNPJ",
+       "n": 0,
+       "em": "Três"
+      },
+      {
+       "t": "capital mínimo",
+       "n": 0,
+       "em": "capital"
+      },
+      {
+       "t": "escritório virtual",
+       "n": 0,
+       "em": "escritório"
+      },
+      {
+       "t": "compra enorme",
+       "n": 0,
+       "em": "compra"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "golpe",
+     "titulo": "Conluio",
+     "itens": [
+      {
+       "t": "sócio em comum",
+       "n": 1,
+       "em": "Sócio"
+      },
+      {
+       "t": "partes relacionadas",
+       "n": 1,
+       "em": "partes"
+      },
+      {
+       "t": "confirmação sem valor",
+       "n": 1,
+       "em": "confirmação"
+      },
+      {
+       "t": "sócios trocados no ano",
+       "n": 1,
+       "em": "recém-trocados"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "golpe",
+     "titulo": "Sacado cooperativo",
+     "itens": [
+      {
+       "t": "empresa real",
+       "n": 2,
+       "em": "Empresa"
+      },
+      {
+       "t": "telefone dado pelo cedente",
+       "n": 2,
+       "em": "telefone"
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "tipo": "golpe",
+     "titulo": "Falso comprador",
+     "itens": [
+      {
+       "t": "e-mail parecido",
+       "n": 3,
+       "em": "parecido"
+      },
+      {
+       "t": "entrega em outro endereço",
+       "n": 3,
+       "em": "entrega"
+      },
+      {
+       "t": "transportadora dele",
+       "n": 3,
+       "em": "transportadora"
+      },
+      {
+       "t": "pare e cheque",
+       "n": 3,
+       "em": "Pare",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 4,
+     "tipo": "golpe",
+     "titulo": "O cliente que vira fraudador",
+     "itens": [
+      {
+       "t": "pontual até ontem",
+       "n": 4,
+       "em": "cliente"
+      },
+      {
+       "t": "caixa quebrado",
+       "n": 4,
+       "em": "caixa"
+      },
+      {
+       "t": "conferir sempre",
+       "n": 4,
+       "em": "Histórico",
+       "m": "ok"
+      }
+     ]
+    }
+   ],
+   "episodio": "Mars"
+  },
+  {
+   "id": "sem-fonte",
+   "corpo": "Mars",
+   "area": "Checagem Avançada",
+   "titulo": "Quando não há outra fonte",
+   "aula": 1,
+   "fundos": [
+    "cheio/d",
+    "meia/d"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4
+   ],
+   "falas": [
+    "Só há o telefone do cedente, e confirmaram tudo? Registre: sem confirmação independente. É alerta, e sobe.",
+    "Confirmação falsa é pior que nenhuma: com o carimbo, ninguém mais olha."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "telefones",
+     "titulo": "Quatro confirmações. Quantas valem?",
+     "itens": [
+      {
+       "t": "2 por fonte própria",
+       "n": 0,
+       "em": "Registre",
+       "m": "ok"
+      },
+      {
+       "t": "2 pelo cedente: alerta",
+       "n": 0,
+       "em": "sem confirmação",
+       "m": "alerta"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "lista",
+     "titulo": "O carimbo desliga a atenção",
+     "itens": [
+      {
+       "t": "“Confirmado” sem prova",
+       "n": 1,
+       "em": "pior",
+       "m": "nao"
+      }
+     ]
+    }
+   ],
+   "episodio": "Mars"
+  },
+  {
+   "id": "registro-checagem",
+   "corpo": "Mars",
+   "area": "Checagem Avançada",
+   "titulo": "O que fica registrado",
+   "aula": 1,
+   "fundos": [
+    "papeis/d",
+    "borda",
+    "mesa",
+    "longe",
+    "cabine"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4,
+    0.4,
+    1.04895,
+    0.4
+   ],
+   "falas": [
+    "Ao Comercial, diga: vou registrar como alerta e subir para a Mesa.",
+    "Não devolva a suspeita a ele: isso avisa o fraudador, e suspeita não se negocia.",
+    "Registre nome, cargo, hora, número discado e a origem do número.",
+    "Se o sacado reconhece um valor menor, é divergente, e o título não opera.",
+    "E a suspeita em um título trava todos os daquele cedente, até quem tem alçada decidir."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "versus",
+     "sinal": "→",
+     "titulo": "A resposta à pressa",
+     "itens": [
+      {
+       "t": "Alerta",
+       "n": 0,
+       "em": "vou registrar",
+       "m": "alerta"
+      },
+      {
+       "t": "Mesa",
+       "n": 0,
+       "em": "subir",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "lista",
+     "titulo": "Suspeita não volta",
+     "itens": [
+      {
+       "t": "Avisar o fraudador",
+       "n": 1,
+       "em": "avisa",
+       "m": "nao"
+      },
+      {
+       "t": "Negociar a suspeita",
+       "n": 1,
+       "em": "e suspeita não",
+       "m": "nao"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "nota",
+     "cabeca": "REGISTRO",
+     "titulo": "Cinco dados por ligação",
+     "itens": [
+      {
+       "t": "Nome e cargo",
+       "n": 2,
+       "em": "nome",
+       "m": "ok"
+      },
+      {
+       "t": "Hora",
+       "n": 2,
+       "em": "hora",
+       "m": "ok"
+      },
+      {
+       "t": "Número e origem",
+       "n": 2,
+       "em": "número",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "tipo": "versus",
+     "sinal": "≠",
+     "titulo": "Divergente: não opera",
+     "itens": [
+      {
+       "t": "R$ 100 mil",
+       "n": 3,
+       "em": "o sacado",
+       "d": "no título"
+      },
+      {
+       "t": "R$ 80 mil",
+       "n": 3,
+       "em": "valor",
+       "d": "diz o sacado",
+       "m": "alerta"
+      }
+     ]
+    },
+    {
+     "n": 4,
+     "tipo": "lista",
+     "titulo": "Um suspeito trava todos",
+     "itens": [
+      {
+       "t": "Parar os títulos do cedente",
+       "n": 4,
+       "em": "trava",
+       "m": "ok"
+      },
+      {
+       "t": "Esperar a alçada",
+       "n": 4,
+       "em": "até quem",
+       "m": "ok"
+      }
+     ]
+    }
+   ],
+   "episodio": "Mars"
   },
   {
    "id": "mesa",
    "corpo": "Jupiter",
-   "gates": [
-    "G6",
-    "G7",
-    "G8"
-   ],
    "area": "Mesa de Operações",
-   "titulo": "A hora do dinheiro",
-   "respiro": 3.4,
-   "fim": 2.7,
-   "falas": [
-    "Em Júpiter, a Mesa de Operações acerta quanto a fábrica recebe hoje. E leva a venda a um fundo que reúne investidores.",
-    "O Grupo B4 liga a fábrica ao fundo.",
-    "O fundo aprova e compra essa luz.",
-    "Paga menos que a nota, mas paga hoje.",
-    "Isso se chama antecipação de recebíveis.",
-    "Na sexta, o salário sai em dia."
-   ],
-   "pausas": [
-    0.5,
-    0.6,
-    0.5,
-    0.6,
-    3.0
+   "titulo": "Um peso grande demais",
+   "gates": [
+    "G6"
    ],
    "itens": [
     [
-     "Condições da operação",
+     "Mesa de Operações",
      0,
-     "acerta"
+     "Mesa"
     ],
     [
-     "Aprovação da gestora",
+     "Restam duas luzes",
+     1,
+     "duas"
+    ],
+    [
+     "Peso por comprador",
      2,
-     "aprova"
+     "quinze"
+    ]
+   ],
+   "respiro": 3.4,
+   "fim": 0.7,
+   "pausas": [
+    0.6,
+    0.6
+   ],
+   "falas": [
+    "Falta um dia. Em Júpiter trabalha a Mesa de Operações.",
+    "A fábrica mostra os e-mails: foi enganada. As outras duas vendas já estavam confirmadas, e a Diretoria libera.",
+    "A maior pesa: quinze por cento do limite. Sem ela, vai faltar salário."
+   ],
+   "quadros": [
+    {
+     "n": 2,
+     "tipo": "barras",
+     "corte": 50,
+     "titulo": "15% do limite em um comprador",
+     "itens": [
+      {
+       "t": "a maior",
+       "n": 2,
+       "em": "maior",
+       "v": 75
+      },
+      {
+       "t": "a menor",
+       "n": 2,
+       "em": "Sem ela",
+       "v": 25
+      },
+      {
+       "t": "padrão: 10%",
+       "n": 2,
+       "em": "limite"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "preco",
+   "corpo": "Jupiter",
+   "area": "Mesa de Operações",
+   "titulo": "Quanto a fábrica recebe?",
+   "itens": [
+    [
+     "Mesa assina",
+     0,
+     "Mesa"
     ],
     [
-     "Pagamento à vista",
-     3,
-     "paga hoje"
+     "Checagem assina",
+     0,
+     "Checagem"
+    ],
+    [
+     "Deságio",
+     1,
+     "deságio"
     ]
+   ],
+   "respiro": 0.5,
+   "fim": 0.6,
+   "pausas": [
+    0.4
+   ],
+   "falas": [
+    "Mesa e Checagem assinam juntas. As duas luzes passam.",
+    "Sobre o valor da nota, a fábrica paga um custo e fica com o dinheiro hoje. Esse custo é o deságio."
+   ],
+   "quadros": [
+    {
+     "n": 1,
+     "tipo": "desagio",
+     "titulo": "Receber antes tem preço",
+     "itens": [
+      {
+       "t": "valor de face",
+       "n": 1,
+       "em": "valor"
+      },
+      {
+       "t": "pago hoje",
+       "n": 1,
+       "em": "fica com"
+      },
+      {
+       "t": "deságio",
+       "n": 1,
+       "em": "Esse custo"
+      }
+     ]
+    }
    ]
+  },
+  {
+   "id": "fundo",
+   "corpo": "Jupiter",
+   "area": "FIDC",
+   "titulo": "O fundo compra",
+   "gates": [
+    "G7",
+    "G8"
+   ],
+   "itens": [
+    [
+     "Gestora aprova",
+     0,
+     "gestora"
+    ],
+    [
+     "Fundo compra",
+     1,
+     "fundo"
+    ],
+    [
+     "Salário em dia",
+     2,
+     "salário"
+    ]
+   ],
+   "respiro": 0.6,
+   "fim": 2.7,
+   "pausas": [
+    0.8,
+    4.3
+   ],
+   "falas": [
+    "A gestora confere e aprova.",
+    "O fundo compra as duas luzes.",
+    "Dia quinze: o salário sai."
+   ]
+  },
+  {
+   "id": "fidc",
+   "corpo": "Jupiter",
+   "area": "O fundo",
+   "titulo": "O que é um FIDC?",
+   "aula": 1,
+   "fundos": [
+    "cabine",
+    "cheio"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4
+   ],
+   "falas": [
+    "O fundo é um FIDC: ele compra recebíveis, os direitos creditórios, com o dinheiro de cotistas.",
+    "A fábrica cede: é o cedente. O comprador deve pagar no vencimento: é o sacado. E a passagem do direito para o fundo é a cessão."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "elenco",
+     "titulo": "Fundo de Investimento em Direitos Creditórios",
+     "itens": [
+      {
+       "t": "FIDC",
+       "n": 0,
+       "em": "FIDC"
+      },
+      {
+       "t": "Cotistas",
+       "n": 0,
+       "em": "cotistas"
+      },
+      {
+       "t": "Cedente",
+       "n": 1,
+       "em": "cedente"
+      },
+      {
+       "t": "Sacado",
+       "n": 1,
+       "em": "sacado"
+      },
+      {
+       "t": "cessão",
+       "n": 1,
+       "em": "E a passagem"
+      }
+     ]
+    }
+   ],
+   "episodio": "Jupiter"
+  },
+  {
+   "id": "mesa-confere",
+   "corpo": "Jupiter",
+   "area": "Mesa de Operações",
+   "titulo": "A última conferência",
+   "aula": 1,
+   "fundos": [
+    "relogio/d"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [],
+   "falas": [
+    "A Mesa é a última conferência antes do fundo. Ela olha a taxa aprovada, os vencidos e o caixa do dia. As assistentes encaixam cada operação nessa reserva."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "ferramentas",
+     "titulo": "A tecnologia da Mesa",
+     "itens": [
+      {
+       "t": "FX",
+       "n": 0,
+       "em": "taxa"
+      },
+      {
+       "t": "CNAB",
+       "n": 0,
+       "em": "assistentes"
+      }
+     ]
+    }
+   ],
+   "episodio": "Jupiter"
+  },
+  {
+   "id": "risco-espalhado",
+   "corpo": "Jupiter",
+   "area": "Mesa de Operações",
+   "titulo": "Por que espalhar o risco?",
+   "aula": 1,
+   "fundos": [
+    "cheio",
+    "longe@Ganymede"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4
+   ],
+   "falas": [
+    "Peso demais em um comprador é risco de concentração. A defesa é um teto por devedor.",
+    "A maior das nossas luzes vale quinze por cento. Se valesse quarenta, um calote só derrubaria tudo. Por isso, muitos cedentes e muitos sacados."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "rede",
+     "modo": "um",
+     "titulo": "Risco de concentração",
+     "itens": [
+      {
+       "t": "um devedor grande",
+       "n": 0,
+       "em": "Peso"
+      },
+      {
+       "t": "teto por devedor",
+       "n": 0,
+       "em": "teto"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "rede",
+     "modo": "dois",
+     "titulo": "Qual fundo aguenta um calote?",
+     "itens": [
+      {
+       "t": "200 pequenos",
+       "n": 1,
+       "em": "Por isso"
+      },
+      {
+       "t": "40% em um só",
+       "n": 1,
+       "em": "quarenta"
+      },
+      {
+       "t": "multi-cedente, multi-sacado",
+       "n": 1,
+       "em": "muitos cedentes"
+      }
+     ]
+    }
+   ],
+   "episodio": "Jupiter"
+  },
+  {
+   "id": "concentracao",
+   "corpo": "Jupiter",
+   "area": "Normativo de Crédito",
+   "titulo": "Os números da concentração",
+   "aula": 1,
+   "fundos": [
+    "ceu",
+    "cabine"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4
+   ],
+   "falas": [
+    "Por sacado, o padrão é dez por cento do limite. Até vinte, a Mesa e a Checagem dão parecer. Acima, só o Comitê, com pareceres do Comercial e da Checagem.",
+    "A maior luz, com quinze, precisou do parecer das duas. Com vinte e cinco, iria ao Comitê."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "faixas",
+     "titulo": "Quanto cabe em um comprador",
+     "itens": [
+      {
+       "t": "10%",
+       "n": 0,
+       "em": "dez",
+       "d": "padrão"
+      },
+      {
+       "t": "20%",
+       "n": 0,
+       "em": "Até vinte",
+       "d": "parecer conjunto registrado"
+      },
+      {
+       "t": "",
+       "n": 0,
+       "em": "Acima",
+       "d": "Comitê"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "faixas",
+     "titulo": "Limite de R$ 1 milhão",
+     "casos": [
+      {
+       "t": "R$ 180 mil",
+       "n": 1,
+       "em": "quinze",
+       "x": 58
+      },
+      {
+       "t": "R$ 250 mil",
+       "n": 1,
+       "em": "vinte e cinco",
+       "x": 80
+      }
+     ],
+     "itens": [
+      {
+       "t": "10%",
+       "n": 1,
+       "em": "A maior",
+       "d": "padrão"
+      },
+      {
+       "t": "20%",
+       "n": 1,
+       "em": "A maior",
+       "d": "parecer conjunto"
+      },
+      {
+       "t": "",
+       "n": 1,
+       "em": "A maior",
+       "d": "Comitê"
+      }
+     ]
+    }
+   ],
+   "episodio": "Jupiter"
+  },
+  {
+   "id": "cotas",
+   "corpo": "Jupiter",
+   "area": "O fundo por dentro",
+   "titulo": "Quem perde primeiro?",
+   "aula": 1,
+   "fundos": [
+    "borda",
+    "meia",
+    "noturna"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "E se alguém não pagar, quem perde? O ativo do fundo é a carteira de recebíveis. O passivo são as cotas.",
+    "Quem perde primeiro é a cota subordinada: ela é o colchão. A sênior só sente quando ele acaba.",
+    "Por isso, o cedente costuma ficar com ela: se azedar, é o primeiro a perder."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "versus",
+     "sinal": "=",
+     "titulo": "Os dois lados do fundo",
+     "itens": [
+      {
+       "t": "Ativo",
+       "n": 0,
+       "em": "ativo",
+       "d": "recebíveis"
+      },
+      {
+       "t": "Passivo",
+       "n": 0,
+       "em": "O passivo",
+       "d": "cotas"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "camadas",
+     "titulo": "A subordinada perde primeiro",
+     "itens": [
+      {
+       "t": "Sênior: intacta",
+       "n": 1,
+       "em": "A sênior"
+      },
+      {
+       "t": "20 de colchão",
+       "n": 1,
+       "em": "subordinada"
+      },
+      {
+       "t": "perda de 12",
+       "n": 1,
+       "em": "ela é"
+      },
+      {
+       "t": "sobram 8",
+       "n": 1,
+       "em": "A sênior"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "camadas",
+     "fim": 1,
+     "titulo": "O cedente fica embaixo",
+     "itens": [
+      {
+       "t": "Sênior",
+       "n": 2,
+       "em": "Por isso"
+      },
+      {
+       "t": "Subordinada: do cedente",
+       "n": 2,
+       "em": "cedente"
+      },
+      {
+       "t": "interesse alinhado",
+       "n": 2,
+       "em": "se azedar"
+      }
+     ]
+    }
+   ],
+   "episodio": "Jupiter"
+  },
+  {
+   "id": "papeis",
+   "corpo": "Jupiter",
+   "area": "O fundo por dentro",
+   "titulo": "Quem cuida do dinheiro?",
+   "aula": 1,
+   "fundos": [
+    "longe@Callisto",
+    "mesa",
+    "chao"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "Quem cuida do dinheiro são três, separados de propósito: a gestora compra e confere, o custodiante guarda, a administradora responde. É para que nenhum consiga desviar o fundo sozinho.",
+    "A administradora divide essa responsabilidade com a gestora: cuida dos registros, faz cumprir as regras e presta contas.",
+    "Essa separação distingue o FIDC da factoring. Ele é um fundo regulado pela CVM, com cotistas e custódia."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "triangulo",
+     "titulo": "Três guardiões",
+     "itens": [
+      {
+       "t": "Gestora",
+       "n": 0,
+       "em": "gestora",
+       "d": "confere o lastro"
+      },
+      {
+       "t": "Custodiante",
+       "n": 0,
+       "em": "custodiante",
+       "d": "guarda e controla"
+      },
+      {
+       "t": "Administradora",
+       "n": 0,
+       "em": "administradora",
+       "d": "informa a CVM"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "lista",
+     "titulo": "O trabalho da administradora",
+     "itens": [
+      {
+       "t": "Registros",
+       "n": 1,
+       "em": "registros",
+       "m": "ok"
+      },
+      {
+       "t": "Regras",
+       "n": 1,
+       "em": "regras",
+       "m": "ok"
+      },
+      {
+       "t": "Contas",
+       "n": 1,
+       "em": "e presta",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "versus",
+     "titulo": "Não é factoring",
+     "termo": "CVM: fiscal do mercado",
+     "itens": [
+      {
+       "t": "Factoring",
+       "n": 2,
+       "em": "factoring",
+       "d": "dinheiro próprio"
+      },
+      {
+       "t": "FIDC",
+       "n": 2,
+       "em": "fundo regulado",
+       "d": "dinheiro de cotistas",
+       "m": "ok"
+      }
+     ]
+    }
+   ],
+   "episodio": "Jupiter"
+  },
+  {
+   "id": "pagamento",
+   "corpo": "Jupiter",
+   "area": "Financeiro",
+   "titulo": "Quem paga e quem emite?",
+   "aula": 1,
+   "fundos": [
+    "noturna",
+    "meia"
+   ],
+   "respiro": 0.4,
+   "fim": 0.7,
+   "pausas": [
+    0.14249
+   ],
+   "falas": [
+    "Nos fundos, quem libera o pagamento à fábrica é a gestora. Na securitizadora, quem paga é o Financeiro da B4. E só em conta do CNPJ da própria fábrica.",
+    "O Financeiro tem dois papéis. O Faturamento emite as notas da B4. A Tesouraria paga, recebe e confere o banco, centavo a centavo."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "versus",
+     "titulo": "Quem paga",
+     "termo": "Securitizadora: transforma recebíveis em títulos",
+     "itens": [
+      {
+       "t": "Fundo",
+       "n": 0,
+       "em": "fundos",
+       "d": "gestora"
+      },
+      {
+       "t": "Securitizadora",
+       "n": 0,
+       "em": "securitizadora",
+       "d": "Financeiro"
+      },
+      {
+       "t": "Conta da fábrica",
+       "n": 0,
+       "em": "só em conta",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "versus",
+     "titulo": "Os dois papéis do Financeiro",
+     "itens": [
+      {
+       "t": "Faturamento",
+       "n": 1,
+       "em": "Faturamento",
+       "d": "notas da B4"
+      },
+      {
+       "t": "Tesouraria",
+       "n": 1,
+       "em": "Tesouraria",
+       "d": "TED, Pix, extrato"
+      }
+     ]
+    }
+   ],
+   "episodio": "Jupiter"
+  },
+  {
+   "id": "cvm",
+   "corpo": "Jupiter",
+   "area": "O fundo por dentro",
+   "titulo": "Quem faz as regras?",
+   "aula": 1,
+   "fundos": [
+    "longe@Europa",
+    "ceu",
+    "capacete"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "Tudo isso tem regra: a Resolução 175 da CVM, no Anexo Normativo Dois. Ela abriu a cota sênior ao público, com condições, e deixou o crédito não padronizado só para o investidor profissional.",
+    "E o fundo não compra crédito de quem presta serviço a ele, salvo exceção no regulamento.",
+    "Em uma frase: cotistas financiam, em camadas de risco, a compra de recebíveis pulverizados. E o Grupo B4 traz as operações, analisa e monitora."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "lista",
+     "titulo": "Resolução CVM 175, Anexo II",
+     "itens": [
+      {
+       "t": "Varejo: só cota sênior",
+       "n": 0,
+       "em": "abriu",
+       "m": "ok"
+      },
+      {
+       "t": "FIDC-NP: a categoria acabou",
+       "n": 0,
+       "em": "deixou"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "lista",
+     "titulo": "Partes relacionadas: vedado",
+     "itens": [
+      {
+       "t": "Comprar da própria gestora",
+       "n": 1,
+       "em": "crédito",
+       "m": "nao"
+      },
+      {
+       "t": "Exceção: no regulamento",
+       "n": 1,
+       "em": "salvo",
+       "m": "alerta"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "passos",
+     "titulo": "O fundo, resumido",
+     "itens": [
+      {
+       "t": "Cotistas",
+       "n": 2,
+       "em": "cotistas",
+       "d": "dinheiro em camadas"
+      },
+      {
+       "t": "Recebíveis",
+       "n": 2,
+       "em": "recebíveis",
+       "d": "pulverizados"
+      },
+      {
+       "t": "Grupo B4",
+       "n": 2,
+       "em": "Grupo",
+       "d": "origina, analisa, monitora"
+      }
+     ]
+    }
+   ],
+   "episodio": "Jupiter"
   },
   {
    "id": "entrega",
    "corpo": "Saturn",
+   "area": "Checagem · Entrega",
+   "titulo": "Chegou tudo certo?",
    "gates": [
     "G9"
    ],
-   "area": "Checagem · Entrega",
-   "titulo": "Chegou tudo certo?",
-   "respiro": 1.0,
-   "fim": 3.6,
-   "falas": [
-    "Agora, quem espera é o fundo. O risco é o comprador não pagar.",
-    "A mercadoria chegou, e a Checagem liga para ele. Tudo certo?",
-    "— Tudo certo. Dia noventa, eu pago ao fundo."
-   ],
    "itens": [
     [
-     "Ligação ao comprador",
-     1,
+     "Dia de ligar",
+     0,
      "liga"
     ],
     [
      "Entrega confirmada",
-     2,
-     "Tudo"
+     3,
+     "Chegou"
+    ],
+    [
+     "Ligação gravada",
+     4,
+     "gravada"
     ]
    ],
+   "respiro": 1.0,
+   "fim": 1.3,
    "pausas": [
-    0.5,
-    0.55
+    0.6,
+    0.8,
+    1.0,
+    0.6
+   ],
+   "quem": {
+    "1": "comprador",
+    "3": "comprador"
+   },
+   "falas": [
+    "Agora, quem espera é o fundo. Em Saturno, a Checagem liga para o maior comprador.",
+    "— Aqui não chegou nada.",
+    "Uma greve parou o caminhão. A Checagem liga de novo.",
+    "— Chegou. Nota quatro mil e doze, trezentos mil, para o dia noventa.",
+    "Ele ditou, a Checagem comparou. A ligação fica gravada, com o canhoto assinado: o recibo da entrega."
+   ],
+   "quadros": [
+    {
+     "n": 4,
+     "tipo": "compara",
+     "titulo": "A entrega confirmada",
+     "itens": [
+      {
+       "t": "nota 4012",
+       "n": 4,
+       "em": "ditou"
+      },
+      {
+       "t": "R$ 300 mil",
+       "n": 4,
+       "em": "Checagem"
+      },
+      {
+       "t": "dia 90",
+       "n": 4,
+       "em": "comparou"
+      },
+      {
+       "t": "gravada",
+       "n": 4,
+       "em": "gravada"
+      }
+     ]
+    }
    ]
   },
   {
    "id": "monitoramento",
    "corpo": "Uranus",
-   "gates": [
-    "G10",
-    "G11",
-    "G12"
-   ],
    "area": "Monitoramento",
    "titulo": "Sempre de vigia",
-   "respiro": 1.4,
-   "fim": 0.8,
-   "falas": [
-    "São noventa dias de espera.",
-    "E alguém precisa ficar de vigia.",
-    "O Monitoramento acompanha todas as luzes.",
-    "Dia noventa.",
-    "Uma delas não foi paga.",
-    "É a nossa.",
-    "A Cobrança liga.",
-    "— Atrasei. Amanhã eu pago.",
-    "Se ele não pagar, entra a Recuperação."
+   "gates": [
+    "G10"
    ],
    "itens": [
     [
-     "Carteira acompanhada",
-     2,
-     "acompanha"
+     "Sino ligado",
+     1,
+     "Sino"
     ],
     [
-     "Alerta de atraso",
-     4,
-     "Uma"
+     "Atraso",
+     1,
+     "atrasa"
+    ]
+   ],
+   "respiro": 1.4,
+   "fim": 0.6,
+   "pausas": [
+    0.6
+   ],
+   "falas": [
+    "Uma das luzes vai atrasar. E alguém precisa ficar de vigia.",
+    "Em Urano, o Monitoramento ouve o Sino: ele toca sozinho quando algo atrasa."
+   ]
+  },
+  {
+   "id": "atraso",
+   "corpo": "Uranus",
+   "area": "Monitoramento",
+   "titulo": "Dia noventa",
+   "gates": [
+    "G10"
+   ],
+   "itens": [
+    [
+     "Luz menor: paga",
+     1,
+     "paga"
+    ],
+    [
+     "Luz maior: atrasou",
+     3,
+     "Falta"
+    ]
+   ],
+   "respiro": 1.2,
+   "fim": 1.6,
+   "pausas": [
+    1.6,
+    1.8,
+    1.0
+   ],
+   "falas": [
+    "Dia noventa: o vencimento.",
+    "Uma luz é paga.",
+    "O Sino toca.",
+    "Falta a maior."
+   ]
+  },
+  {
+   "id": "contabilidade",
+   "corpo": "Uranus",
+   "area": "Contabilidade e RI",
+   "titulo": "Quem faz as contas?",
+   "aula": 1,
+   "fundos": [
+    "aneis+cabine",
+    "rasante+mapa"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4
+   ],
+   "falas": [
+    "Enquanto o dinheiro não volta, a Contabilidade separa uma reserva para perdas, a PDD. Quanto maior o risco e o atraso, maior a reserva. Pela política da casa, ela chega a cem por cento.",
+    "A Controladoria mede perdas, concentração e subordinação. A área de FIDC prepara os dados que a administradora envia à CVM. E Relações com Investidores atende os cotistas e presta contas, todo mês."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "colunas",
+     "valores": [
+      0.5,
+      2,
+      10,
+      100
+     ],
+     "termo": "política da casa",
+     "titulo": "PDD: quanto se reserva",
+     "itens": [
+      {
+       "t": "0,5%",
+       "n": 0,
+       "em": "reserva"
+      },
+      {
+       "t": "2%",
+       "n": 0,
+       "em": "maior o risco"
+      },
+      {
+       "t": "10%",
+       "n": 0,
+       "em": "atraso"
+      },
+      {
+       "t": "até 100%",
+       "n": 0,
+       "em": "ela chega"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "ferramentas",
+     "titulo": "A tecnologia da Controladoria",
+     "itens": [
+      {
+       "t": "Power BI",
+       "n": 1,
+       "em": "Controladoria"
+      },
+      {
+       "t": "FX",
+       "n": 1,
+       "em": "dados"
+      },
+      {
+       "t": "Programa contábil",
+       "n": 1,
+       "em": "atende"
+      }
+     ]
+    }
+   ],
+   "episodio": "Uranus"
+  },
+  {
+   "id": "vigia",
+   "corpo": "Uranus",
+   "area": "Monitoramento",
+   "titulo": "O que ainda pode mudar?",
+   "aula": 1,
+   "fundos": [
+    "nota",
+    "borda",
+    "cheio"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "Lastro se valida no nascimento e se vigia até o vencimento. Nota cancelada depois da compra pede ação imediata.",
+    "Comprador que registra desconhecimento na SEFAZ nega a compra ao fisco: alerta máximo.",
+    "Mesma raiz de CNPJ, um devedor só: as exposições somam. Mesmos donos e endereço, também."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "linha",
+     "titulo": "A nota conferida ainda muda",
+     "itens": [
+      {
+       "t": "Compra",
+       "n": 0,
+       "em": "nascimento",
+       "m": "ok"
+      },
+      {
+       "t": "Nota cancelada",
+       "n": 0,
+       "em": "Nota",
+       "m": "nao"
+      },
+      {
+       "t": "Vencimento",
+       "n": 0,
+       "em": "vencimento"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "nota",
+     "titulo": "Desconhecimento da operação",
+     "itens": [
+      {
+       "t": "Compra negada",
+       "n": 1,
+       "em": "nega",
+       "m": "nao"
+      },
+      {
+       "t": "Alerta máximo",
+       "n": 1,
+       "em": "fisco",
+       "m": "alerta"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "versus",
+     "sinal": "+",
+     "titulo": "Dois CNPJs, um devedor",
+     "itens": [
+      {
+       "t": "12.345.678/0001",
+       "n": 2,
+       "em": "Mesma"
+      },
+      {
+       "t": "12.345.678/0042",
+       "n": 2,
+       "em": "raiz"
+      },
+      {
+       "t": "Grupo de fato",
+       "n": 2,
+       "em": "Mesmos",
+       "d": "soma também"
+      }
+     ]
+    }
+   ],
+   "episodio": "Uranus"
+  },
+  {
+   "id": "padroes",
+   "corpo": "Uranus",
+   "area": "Monitoramento",
+   "titulo": "Os desenhos da fraude",
+   "aula": 1,
+   "fundos": [
+    "ceu",
+    "longe"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4
+   ],
+   "falas": [
+    "Títulos crescendo antes de o primeiro ser pago: é a escada.",
+    "Sacados novos em série, valores logo abaixo da alçada: pulverização falsa. Pare e investigue."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "escada",
+     "titulo": "Que desenho é este?",
+     "itens": [
+      {
+       "t": "ainda não pago",
+       "n": 0,
+       "em": "antes"
+      },
+      {
+       "t": "escada",
+       "n": 0,
+       "em": "pago"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "fatias",
+     "titulo": "Fatiado para escapar",
+     "itens": [
+      {
+       "t": "alçada",
+       "n": 1,
+       "em": "logo"
+      },
+      {
+       "t": "pulverização falsa",
+       "n": 1,
+       "em": "pulverização"
+      },
+      {
+       "t": "pare e investigue",
+       "n": 1,
+       "em": "Pare",
+       "m": "ok"
+      }
+     ]
+    }
+   ],
+   "episodio": "Uranus"
+  },
+  {
+   "id": "volume",
+   "corpo": "Uranus",
+   "area": "Checagem Avançada",
+   "titulo": "Quando o volume dobra",
+   "aula": 1,
+   "fundos": [
+    "cabine"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [],
+   "falas": [
+    "O volume dobrou, com sacados em série? Suspeita de fraude: pare tudo do cedente e cheque de novo."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "lista",
+     "titulo": "Dobrou de repente",
+     "itens": [
+      {
+       "t": "Suspeita de fraude",
+       "n": 0,
+       "em": "Suspeita",
+       "m": "alerta"
+      },
+      {
+       "t": "Parar tudo",
+       "n": 0,
+       "em": "pare",
+       "m": "ok"
+      },
+      {
+       "t": "Rechecar",
+       "n": 0,
+       "em": "cheque",
+       "m": "ok"
+      }
+     ]
+    }
+   ],
+   "episodio": "Uranus"
+  },
+  {
+   "id": "regua",
+   "corpo": "Uranus",
+   "area": "Cobrança e Recuperação",
+   "titulo": "E se o atraso crescer?",
+   "aula": 1,
+   "fundos": [
+    "relogio/d",
+    "meia@Neptune"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4
+   ],
+   "falas": [
+    "E se atrasar? A Cobrança tem uma régua: um lembrete antes do vencimento, conversa até quinze dias, acordo até trinta.",
+    "Até sessenta, entra o Jurídico. Depois, a Recuperação de Crédito leva à execução. O protesto sai antes, no prazo da lei."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "regua",
+     "titulo": "Atrasou: cobrança ou coobrigação",
+     "itens": [
+      {
+       "t": "lembrete",
+       "n": 0,
+       "em": "lembrete",
+       "dia": -3
+      },
+      {
+       "t": "conversa",
+       "n": 0,
+       "em": "conversa",
+       "dia": 15
+      },
+      {
+       "t": "acordo",
+       "n": 0,
+       "em": "acordo",
+       "dia": 30
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "regua",
+     "titulo": "Passou de 30 dias",
+     "itens": [
+      {
+       "t": "Jurídico",
+       "n": 1,
+       "em": "entra",
+       "dia": 60
+      },
+      {
+       "t": "execução",
+       "n": 1,
+       "em": "execução",
+       "dia": 90,
+       "d": "na Justiça"
+      },
+      {
+       "t": "protesto",
+       "n": 1,
+       "em": "protesto",
+       "dia": 30,
+       "d": "em cartório"
+      }
+     ]
+    }
+   ],
+   "episodio": "Uranus"
+  },
+  {
+   "id": "risco-cedente",
+   "corpo": "Uranus",
+   "area": "Cobrança e Recuperação",
+   "titulo": "O risco do cedente",
+   "aula": 1,
+   "fundos": [
+    "noturna"
+   ],
+   "respiro": 0.4,
+   "fim": 0.7,
+   "pausas": [],
+   "falas": [
+    "E o cedente que origina mal e não honra a coobrigação? É o risco do cedente."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "lista",
+     "titulo": "Risco do cedente",
+     "itens": [
+      {
+       "t": "Originar mal",
+       "n": 0,
+       "em": "origina",
+       "m": "nao"
+      },
+      {
+       "t": "Fugir da coobrigação",
+       "n": 0,
+       "em": "não honra",
+       "m": "nao"
+      }
+     ]
+    }
+   ],
+   "episodio": "Uranus"
+  },
+  {
+   "id": "cobranca",
+   "corpo": "Neptune",
+   "area": "Cobrança e Recuperação",
+   "titulo": "E se ele não pagar?",
+   "gates": [
+    "G11",
+    "G12"
+   ],
+   "itens": [
+    [
+     "Risco vermelho",
+     0,
+     "vermelha"
     ],
     [
      "Cobrança",
-     6,
-     "Cobrança"
+     1,
+     "A Cobrança"
     ],
     [
-     "Recuperação",
-     8,
-     "Recuperação",
-     "se precisar"
+     "Provas reunidas",
+     3,
+     "prova"
+    ],
+    [
+     "“Eu pago”",
+     5,
+     "pago"
     ]
    ],
+   "respiro": 3.0,
+   "fim": 0.8,
    "pausas": [
     0.6,
-    0.45,
-    0.7,
-    2.0,
     1.2,
-    2.4,
-    1.0,
-    0.5
-   ]
+    0.7,
+    0.7,
+    0.6
+   ],
+   "quem": {
+    "2": "comprador",
+    "4": "gravacao",
+    "5": "comprador"
+   },
+   "falas": [
+    "Netuno. A maior ficou vermelha.",
+    "Ou a Cobrança resolve, ou a fábrica responde. A Cobrança liga.",
+    "— Pagar? Eu nem recebi essa mercadoria.",
+    "Mas cada parada guardou uma prova: o contrato, o XML, o canhoto assinado. E a voz dele, gravada.",
+    "— Chegou. Nota quatro mil e doze.",
+    "— Está bem. Eu pago."
+   ],
+   "silencio": {
+    "5": 2.2
+   }
   },
   {
    "id": "ri",
    "corpo": "Pluto",
+   "area": "Controladoria e RI",
+   "titulo": "A conta fecha?",
    "gates": [
     "G13",
     "G14"
    ],
-   "area": "Controladoria e RI",
-   "titulo": "A conta fecha?",
+   "itens": [
+    [
+     "Pagamento cheio",
+     1,
+     "cheio"
+    ],
+    [
+     "Extrato",
+     3,
+     "lança"
+    ],
+    [
+     "Relatório",
+     3,
+     "relatório"
+    ]
+   ],
    "respiro": 0.9,
-   "fim": 1.5,
+   "fim": 0.7,
+   "pausas": [
+    0.7,
+    3.0,
+    1.6
+   ],
    "falas": [
     "Dia noventa e dois.",
     "O comprador paga o valor cheio, direto para o fundo.",
     "Virou dinheiro.",
-    "A diferença cobre custos e perdas. O que sobra é dos investidores.",
-    "A Controladoria confere os números, e a Relação com Investidores atende a cada um."
-   ],
-   "itens": [
-    [
-     "Contabilidade",
-     3,
-     "diferença"
-    ],
-    [
-     "Controladoria",
-     4,
-     "Controladoria"
-    ],
-    [
-     "Quem investe",
-     4,
-     "atende"
-    ]
-   ],
-   "pausas": [
-    0.7,
-    3.0,
-    1.4,
-    0.6
+    "Em Plutão, a Contabilidade lança, a Controladoria mede, e quem investe recebe o relatório."
    ]
   },
   {
    "id": "academia",
    "corpo": "Earth",
-   "gates": [],
    "area": "Academia B4",
    "titulo": "Quem prepara a tripulação",
    "respiro": 1.1,
-   "fim": 2.0,
+   "fim": 0.7,
+   "pausas": [],
    "falas": [
-    "Quem prepara a tripulação é a Academia B4. Sete cursos, um em cada satélite."
+    "De volta à Terra, a empresa inteira sustenta a viagem: Governança, Financeiro, Jurídico, RH, Tecnologia e Marketing. E a Academia B4 prepara a tripulação."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "mapa",
+     "titulo": "Todas as áreas",
+     "itens": [
+      {
+       "t": "Comercial",
+       "n": 0,
+       "em": "De volta"
+      },
+      {
+       "t": "Crédito",
+       "n": 0,
+       "em": "volta"
+      },
+      {
+       "t": "Jurídico",
+       "n": 0,
+       "em": "à Terra"
+      },
+      {
+       "t": "Lastro",
+       "n": 0,
+       "em": "Terra"
+      },
+      {
+       "t": "Checagem",
+       "n": 0,
+       "em": "a empresa"
+      },
+      {
+       "t": "Mesa",
+       "n": 0,
+       "em": "empresa"
+      },
+      {
+       "t": "Entrega",
+       "n": 0,
+       "em": "inteira"
+      },
+      {
+       "t": "Monitoramento",
+       "n": 0,
+       "em": "sustenta"
+      },
+      {
+       "t": "Cobrança",
+       "n": 0,
+       "em": "a viagem"
+      },
+      {
+       "t": "Controladoria",
+       "n": 0,
+       "em": "viagem"
+      },
+      {
+       "t": "Academia",
+       "n": 0,
+       "em": "Academia"
+      }
+     ]
+    }
    ]
+  },
+  {
+   "id": "governanca",
+   "corpo": "Earth",
+   "area": "Governança",
+   "titulo": "Quem decide o quê na casa?",
+   "aula": 1,
+   "fundos": [
+    "capacete",
+    "papeis/d"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4
+   ],
+   "falas": [
+    "Quem vigia a própria casa? A governança. Acionistas, Conselho, Comitês, CEO e Diretores: o tamanho da decisão escolhe quem decide.",
+    "Cada decisão deixa rastro. Política escrita, ata numerada e registro no sistema."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "passos",
+     "titulo": "A escada das decisões",
+     "itens": [
+      {
+       "t": "Acionistas",
+       "n": 0,
+       "em": "Acionistas"
+      },
+      {
+       "t": "Conselho",
+       "n": 0,
+       "em": "Conselho"
+      },
+      {
+       "t": "Comitês",
+       "n": 0,
+       "em": "Comitês"
+      },
+      {
+       "t": "CEO",
+       "n": 0,
+       "em": "CEO"
+      },
+      {
+       "t": "Diretores",
+       "n": 0,
+       "em": "Diretores"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "lista",
+     "titulo": "Os rastros da decisão",
+     "itens": [
+      {
+       "t": "Política",
+       "n": 1,
+       "em": "Política",
+       "m": "ok"
+      },
+      {
+       "t": "Ata",
+       "n": 1,
+       "em": "ata",
+       "m": "ok"
+      },
+      {
+       "t": "Registro",
+       "n": 1,
+       "em": "registro",
+       "m": "ok"
+      }
+     ]
+    }
+   ],
+   "episodio": "Earth"
+  },
+  {
+   "id": "conselho",
+   "corpo": "Earth",
+   "area": "Conselho",
+   "titulo": "Quem olha a casa inteira?",
+   "aula": 1,
+   "fundos": [
+    "cheio/d",
+    "ceu",
+    "borda/d"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "Quem olha a casa inteira é o Conselho Consultivo Deliberativo: supervisiona a estratégia e delibera o que é relevante.",
+    "Transparência é mostrar o que interessa às partes. E o sigilo do conselheiro continua depois do mandato.",
+    "Quem descumpre a política pode ser advertido, ter os poderes revistos e ser desligado."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "lista",
+     "titulo": "Conselho Consultivo Deliberativo",
+     "itens": [
+      {
+       "t": "Estratégia",
+       "n": 0,
+       "em": "supervisiona",
+       "m": "ok"
+      },
+      {
+       "t": "Matérias relevantes",
+       "n": 0,
+       "em": "delibera",
+       "m": "ok"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "versus",
+     "titulo": "Mostrar e guardar",
+     "itens": [
+      {
+       "t": "Transparência",
+       "n": 1,
+       "em": "Transparência",
+       "d": "para as partes"
+      },
+      {
+       "t": "Sigilo",
+       "n": 1,
+       "em": "sigilo",
+       "d": "sem prazo"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "passos",
+     "titulo": "Para quem descumpre",
+     "itens": [
+      {
+       "t": "Advertência",
+       "n": 2,
+       "em": "advertido"
+      },
+      {
+       "t": "Poderes revistos",
+       "n": 2,
+       "em": "poderes"
+      },
+      {
+       "t": "Desligamento",
+       "n": 2,
+       "em": "e ser"
+      }
+     ]
+    }
+   ],
+   "episodio": "Earth"
+  },
+  {
+   "id": "conselho-rito",
+   "corpo": "Earth",
+   "area": "Conselho",
+   "titulo": "Como o Conselho funciona",
+   "aula": 1,
+   "fundos": [
+    "meia",
+    "longe@Moon",
+    "tablet",
+    "capacete"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4,
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "O mandato é de um ano, renovável pelos Acionistas.",
+    "A reunião é mensal, na última quarta-feira. A pauta sai três dias úteis antes.",
+    "Regimento, novos membros e fusões pedem dois terços. No empate, o voto de qualidade é do Presidente.",
+    "O CEO vota em estratégia, pessoas e contratos. Em crédito e risco, a abstenção é permanente, sem precisar declarar."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "numeros",
+     "titulo": "O mandato",
+     "itens": [
+      {
+       "t": "1 ano",
+       "n": 0,
+       "em": "um ano",
+       "d": "renovável"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "agenda",
+     "semanas": 5,
+     "titulo": "A agenda do Conselho",
+     "itens": [
+      {
+       "t": "última quarta",
+       "n": 1,
+       "em": "última",
+       "dia": 22
+      },
+      {
+       "t": "pauta",
+       "n": 1,
+       "em": "pauta",
+       "dia": 19,
+       "d": "3 dias úteis antes"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "numeros",
+     "titulo": "O peso do voto",
+     "itens": [
+      {
+       "t": "2/3",
+       "n": 2,
+       "em": "Regimento",
+       "d": "Regimento, membros, fusões"
+      },
+      {
+       "t": "Empate",
+       "n": 2,
+       "em": "empate",
+       "d": "Presidente decide"
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "tipo": "versus",
+     "titulo": "O voto do CEO",
+     "itens": [
+      {
+       "t": "Vota",
+       "n": 3,
+       "em": "vota",
+       "m": "ok",
+       "d": "estratégia, pessoas, contratos"
+      },
+      {
+       "t": "Não vota",
+       "n": 3,
+       "em": "crédito",
+       "m": "alerta",
+       "d": "crédito e risco"
+      }
+     ]
+    }
+   ],
+   "episodio": "Earth"
+  },
+  {
+   "id": "conselho-alcadas",
+   "corpo": "Earth",
+   "area": "Conselho",
+   "titulo": "Dinheiro, contratos e pessoas",
+   "aula": 1,
+   "fundos": [
+    "borda",
+    "mesa",
+    "cheio",
+    "papeis/d"
+   ],
+   "respiro": 0.4,
+   "fim": 0.8,
+   "pausas": [
+    0.4,
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "Investimento até dois milhões, o CEO aprova. Até cinco, o Conselho. Acima, os Acionistas.",
+    "Contrato de um a três anos vai ao Conselho. Com empresa de sócio, também: é parte relacionada.",
+    "Cargo tático, quem aprova é o CEO. Desligar alguém do Crédito pede o Conselho: é área de controle.",
+    "E todo mês o CEO presta contas, em sete blocos fixos."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "faixas",
+     "titulo": "Quem aprova o investimento",
+     "casos": [
+      {
+       "t": "R$ 3,5 mi",
+       "n": 0,
+       "em": "Até cinco",
+       "x": 50
+      }
+     ],
+     "itens": [
+      {
+       "t": "R$ 2 mi",
+       "n": 0,
+       "em": "dois",
+       "d": "CEO"
+      },
+      {
+       "t": "R$ 5 mi",
+       "n": 0,
+       "em": "Até cinco",
+       "d": "Conselho"
+      },
+      {
+       "t": "",
+       "n": 0,
+       "em": "Acima",
+       "d": "Acionistas"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "lista",
+     "titulo": "Contratos no Conselho",
+     "itens": [
+      {
+       "t": "1 a 3 anos",
+       "n": 1,
+       "em": "um"
+      },
+      {
+       "t": "Empresa de sócio",
+       "n": 1,
+       "em": "empresa",
+       "m": "alerta"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "versus",
+     "titulo": "Quem decide sobre pessoas",
+     "itens": [
+      {
+       "t": "Contratar tático",
+       "n": 2,
+       "em": "tático",
+       "d": "CEO"
+      },
+      {
+       "t": "Desligar no Crédito",
+       "n": 2,
+       "em": "Desligar",
+       "d": "Conselho"
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "tipo": "numeros",
+     "titulo": "O relatório do CEO",
+     "itens": [
+      {
+       "t": "7 blocos",
+       "n": 3,
+       "em": "em sete",
+       "d": "todo mês"
+      }
+     ]
+    }
+   ],
+   "episodio": "Earth"
+  },
+  {
+   "id": "apoio",
+   "corpo": "Earth",
+   "area": "RH, TI e Marketing",
+   "titulo": "Quem sustenta a casa?",
+   "aula": 1,
+   "fundos": [
+    "longe",
+    "mapa",
+    "sonda"
+   ],
+   "respiro": 0.4,
+   "fim": 0.6,
+   "pausas": [
+    0.4,
+    0.4
+   ],
+   "falas": [
+    "O RH escolhe, recebe e desenvolve as pessoas. O Departamento Pessoal cuida da folha, dos benefícios e das férias.",
+    "A Tecnologia mantém os sistemas no ar, com cópia de segurança diária. E cada um vê só o que a função pede.",
+    "O Marketing cuida da marca e da comunicação. A Secretaria, a Copa e a Logística fazem a casa funcionar."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "versus",
+     "titulo": "Quem cuida da equipe",
+     "itens": [
+      {
+       "t": "RH",
+       "n": 0,
+       "em": "RH",
+       "d": "escolhe e desenvolve"
+      },
+      {
+       "t": "Departamento Pessoal",
+       "n": 0,
+       "em": "Departamento",
+       "d": "folha e férias"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "tipo": "ferramentas",
+     "titulo": "A tecnologia da casa",
+     "itens": [
+      {
+       "t": "FX",
+       "n": 1,
+       "em": "sistemas"
+      },
+      {
+       "t": "Microsoft Teams",
+       "n": 1,
+       "em": "cópia"
+      },
+      {
+       "t": "SharePoint",
+       "n": 1,
+       "em": "diária"
+      },
+      {
+       "t": "Power Automate",
+       "n": 1,
+       "em": "cada um"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tipo": "lista",
+     "titulo": "Quem faz a casa andar",
+     "itens": [
+      {
+       "t": "Marketing",
+       "n": 2,
+       "em": "Marketing"
+      },
+      {
+       "t": "Secretaria",
+       "n": 2,
+       "em": "Secretaria"
+      },
+      {
+       "t": "Copa",
+       "n": 2,
+       "em": "Copa"
+      },
+      {
+       "t": "Logística",
+       "n": 2,
+       "em": "Logística"
+      }
+     ]
+    }
+   ],
+   "episodio": "Earth"
+  },
+  {
+   "id": "areas",
+   "corpo": "Earth",
+   "area": "Grupo B4",
+   "titulo": "A empresa inteira",
+   "aula": 1,
+   "fundos": [
+    "canto",
+    "canto@Moon"
+   ],
+   "respiro": 0.4,
+   "fim": 0.64,
+   "pausas": [
+    0.4
+   ],
+   "falas": [
+    "É a empresa inteira em uma travessia. O Comercial traz o cliente. Crédito e Risco pesquisam, analisam, conferem e vigiam.",
+    "Finanças e Operações liberam, pagam e registram. Estratégias e Relações com Investidores formalizam e cuidam do fundo. E a Governança dá o rumo."
+   ],
+   "quadros": [
+    {
+     "n": 0,
+     "tipo": "mapa",
+     "titulo": "Todas as áreas",
+     "itens": [
+      {
+       "t": "Comercial",
+       "n": 0,
+       "em": "Comercial"
+      },
+      {
+       "t": "Crédito",
+       "n": 0,
+       "em": "Crédito"
+      },
+      {
+       "t": "Jurídico",
+       "n": 1,
+       "em": "formalizam"
+      },
+      {
+       "t": "Lastro",
+       "n": 0,
+       "em": "conferem"
+      },
+      {
+       "t": "Checagem",
+       "n": 0,
+       "em": "conferem"
+      },
+      {
+       "t": "Mesa",
+       "n": 1,
+       "em": "liberam"
+      },
+      {
+       "t": "Entrega",
+       "n": 0,
+       "em": "conferem"
+      },
+      {
+       "t": "Monitoramento",
+       "n": 0,
+       "em": "vigiam"
+      },
+      {
+       "t": "Cobrança",
+       "n": 1,
+       "em": "pagam"
+      },
+      {
+       "t": "Controladoria",
+       "n": 1,
+       "em": "registram"
+      },
+      {
+       "t": "Governança",
+       "n": 1,
+       "em": "Governança"
+      }
+     ]
+    }
+   ],
+   "episodio": "Earth"
   },
   {
    "id": "registro",
    "corpo": null,
-   "gates": [],
    "area": "Aurora 7",
    "titulo": "Travessia feita",
    "respiro": 0.8,
    "fim": 1.7,
-   "falas": [
-    "Salário pago, fundo pago, travessia feita.",
-    "Há mais de vinte e cinco anos, o Grupo B4 faz essa travessia."
-   ],
    "pausas": [
     0.9
+   ],
+   "entre": {
+    "0": 0.5
+   },
+   "falas": [
+    "Uma luz foi paga no dia. A maior, dois dias depois. A falsa, barrada a tempo.",
+    "Há mais de dez anos, o Grupo B4 faz essa travessia."
    ]
   },
   {
    "id": "livre",
    "corpo": null,
-   "gates": [],
    "area": "Aurora 7",
    "titulo": "Agora o comando é seu",
    "respiro": 1.2,
-   "fim": 3.6,
+   "fim": 5.0,
+   "pausas": [],
+   "entre": {
+    "0": 0.6
+   },
    "falas": [
-    "Outra luz acaba de chegar. Agora, o comando é seu.",
-    "Por qual parada você começa?"
-   ],
-   "pausas": [
-    0.9
+    "A fábrica manda outra luz. É verdadeira? Agora, quem confere é você."
    ]
   }
- ]
+ ],
+ "episodios": {
+  "Mercury": "Quem é quem no Comercial",
+  "Moon": "Quem decide o crédito",
+  "Titan": "O Código de Ética",
+  "Venus": "A nota e o lastro",
+  "Mars": "A ligação e os golpes",
+  "Jupiter": "O fundo por dentro",
+  "Uranus": "Vigiar e cobrar",
+  "Earth": "Governança e a casa"
+ }
 }

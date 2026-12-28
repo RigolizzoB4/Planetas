@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 // require (e não import) porque é ele que respeita o NODE_PATH: o Playwright não entra no package.json
-const { chromium } = createRequire(import.meta.url)('playwright');
+const exigir = createRequire(import.meta.url), { chromium } = (() => { try { return exigir('playwright'); } catch { return exigir('playwright-core'); } })();
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.join(AQUI, '..');
@@ -17,7 +17,15 @@ export const DADOS = ler('public/dados/corpos.json');
 const roteiro = ler('src/components/three/viagem/roteiro.json');
 const tempos = ler('src/components/three/viagem/tempos.json');
 export const TOTAL = tempos.total;
-export const CAPITULOS = roteiro.capitulos.map((c, i) => ({ ...c, inicio: tempos.capitulos[i].inicio, fala: tempos.capitulos[i].falas.map((f, n) => ({ ...f, texto: c.falas[n] })) }));
+export const CAPITULOS = roteiro.capitulos.map((c, i) => ({ ...c, inicio: tempos.capitulos[i].inicio, fim: tempos.capitulos[i].fim, fala: tempos.capitulos[i].falas.map((f, n) => ({ ...f, texto: c.falas[n] })) }));
+export const PARADAS = CAPITULOS.filter((c, n) => c.corpo && c.corpo !== CAPITULOS[n - 1]?.corpo); // onde a nave para: uma por corpo
+// O que toca de uma vez, como em capitulos.js: a história, sem as lições, ou a lição de um planeta. Trechos [começo, fim] da linha do tempo
+const trechosDe = (quais) => quais.map(({ inicio, fim }) => [inicio, fim]);
+export const HISTORIA = trechosDe(CAPITULOS.filter((c) => !c.aula));
+export const LICOES = Object.fromEntries([...new Set(PARADAS.map((c) => c.corpo))].map((id) => [id, trechosDe(CAPITULOS.filter((c) => c.aula && c.episodio === id))]).filter(([, t]) => t.length));
+export const noPrograma = (trechos, t) => trechos.reduce((soma, [de, ate]) => soma + Math.min(Math.max(t - de, 0), ate - de), 0);
+export const duracao = (trechos) => noPrograma(trechos, Infinity);
+export const OFERECE = CAPITULOS.at(-1).fala.at(-1).frases.at(-1).t - 0.2; // quando a tela do fim entra (OFERECE, em planos.js)
 
 // ---------- verificador ----------
 export const placar = { passou: 0, falhas: [], notas: [] };
@@ -45,7 +53,9 @@ export async function servidor() {
 }
 
 // ---------- navegador ----------
-export const abrirNavegador = ({ semWebGL = false } = {}) => chromium.launch({
+// CHROME=1: o Chrome instalado e a placa de vídeo da máquina, como em tools/viagem/filmar.mjs
+const DA_MAQUINA = ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--force_high_performance_gpu', '--autoplay-policy=no-user-gesture-required'];
+export const abrirNavegador = ({ semWebGL = false } = {}) => chromium.launch(process.env.CHROME ? { channel: 'chrome', args: semWebGL ? ['--disable-3d-apis'] : DA_MAQUINA } : {
   args: semWebGL ? ['--disable-3d-apis', '--no-sandbox'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--autoplay-policy=no-user-gesture-required']
 });
 
@@ -64,10 +74,14 @@ function preparar() {
     if (detail.isScene && !cena.scene) cena.scene = detail;
     if (detail.isWebGLRenderer) cena.renderer = detail;
   });
+  // As imagens que o site abre com createImageBitmap: dá para saber quais continuam abertas, ocupando a memória do aparelho
+  const abrirImagem = window.createImageBitmap, imagens = [];
+  window.createImageBitmap = async (...a) => { const i = await abrirImagem.apply(window, a); imagens.push(i); return i; };
   const AudioReal = window.Audio, sons = [];
   window.Audio = function Audio(...a) { const s = new AudioReal(...a); sons.push(s); return s; };
   window.__teste = {
     sons, cena,
+    abertas: () => ({ quantas: imagens.length, MB: imagens.reduce((soma, i) => soma + i.width * i.height * 4, 0) / 1048576 }), // fechada, a imagem fica com largura 0
     congelar() { if (preso === null) preso = performance.now(); },
     soltar() { if (preso === null) return; atraso = agoraReal() - preso; preso = null; const f = [...fila]; fila.clear(); f.forEach(([n, g]) => naReal(n, g)); },
     passo(ms) { preso += ms; const f = [...fila.values()]; fila.clear(); f.forEach((g) => g(preso)); },
@@ -80,7 +94,8 @@ function preparar() {
   };
 }
 
-export async function abrirPagina(navegador, { w = 1440, h = 900, celular = false, reduzido = false, semWebGL = false, antes } = {}) {
+// endereco: aqui não há placa de vídeo, e a página escolheria o filme; ?ao-vivo=1 prende o 3D
+export async function abrirPagina(navegador, { w = 1440, h = 900, celular = false, reduzido = false, semWebGL = false, endereco = '?ao-vivo=1', antes } = {}) {
   const ctx = await navegador.newContext({ viewport: { width: w, height: h }, isMobile: celular, hasTouch: celular, deviceScaleFactor: 1, acceptDownloads: true, reducedMotion: reduzido ? 'reduce' : 'no-preference' });
   ctx.setDefaultTimeout(60000);
   const p = await ctx.newPage();
@@ -92,8 +107,8 @@ export async function abrirPagina(navegador, { w = 1440, h = 900, celular = fals
   });
   // O http.server do Python não atende pedido de trecho (Range) e sem isso o navegador não pula para o meio da trilha.
   // Produção atende: a suíte responde pelo arquivo do mesmo jeito.
-  await ctx.route('**/viagem/trilha.m4a*', (rota) => {
-    const tudo = readFileSync(path.join(RAIZ, 'public/viagem/trilha.m4a')), pedido = /bytes=(\d+)-(\d*)/.exec(rota.request().headers().range || '');
+  await ctx.route('**/viagem/trilha*', (rota) => {
+    const tudo = readFileSync(path.join(RAIZ, 'public/viagem', path.basename(new URL(rota.request().url()).pathname))), pedido = /bytes=(\d+)-(\d*)/.exec(rota.request().headers().range || '');
     if (!pedido) return rota.fulfill({ contentType: 'audio/mp4', headers: { 'accept-ranges': 'bytes' }, body: tudo });
     const de = Number(pedido[1]), ate = Math.min(Number(pedido[2] || tudo.length - 1), tudo.length - 1);
     return rota.fulfill({ status: 206, contentType: 'audio/mp4', headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${de}-${ate}/${tudo.length}` }, body: tudo.subarray(de, ate + 1) });
@@ -109,7 +124,7 @@ export async function abrirPagina(navegador, { w = 1440, h = 900, celular = fals
   p.on('requestfailed', (r) => { const motivo = r.failure()?.errorText || ''; if (r.url().startsWith(URL_DO_SITE) && !/ERR_ABORTED/.test(motivo)) p.erros.push(`[falhou ${motivo}] ${r.url()}`); });
   await p.addInitScript(preparar);
   await antes?.(p);
-  await p.goto(URL_DO_SITE, { waitUntil: 'load', timeout: 180000 });
+  await p.goto(new URL(endereco, URL_DO_SITE).href, { waitUntil: 'load', timeout: 180000 });
   if (semWebGL || antes) return p;
   await p.waitForSelector('[data-testid=embarcar-com-som]:not(:disabled)', { timeout: 240000 }); // a nave chegou
   await p.waitForLoadState('networkidle', { timeout: 240000 }); // malhas e texturas
@@ -128,9 +143,10 @@ export async function capturar(p, nome) {
   await p.waitForTimeout(400); // entrada da lateral e da ficha
   await p.screenshot({ path: path.join(FOTOS, `${nome}.jpg`), type: 'jpeg', quality: 82, timeout: 120000 });
 }
-export async function embarcar(p, botao = 'embarcar-sem-som') { await id(p, botao).click(); await id(p, 'viagem-voo').waitFor(); p.t = 0; }
-// Com o relógio congelado o tempo da viagem é a soma dos passos desde o embarque
-export async function irPara(p, alvo) { const falta = (alvo - p.t) * 1000 - 40; if (falta > 0) await passo(p, falta); await passo(p, 20, 2); p.t = alvo; await p.waitForTimeout(80); }
+// trechos: o programa que o botão abre
+export async function embarcar(p, botao = 'embarcar-sem-som', trechos = HISTORIA) { await id(p, botao).click(); await id(p, 'viagem-voo').waitFor(); p.trechos = trechos; [[p.t]] = trechos; }
+// Com o relógio congelado o tempo do programa é a soma dos passos desde o embarque. alvo: um instante da linha do tempo
+export async function irPara(p, alvo) { const falta = (noPrograma(p.trechos, alvo) - noPrograma(p.trechos, p.t)) * 1000 - 40; if (falta > 0) await passo(p, falta); await passo(p, 20, 2); p.t = alvo; await p.waitForTimeout(80); }
 export const itens = (p) => p.$$eval('[data-testid^="sidebar-item-"]', (els) => els.map((e) => e.dataset.testid.slice(13)));
 export const focado = (p) => p.evaluate(() => { const a = document.activeElement; return a === document.body ? 'body' : a.dataset.testid || a.getAttribute('aria-label') || a.textContent.trim().slice(0, 40) || a.tagName; });
 export async function abrirLista(p) { if (!(await id(p, 'sidebar').count())) await id(p, 'sidebar-toggle').click(); await id(p, 'sidebar').waitFor(); }

@@ -6,12 +6,15 @@ import ControlsPanel from './components/ui/ControlsPanel';
 import InfoPopup from './components/ui/InfoPopup';
 import Viagem from './components/ui/Viagem';
 import CinematicIntro from './components/ui/CinematicIntro';
+import Creditos from './components/ui/Creditos';
+import Dica, { NomeApontado } from './components/ui/Dica';
 import { Toaster } from './components/ui/sonner';
 import { useSolarSystemStore } from './store/solarSystemStore';
+import { fazerGesto, GESTO_DA_TECLA } from './lib/gestos';
 
 function App() {
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const { fetchObjects, fetchScene, isLoading, error, sidebarOpen, useOfflineFallback, viagem, sceneReady } = useSolarSystemStore();
+  const { fetchObjects, fetchScene, isLoading, error, sidebarOpen, useOfflineFallback, viagem, sceneReady, sem3D } = useSolarSystemStore();
 
   useEffect(() => {
     fetchObjects();
@@ -32,6 +35,17 @@ function App() {
 
   // Durante o convite e o voo só existe a cena: menus e fichas voltam quando a exploração é liberada
   const soACena = viagem === 'voando' || (viagem === 'convite' && sceneReady);
+
+  // Com o foco na cena, as setas giram, e + e − aproximam e afastam: o mesmo que arrastar e pinçar
+  const aoTeclar = (e) => {
+    const gesto = GESTO_DA_TECLA[e.key];
+    if (!gesto || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    fazerGesto(gesto);
+  };
+  const comTeclado = soACena || sem3D ? {} : {
+    tabIndex: 0, role: 'region', onKeyDown: aoTeclar, 'aria-label': 'Sistema solar em 3D. As setas giram a cena; + aproxima e − afasta.'
+  };
 
   if (error) {
     return (
@@ -61,28 +75,27 @@ function App() {
         </div>
       )}
 
-      {/* A lateral só empurra a cena em tela larga; no celular ela abre por cima */}
-      <main className={`absolute inset-0 ${soACena ? '' : `pt-14 ${sidebarOpen ? 'md:pl-72' : 'pl-0'}`}`} style={{ background: '#000000' }}>
-        <div className="w-full h-full" style={{ background: '#000000' }}>
+      {/* A lateral só empurra a cena em tela larga e alta; no celular, em pé ou deitado, ela abre por cima (ver telaPequena) */}
+      <main className={`absolute inset-0 ${soACena ? '' : `pt-14 ${sidebarOpen ? '[@media(min-width:768px)_and_(min-height:500px)]:pl-72' : ''}`}`} style={{ background: '#000000' }}>
+        <div className="h-full w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#FFE08F]" style={{ background: '#000000' }} {...comTeclado}>
           {!isLoading && <SolarSystemPhotorealistic />}
         </div>
       </main>
 
-      {!soACena && <><Sidebar /><ControlsPanel /><InfoPopup /></>}
+      {!soACena && <><Dica /><NomeApontado /><Sidebar /><ControlsPanel /><InfoPopup /></>}
       <Viagem />
+      <Creditos />
 
       <Toaster position="top-right" toastOptions={{ className: 'glass-panel border-border/50' }} />
 
-      {/* No celular ficam só os créditos das texturas e dos modelos, que a licença pede; o resto não cabe numa linha */}
-      {!soACena && <footer className="fixed bottom-0 left-0 right-0 py-2 text-center text-xs whitespace-nowrap pointer-events-none z-10" style={{ color: '#B4B4B4' }}>
-        <span className="px-3 sm:px-4 py-1 rounded-full backdrop-blur-sm" style={{ background: '#05070BCC' }}>
-          Mapas e modelos:{' '}
-          <a href="https://science.nasa.gov" target="_blank" rel="noopener noreferrer" className="hover:underline pointer-events-auto" style={{ color: '#F3AE3E' }}>NASA</a>
-          {' '}e{' '}
-          <a href="https://www.solarsystemscope.com" target="_blank" rel="noopener noreferrer" className="hover:underline pointer-events-auto" style={{ color: '#F3AE3E' }}>Solar System Scope</a>
-          <span className="hidden sm:inline">{' '}&middot; A NASA não participa deste site nem o endossa &middot; Grupo B4</span>
-        </span>
-      </footer>}
+      {!soACena && (
+        <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-10 flex justify-center whitespace-nowrap text-xs text-muted-foreground">
+          <p className="rounded-t-md bg-[#05070B]/80 px-3">
+            Imagens: NASA e Solar System Scope{' · '}
+            <a href="#creditos" className="pointer-events-auto inline-flex min-h-[32px] items-center text-[#F3AE3E] underline underline-offset-2">Créditos</a>
+          </p>
+        </footer>
+      )}
     </div>
   );
 }

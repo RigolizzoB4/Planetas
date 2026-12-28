@@ -24,7 +24,7 @@
   "scripts": {
     "start": "craco start",
     "start:3001": "cross-env PORT=3001 craco start",
-    "build": "cross-env GENERATE_SOURCEMAP=false craco build",
+    "build": "cross-env REACT_APP_AJUSTE=1 GENERATE_SOURCEMAP=false craco build",
     "test": "craco test"
   },
   "browserslist": {

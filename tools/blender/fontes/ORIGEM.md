@@ -32,6 +32,18 @@ o que o site usa sai em `frontend/public/textures/alta/`. São dados do governo 
 | `terra_julho_8k.jpg` | Blue Marble Next Generation, julho, reduzido para 8192 x 4096 | NASA Earth Observatory, `world.topo.bathy.200407.3x21600x10800.jpg` |
 | `BlackMarble_2016_3km.jpg` e `BlackMarble_2016_B2.jpg` | Luzes da Terra à noite em 2016: o globo e a faixa do Brasil com 500 m por ponto | NASA Earth Observatory, Black Marble 2016 |
 | `starmap_2020_8k.exr` | Deep Star Maps 2020, 8192 x 4096: as estrelas e a Via Láctea | NASA SVS 4851, `starmap_2020_8k.exr` |
+| `Europa_Voyager_GalileoSSI_global_mosaic_500m.tif` | Europa em cinza, 500 m por ponto, fotos da Voyager e da Galileo, 19631 x 9816 | USGS Astrogeology, <https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Europa_Voyager_GalileoSSI_global_mosaic_500m.tif> |
+| `Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif` | Ganimedes em cores, 1435 m por ponto, Voyager e Galileo, 11520 x 5760 | USGS Astrogeology, mesma pasta |
+| `Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif` | Calisto em cinza, 1 km por ponto, Voyager e Galileo, 15138 x 7569 | USGS Astrogeology, mesma pasta |
+| `Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif` | Io em cores, 1 km por ponto, Galileo e Voyager, 11445 x 5723 | USGS Astrogeology, mesma pasta |
+| `Titan_ISS_P19658_Mosaic_Global_4km.tif` | O chão de Titã no infravermelho, câmera ISS da Cassini, 4040 x 2020 | USGS Astrogeology, mesma pasta (NASA PIA19658) |
+| `Uranus - Titania.jpg`, `Uranus - Oberon.jpg` e `Uranus - Miranda.jpg` | As luas de Urano, Voyager 2 | NASA 3D Resources, `Images and Textures` |
 
 Os dois `.raw` são a média de blocos do GeoTIFF original, sem outra mudança. Marte e Mercúrio mantêm a cor das fotos da
 primeira tabela: no mosaico oficial de um, o escuro puxa para o roxo; no do outro, a cor é realçada para a ciência.
+
+O que é nosso, e não da sonda, nas luas: o contraste entre as fotos de cada mosaico foi igualado, para as emendas não aparecerem; Europa e Calisto, que
+só têm mosaico em cinza, e Ganimedes recebem a cor pelo tom de luz, escolhida pelas fotos coloridas da Galileo; os polos sem foto recebem o miúdo do lado
+oposto; o relevo delas sai da própria foto. Em Titã, a cor é a da névoa, e as manchas do chão, que só o infravermelho vê, entram bem fracas. A Voyager 2 só
+fotografou o sul das luas de Urano: o norte é o sul espelhado. E o grão do chão, que aparece de perto em todos os corpos de pedra e gelo, é o ladrilho
+`rocha.webp`, feito com o relevo medido da Lua: em outro corpo, é só textura.

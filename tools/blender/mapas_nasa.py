@@ -1,14 +1,16 @@
 """Texturas de perto da viagem, tiradas dos mapas oficiais. Cor: LRO/LROC (Lua), Viking (Marte), MESSENGER/MDIS (Mercúrio),
-New Horizons (Plutão), Blue Marble e Black Marble (Terra), Deep Star Maps 2020 (céu). Relevo: altura medida por LOLA, MOLA,
-MESSENGER e New Horizons, e não adivinhada pelo brilho da foto. Endereços e tamanhos dos originais em fontes/ORIGEM.md.
-Precisa de OpenCV e, para o céu, de OpenEXR. Uso: python -I mapas_nasa.py <originais> <fotos 8k de fontes/> <saida> [lua marte mercurio plutao terra jupiter saturno sp ceu rocha]"""
+New Horizons (Plutão), Blue Marble e Black Marble (Terra), Deep Star Maps 2020 (céu), Voyager e Galileo (Io, Europa, Ganimedes, Calisto). Relevo: altura
+medida por LOLA, MOLA, MESSENGER e New Horizons; nas luas de Júpiter e de Urano, que ninguém mediu por inteiro, sai da própria foto, e fraco. Endereços e
+tamanhos dos originais em fontes/ORIGEM.md. Titã, Titânia, Oberon e Miranda só vivem dentro do GLB: grave-as noutra pasta e passe-a a trocar_texturas.py.
+Precisa de OpenCV e, para o céu, de OpenEXR. Uso: python -I mapas_nasa.py <originais> <fotos 8k de fontes/> <saida> [lua marte mercurio plutao terra jupiter saturno sp ceu rocha europa ganimedes calisto io tita urano]"""
 import sys, cv2, numpy as np
-ENT, FOTOS, SAI = sys.argv[1:4]; QUAIS = sys.argv[4:] or 'lua marte mercurio plutao terra jupiter saturno sp ceu rocha'.split()
+ENT, FOTOS, SAI = sys.argv[1:4]; QUAIS = sys.argv[4:] or 'lua marte mercurio plutao terra jupiter saturno sp ceu rocha europa ganimedes calisto io'.split()
 W, H = 4096, 2048
 peq = lambda im, w=W, h=H: cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA)
 vezes = lambda im, f: np.clip(im.astype('f4') * f, 0, 255).astype('u1')
 dar_a_volta = lambda m, p: np.hstack([m[:, -p:], m, m[:, :p]])  # a borda esquerda continua na direita
 def grava(nome, im, q=88): cv2.imwrite(f'{SAI}/{nome}.webp', im, [cv2.IMWRITE_WEBP_QUALITY, q]); print(nome, im.shape, flush=True)
+def grava_relevo(nome, im, q=62): cv2.imwrite(f'{SAI}/{nome}_relevo.avif', im, [cv2.IMWRITE_AVIF_QUALITY, q]); print(nome, 'relevo', im.shape, flush=True)
 def relevo(m, raio, exagero, w=W, h=H):
     """Altura em metros -> normal no espaço da superfície, convenção OpenGL (verde aponta para o norte)."""
     m = peq(m.astype('f4'), w, h); e = dar_a_volta(cv2.copyMakeBorder(m, 4, 4, 0, 0, cv2.BORDER_REPLICATE), 4)
@@ -68,7 +70,7 @@ if 'terra' in QUAIS:
     q = np.clip(F * 1.35, 0, 1); cor = np.array([66, 138, 255]) * (1 - q) + np.array([176, 220, 255]) * q; grava('terra_noite', (cor * (F * 1.15).clip(0, 1) ** .62).clip(0, 255).astype('u1'), 86)
     nuvem = peq(cv2.imread(f'{FOTOS}/8k_earth_clouds.jpg', 0)); grava('terra_nuvens', cv2.cvtColor(nuvem, cv2.COLOR_GRAY2BGR), 78)  # em cinza: o site usa como transparência
 if 'sp' in QUAIS:  # o Sudeste à noite, 500 m por ponto: longitude -56 a -38, latitude -16 a -30
-    b = cv2.imread(f'{ENT}/BlackMarble_2016_B2.jpg'); k = b.shape[1] / 90; r = peq(b[int(16 * k):int(30 * k), int(34 * k):int(52 * k)], 3072, 2389).astype('f4')
+    b = cv2.imread(f'{ENT}/BlackMarble_2016_B2.jpg'); k = b.shape[1] / 90; r = peq(b[int(16 * k):int(30 * k), int(34 * k):int(52 * k)], 3072, 2388).astype('f4')
     grava('sudeste_noite', (np.clip((r - 6) / 249, 0, 1) ** 1.12 * 255).astype('u1'), 86)
 if 'jupiter' in QUAIS: grava('jupiter', nitida(peq(cv2.imread(f'{FOTOS}/8k_jupiter.jpg')), .45, .5), 86)
 if 'saturno' in QUAIS:
@@ -106,3 +108,48 @@ if 'rocha' in QUAIS:
     dx, dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / 2, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2; f = .42 / np.sqrt((dx ** 2 + dy ** 2).mean()); k = 1 / np.sqrt(1 + (dx * f) ** 2 + (dy * f) ** 2)
     tom = .5 + .10 * (h - borra(h, 14)) / h.std() + .07 * ruido(2) + .10 * ruido(26)
     grava('rocha', np.clip(np.dstack([tom, dy * f * k * .5 + .5, -dx * f * k * .5 + .5]) * 255, 0, 255).astype('u1'), 86)
+# ---------- as luas de Júpiter: mosaicos do USGS que juntam fotos da Voyager e da Galileo, umas nítidas e com sombra, outras lisas e claras
+def borra(m, s):
+    """Desfoque que dá a volta na esfera; o grande é feito em tamanho menor."""
+    h, w = m.shape; k = max(1, int(s / 6)); a = peq(m, w // k, h // k) if k > 1 else m; s /= k; p = int(s * 3) + 1
+    a = cv2.GaussianBlur(dar_a_volta(cv2.copyMakeBorder(a, p, p, 0, 0, cv2.BORDER_REPLICATE), p), (0, 0), s)[p:-p, p:-p]; return cv2.resize(a, (w, h), interpolation=cv2.INTER_CUBIC) if k > 1 else a
+def costurar(L, tem, larga, geral, fina):
+    """O contraste miúdo fica parecido em todas as fotos, e o que muda só de uma foto para a outra perde força. O que nunca foi fotografado recebe a cor média
+    em volta e o miúdo do outro lado. Devolve a luz e só o miúdo dela."""
+    h, w = L.shape; t = borra(tem, 30); L = np.where(tem > .5, L, borra(np.where(tem > .5, L, 0), 30) / np.maximum(t, .02)); L = np.where((tem < .5) & (t < .03), np.median(L[int(h * .3):int(h * .7)]), L).astype('f4')
+    baixa = borra(L, 14); p = cv2.GaussianBlur(tem, (0, 0), 6); miudo = (L - baixa) * p; amp = np.sqrt(borra(miudo * miudo, 45)) + .15
+    miudo *= np.clip(np.median(amp[h // 7:-h // 7]) / amp, .35, 2.2) ** .85; miudo += np.roll(miudo, (h // 3, w // 2), (0, 1)) * (1 - p)
+    g = borra(baixa, 160); return np.median(baixa) + (baixa - g) * larga + (g - np.median(g)) * geral + miudo * fina, miudo
+def pintar(L, escuro, claro, cores):
+    """Cada tom de luz, de escuro a claro (percentis), na cor que a superfície tem na foto colorida."""
+    a, b = np.percentile(L, [escuro, claro]); x = np.clip((L - a) / (b - a), 0, 1); return np.dstack([np.interp(x, [c[0] for c in cores], [c[1][k] for c in cores]) for k in (2, 1, 0)])
+def relevo_da_foto(miudo, inclina, w=2048):
+    """Nesta escala, o claro é borda de cratera e o escuro é fundo. inclina: a inclinação média do chão."""
+    m = peq(miudo, w, w // 2); m = cv2.GaussianBlur(m, (0, 0), .7); k = inclina / np.sqrt((np.gradient(m, axis=1) ** 2).mean()); return relevo(m * k, w / 2 / np.pi, 1, w, w // 2)
+LUAS_DE_JUPITER = {  # original, o que é preto por falta de foto, (larga, geral, fina), percentis, cores e inclinação
+    'europa': ('Europa_Voyager_GalileoSSI_global_mosaic_500m.tif', 12, (1.25, .75, 1.15), (1.5, 99.3), [(0, (96, 66, 46)), (.25, (146, 112, 84)), (.5, (196, 176, 150)), (.75, (222, 212, 194)), (1, (243, 240, 232))], -.05),
+    'ganimedes': ('Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif', 14, (1.2, .55, 1.15), (.8, 99.6), [(0, (46, 37, 30)), (.3, (97, 83, 70)), (.6, (154, 143, 129)), (1, (240, 237, 230))], .11),
+    'calisto': ('Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif', 9, (1.2, .45, 1.25), (.8, 99.6), [(0, (48, 40, 33)), (.3, (104, 90, 76)), (.6, (160, 143, 124)), (1, (242, 235, 222))], .14)}
+for nome in [q for q in QUAIS if q in LUAS_DE_JUPITER]:
+    arq, preto, pesos, (a, b), cores, inclina = LUAS_DE_JUPITER[nome]; c = np.roll(peq(cv2.imread(f'{ENT}/{arq}')), W // 2, 1)  # o mosaico começa na longitude 0; os do site têm a longitude 0 no meio
+    e = np.linspace(0, 1, 10)[None, :, None]; c[:, W // 2 - 5:W // 2 + 5] = c[:, W // 2 - 6:W // 2 - 5] * (1 - e) + c[:, W // 2 + 5:W // 2 + 6] * e  # a beira do arquivo é um fio escuro
+    tem = cv2.erode((cv2.medianBlur(c.max(2), 5) > preto).astype('u1'), np.ones((13, 13))).astype('f4')
+    if nome == 'europa': tem[1935:] = 0; tem[:22] = 0  # nos polos dela, a foto é um risco esticado
+    L, miudo = costurar(cv2.cvtColor(c, cv2.COLOR_BGR2LAB)[..., 0].astype('f4'), tem, *pesos)
+    grava(nome, pintar(L, a, b, cores).clip(0, 255).astype('u1'), 80); grava_relevo(nome, relevo_da_foto(miudo, inclina))
+if 'io' in QUAIS:  # já vem em cores, realçadas: aqui, mais perto do amarelo pálido que o olho veria
+    c = peq(cv2.imread(f'{ENT}/Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif')).astype('f4'); g = c.mean(2, keepdims=True); grava('io', ((g + (c - g) * .80) * 1.08 + 6).clip(0, 255).astype('u1'), 80); g = g[..., 0]; grava_relevo('io', relevo_da_foto(g - borra(g, 14), .05))
+if 'tita' in QUAIS:  # a cor é a da névoa, que é tudo o que se vê do espaço. As manchas do chão, que só o infravermelho da Cassini atravessa, entram em um décimo da força, para o globo não ficar chapado
+    m = cv2.resize(cv2.imread(f'{ENT}/Titan_ISS_P19658_Mosaic_Global_4km.tif', 0), (1024, 512), interpolation=cv2.INTER_AREA).astype('f4'); m = borra(m, 5); m = np.clip((m - borra(m, 90)) / 40, -1, 1)
+    lat = np.linspace(90, -90, 512)[:, None]; faixas = .030 * np.sin(np.radians(lat * 7 + 20)) + .018 * np.sin(np.radians(lat * 17)) - .16 * np.clip((lat - 52) / 30, 0, 1) ** 1.5  # o capuz escuro do polo norte
+    cor = np.array([98, 170, 222], 'f4') * (1 + .05 * m + faixas)[..., None] * (1 + np.array([.10, 0, -.03]) * np.clip((lat - 45) / 40, 0, 1)[..., None]); grava('tita', cor.clip(0, 255).astype('u1'), 101)  # sem perda: num degradê tão liso, a compressão desenha ladrilhos
+if 'urano' in QUAIS:  # a Voyager 2 só viu o sul das luas de Urano: o norte recebe o sul espelhado, e a passagem é larga
+    for nome, arq in [('titania', 'Uranus - Titania.jpg'), ('oberon', 'Uranus - Oberon.jpg'), ('miranda', 'Uranus - Miranda.jpg')]:
+        c = cv2.resize(cv2.imread(f'{ENT}/{arq}', 0), (1024, 512), interpolation=cv2.INTER_AREA); liso = np.abs(c.astype('f4') - cv2.medianBlur(c, 5)) + cv2.absdiff(c, cv2.GaussianBlur(c, (0, 0), 3))
+        tem = cv2.erode(cv2.morphologyEx((cv2.GaussianBlur(liso, (0, 0), 3) > .35).astype('u1') * (c > 8), cv2.MORPH_OPEN, np.ones((15, 15))), np.ones((17, 17))).astype('f4')
+        p = np.clip(cv2.distanceTransform(dar_a_volta(tem.astype('u1'), 128), cv2.DIST_L2, 5)[:, 128:-128] / 34, 0, 1); p = p * p * (3 - 2 * p); f = c.astype('f4'); f = np.where(tem > 0, f, np.median(f[tem > 0]))
+        L = f * p; falta = 1 - p  # o que falta vem, nesta ordem, do sul espelhado e de pedaços do próprio sul, subidos até o equador
+        for copia in [lambda m: np.roll(m[::-1], 341, 1), lambda m: np.roll(m, (-70, 200), (0, 1)), lambda m: np.roll(m[::-1], (60, 90), (0, 1)), lambda m: np.roll(m, (-105, 610), (0, 1))]: q = copia(p) * falta; L += copia(f) * q; falta = falta - q
+        L += np.median(f) * falta
+        g = borra(L, 40); miudo = L - g; miudo = miudo * np.clip(9 / (np.sqrt(borra(miudo * miudo, 30)) + 1), .5, 2); L = np.median(g) + (g - np.median(g)) * .6 + miudo
+        grava(nome, pintar(L, .5, 99.7, [(0, (74, 70, 68)), (.5, (134, 128, 124)), (1, (222, 217, 212))]).clip(0, 255).astype('u1'), 90); grava_relevo(nome, relevo_da_foto(miudo, .09, 1024), 80)

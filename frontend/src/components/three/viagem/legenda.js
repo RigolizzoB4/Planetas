@@ -11,7 +11,7 @@ const LUGAR = new THREE.Vector3(0, -0.336, -1.36); // sobre a borda de couro, ab
 // O alto da tarja de baixo, como em index.css (--baixa); 1 é meia altura do quadro, a partir do centro
 const altoDaTarja = () => {
   const h = window.innerHeight, emPe = h >= window.innerWidth;
-  let tarja = Math.min(Math.max(h * 0.11, 78), 124); // em pontos da tela
+  let tarja = Math.max(h * 0.11, 78); // em pontos da tela
   if (emPe && window.innerWidth <= 640) tarja = 112;
   else if (h <= 480) tarja = 62;
   return -1 + (2 * tarja) / h;
@@ -21,6 +21,20 @@ const VISEIRA = new THREE.Vector3(0, -0.240, -1.372); // o alto da viseira do pa
 
 // A viagem avisa aqui quando a legenda está na cabine; aí a da página só fica para o leitor de tela
 export const lugarDaLegenda = { naCabine: false, aBordo: false };
+
+// Onde a legenda vira a linha: numa pausa escrita, ou antes de uma palavra que liga duas ideias, o mais perto possível do meio.
+// Quem escreve na página põe cada parte num bloco: cabendo as duas, a linha é uma só. O caractere invisível segura "contrato-mãe" inteiro
+const LIGA = /^(e|ou|mas|que|se|quem|quando|sem|para|até|antes|depois)$/i, PEGA = /^(de|do|da|dos|das|com|por|pela|pelo|em|no|na|nos|nas|ao|à)$/i, CABE = 58;
+export function ideias(frase) {
+  const palavras = frase.replace(/(\p{L})-(?=\p{L})/gu, '$1-\u2060').split(' '), junto = (de, ate) => palavras.slice(de, ate).join(' ');
+  const custo = (n) => {
+    const a = junto(0, n).length, b = junto(n).length, antes = palavras[n - 1].split('\u00a0').pop(), [depois] = palavras[n].split('\u00a0');
+    const quebra = /[,;:.?!…”]$/.test(antes) ? 0 : LIGA.test(antes) || PEGA.test(antes) ? 2 : LIGA.test(depois) ? 0.4 : PEGA.test(depois) ? 0.9 : 2;
+    return Math.abs(a - b) / (a + b) + quebra + (Math.max(a, b) > CABE ? 0.6 : 0);
+  };
+  const melhor = palavras.slice(1).map((_, n) => n + 1).sort((x, y) => custo(x) - custo(y))[0];
+  return melhor && custo(melhor) < 1.25 ? [junto(0, melhor), junto(melhor)] : [frase];
+}
 
 function quebrar(medir, frase, largura) {
   const linhas = [''];
@@ -68,21 +82,21 @@ export function criarLegenda() {
   });
   const malha = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
   malha.frustumCulled = false; malha.renderOrder = 6; malha.visible = false; malha.position.copy(LUGAR);
-  let atual = '', emPeDeAntes = null, meioTexto = 0, larguraEscrita = 0; // metade da altura e a largura da parte escrita, em partes da folha
+  let atual = '', emPeDeAntes = null, meioTexto = 0; // metade da altura da parte escrita, em partes da folha
 
   function desenhar(frase, emPe) {
     canvas.width = emPe ? 1280 : 2048; canvas.height = emPe ? 620 : 380;
-    const maximo = emPe ? 4 : 2;
+    const maximo = emPe ? 4 : 2, folha = canvas.width - 110, partes = ideias(frase);
     let corpo = emPe ? 90 : 108, linhas;
     const medir = (x) => ctx.measureText(x).width;
     // A letra diminui até a frase caber no número de linhas
     do {
       ctx.font = `600 ${corpo}px ${FONTE}`;
-      linhas = equilibrar(medir, frase, canvas.width - 110, maximo); corpo -= 6;
+      linhas = medir(frase) <= folha ? [frase] : partes.flatMap((parte) => equilibrar(medir, parte, folha, maximo / partes.length)); corpo -= 6;
     } while (linhas.length > maximo && corpo > 60);
     corpo += 6; // o tamanho com que as linhas foram medidas
     meioTexto = (linhas.length * corpo * ENTRELINHA) / canvas.height / 2;
-    larguraEscrita = Math.max(...linhas.map(medir)) / canvas.width;
+    const larguraEscrita = Math.max(...linhas.map(medir)) / canvas.width;
     material.uniforms.uEscrito.value.set(larguraEscrita, meioTexto * 2);
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     linhas.forEach((linha, n) => ctx.fillText(linha, canvas.width / 2, canvas.height / 2 + (n - (linhas.length - 1) / 2) * corpo * ENTRELINHA));
@@ -90,8 +104,8 @@ export function criarLegenda() {
   }
   return {
     malha,
-    // fala: { t, fim, texto } ou null. O tamanho na tela é sempre o mesmo, em qualquer lente e distância. vizinho: o painel dos cursos
-    escrever(fala, t, { emPe, quadro, abertura, aspecto, vizinho }) {
+    // fala: { t, fim, texto } ou null. O tamanho na tela é sempre o mesmo, em qualquer lente e distância.
+    escrever(fala, t, { emPe, quadro, abertura, aspecto }) {
       malha.visible = Boolean(fala);
       if (!fala) return;
       if (fala.texto !== atual || emPe !== emPeDeAntes) { atual = fala.texto; emPeDeAntes = emPe; desenhar(semSobra(atual), emPe); }
@@ -106,16 +120,10 @@ export function criarLegenda() {
       // Na vista da cadeira o vão entre a viseira e as telas é baixo: a letra encolhe para caber nele
       const meia = (meioTexto * inteira * canvas.height) / canvas.width / (T * longe) + 0.02; // meia altura do texto, na tela, com folga
       const vao = naTela(TELAS) > TARJA ? naTela(VISEIRA) - naTela(TELAS) : 9; // com as telas atrás da tarja, não há vão a respeitar
-      let largura = inteira * Math.min(Math.max(vao / (2 * meia), emPe ? 0.80 : 0.72), 1), altura = (largura * canvas.height) / canvas.width;
+      const largura = inteira * Math.min(Math.max(vao / (2 * meia), emPe ? 0.80 : 0.72), 1), altura = (largura * canvas.height) / canvas.width;
       // Fica na borda de couro. No plano em que ela sai do quadro, a legenda sobe e flutua na frente do vidro, rente à tarja
       const meiaAltura = () => (meioTexto * altura * 0.92) / (T * longe);
       const altoDela = () => Math.max(naTela(LUGAR), Math.max(TARJA, naTela(TELAS)) + meiaAltura() + 0.045);
-      // Onde o painel dos cursos desce até a altura dela, a letra encolhe para caber ao lado
-      const meiaLargura = (larguraEscrita * largura) / (2 * T * aspecto * longe), ateOPainel = vizinho ? vizinho.borda - 0.02 : 0;
-      if (vizinho && vizinho.base < altoDela() + meiaAltura() && meiaLargura > ateOPainel) {
-        const cabe = ateOPainel / meiaLargura;
-        largura *= cabe; altura *= cabe;
-      }
       const sobe = olha + Math.atan(altoDela() * T);
       malha.position.y = quadro.alto + longe * Math.tan(sobe);
       malha.scale.set(largura, altura, 1);
