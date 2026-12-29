@@ -131,7 +131,7 @@ describe('montagem', () => {
     const calou = falaDe('cobranca', 3).fim, p = planoEm(calou + 0.8), antes = quadroDeDentro(p, p.de + 0.01, false), depois = quadroDeDentro(p, EU_PAGO - 0.01, false), fim = quadroDeDentro(p, p.ate, false);
     expect([p.id, Boolean(p.piloto), p.de < calou + 0.8, p.ate > falaDe('cobranca', 4).fim]).toEqual(['silencio', true, true, true]);
     expect([depois.fov, depois.lado, depois.olha]).toEqual([antes.fov, antes.lado, antes.olha]); expect(fim.fov).toBeLessThan(antes.fov - 1);
-    expect(INICIO.registro - licoesEntre(falaDe('ri', 2).t, INICIO.registro) - falaDe('ri', 2).t).toBeLessThan(25); // do ouro à despedida
+    expect(INICIO.registro - licoesEntre(falaDe('ri', 2).t, INICIO.registro) - falaDe('ri', 2).t).toBeLessThan(28); // do ouro à despedida, com o nome da administradora no meio
   });
   test('a imagem varia: nunca mais de três meio-planetas com quadro em seguida, e um terço das lições é lugar ou objeto', () => {
     const meioPlaneta = (p) => Boolean(p.quadro && !p.chao && (p.fora || p.sonda)), sequencias = [...new Set(CAPITULOS.map(({ episodio }) => episodio))].map((qual) => PLANOS.filter((p) => CAPITULOS[p.trilho ? 1 : paradaEm(p.de + 0.01)].episodio === qual));

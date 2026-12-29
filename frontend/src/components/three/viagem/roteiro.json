@@ -946,7 +946,7 @@
    "falas": [
     "Titã. Faltam três dias. O Jurídico revisa, a Formalização confere quem pode assinar, e a fábrica assina o contrato-mãe, na tela.",
     "Uma cláusula ela lê duas vezes: se o comprador não pagar, a fábrica responde. É a coobrigação.",
-    "E um último portão: sem conta no custodiante, o banco que guarda os títulos, ninguém opera.",
+    "E um último portão: sem conta no custodiante, a instituição que guarda os títulos, ninguém opera.",
     "A conta abre."
    ],
    "quadros": [
@@ -2875,7 +2875,7 @@
     [
      "Gestora aprova",
      0,
-     "gestora"
+     "aprova"
     ],
     [
      "Fundo compra",
@@ -2895,7 +2895,7 @@
     4.3
    ],
    "falas": [
-    "A gestora, que compra em nome do fundo, confere e aprova.",
+    "Quem compra em nome do fundo é a gestora, Ouro Preto ou Menestys. Ela confere e aprova.",
     "O fundo compra as duas luzes.",
     "Dia quinze: o salário sai."
    ]
@@ -3249,6 +3249,7 @@
    "aula": 1,
    "fundos": [
     "longe@Callisto",
+    "canto",
     "mesa",
     "chao"
    ],
@@ -3256,10 +3257,12 @@
    "fim": 0.6,
    "pausas": [
     0.4,
+    0.4,
     0.4
    ],
    "falas": [
-    "Quem cuida do dinheiro são três, separados de propósito: a gestora compra e confere, o custodiante guarda, a administradora responde. É para que nenhum consiga desviar o fundo sozinho.",
+    "Três papéis cuidam do dinheiro: a gestora compra e confere, o custodiante guarda, a administradora responde. Quem compra não guarda, para ninguém conseguir desviar o fundo sozinho.",
+    "Nos FIDCs da B4, a administradora é a Limine, do grupo Kanastra. São duas gestoras: a Ouro Preto, no B4 Trust, e a Menestys, no Credit Partners.",
     "A administradora divide essa responsabilidade com a gestora: cuida dos registros, faz cumprir as regras e presta contas.",
     "Essa separação distingue o FIDC da factoring. Ele é um fundo regulado pela CVM, com cotistas e custódia."
    ],
@@ -3267,7 +3270,7 @@
     {
      "n": 0,
      "tipo": "triangulo",
-     "titulo": "Três guardiões",
+     "titulo": "Três papéis",
      "itens": [
       {
        "t": "Gestora",
@@ -3291,44 +3294,63 @@
     },
     {
      "n": 1,
+     "tipo": "versus",
+     "titulo": "Nos fundos da B4",
+     "itens": [
+      {
+       "t": "Administradora",
+       "n": 1,
+       "em": "administradora",
+       "d": "Limine, do grupo Kanastra"
+      },
+      {
+       "t": "Gestoras",
+       "n": 1,
+       "em": "duas gestoras",
+       "d": "Ouro Preto e Menestys"
+      }
+     ]
+    },
+    {
+     "n": 2,
      "tipo": "lista",
      "titulo": "O trabalho da administradora",
      "itens": [
       {
        "t": "Registros",
-       "n": 1,
+       "n": 2,
        "em": "registros",
        "m": "ok"
       },
       {
        "t": "Regras",
-       "n": 1,
+       "n": 2,
        "em": "regras",
        "m": "ok"
       },
       {
        "t": "Contas",
-       "n": 1,
+       "n": 2,
        "em": "e presta",
        "m": "ok"
       }
      ]
     },
     {
-     "n": 2,
+     "n": 3,
      "tipo": "versus",
      "titulo": "Não é factoring",
      "termo": "CVM: fiscal do mercado",
      "itens": [
       {
        "t": "Factoring",
-       "n": 2,
+       "n": 3,
        "em": "factoring",
        "d": "dinheiro próprio"
       },
       {
        "t": "FIDC",
-       "n": 2,
+       "n": 3,
        "em": "fundo regulado",
        "d": "dinheiro de cotistas",
        "m": "ok"
@@ -4118,7 +4140,7 @@
     "Dia noventa e dois.",
     "O comprador paga o valor cheio, direto para o fundo.",
     "Virou dinheiro.",
-    "Em Plutão, a Contabilidade lança, a Controladoria mede, e quem investe recebe o relatório."
+    "Em Plutão, a Contabilidade lança, a Controladoria mede, a administradora Limine, do grupo Kanastra, presta contas à CVM, e quem investe recebe o relatório."
    ]
   },
   {

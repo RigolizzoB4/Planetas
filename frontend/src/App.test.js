@@ -110,7 +110,7 @@ describe('ControlsPanel', () => {
 
 describe('dica de entrada, nome apontado e creditos', () => {
   test('a dica abre a lista, sai quando a primeira ficha abre e tem botao de fechar', () => {
-    expect(porTestId('dica').textContent).toContain('Toque num planeta para ver o que ele é na B4. Arraste para girar.');
+    expect(porTestId('dica').textContent).toContain('Toque num planeta, numa lua ou num nome. Arraste para girar.');
     expect(porTestId('dica-lista')).toBeNull(); // a lista ja esta aberta
     clicar(porTestId('sidebar-toggle')); clicar(porTestId('dica-lista'));
     expect(useSolarSystemStore.getState().sidebarOpen).toBe(true); expect(porTestId('dica')).toBeNull();
@@ -349,13 +349,13 @@ describe('ficha so de leitura (dados do arquivo do site)', () => {
     expect(ficha().querySelector('[data-testid="modulo-exemplo"]')).toBeNull();
   });
 
-  test('primeiro o que acontece ali e a licao; depois, item por item, a ferramenta e as etapas; no fim, o corpo celeste', () => {
+  test('embaixo do nome, o que o corpo e; depois, o que acontece ali e a licao; e, item por item, a ferramenta e as etapas', () => {
     act(() => useSolarSystemStore.setState({ esteira: [
       { id: 'G5', rotulo: 'G5', nome: 'Checagem, antes de pagar', texto: 'Confirma a venda.' }, { id: 'G9', rotulo: 'G9', nome: 'Checagem, depois de pagar', texto: 'Confirma a entrega.' }
     ] }));
     abrir({ id: 'marte', sceneKey: 'Mars', name: 'Marte', type: 'planet', description: 'O planeta vermelho.', customFields: { moduleName: 'Checagem', ferramenta: 'Contatos de Sacados', papel: 'Liga para o comprador.', gates: ['G5'] } });
 
-    expect(lida().replace(/ \d+:\d\d/, '')).toBe('Marte · ChecagemLiga para o comprador.Lição de Marte: a ligação e os golpesFerramentaContatos de SacadosNa operaçãoChecagem, antes de pagarG5Confirma a venda.O planeta vermelho.'); // a duração da lição muda com a voz
+    expect(lida().replace(/ \d+:\d\d/, '')).toBe('Marte · ChecagemO planeta vermelho.Liga para o comprador.Lição de Marte: a ligação e os golpesFerramentaContatos de SacadosNa operaçãoChecagem, antes de pagarG5Confirma a venda.'); // a duração da lição muda com a voz
   });
 
   test('corpo que nao e area da B4 mostra so a descricao', () => {

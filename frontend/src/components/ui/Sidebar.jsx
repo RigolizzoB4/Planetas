@@ -106,12 +106,14 @@ function Grupo({ titulo, children }) {
   );
 }
 
+// Embaixo do nome, a área; quem não tem área diz o que é: "Lua de Plutão…"
 function Item({ objeto, escolhido, onClick }) {
+  const linha = objeto.customFields?.moduleName || objeto.description;
   return (
     <li>
       <button type="button" onClick={onClick} aria-current={escolhido || undefined} data-testid={`sidebar-item-${objeto.sceneKey || objeto.name}`}>
         <b>{objeto.name}</b>
-        {objeto.customFields?.moduleName && <small>{objeto.customFields.moduleName}</small>}
+        {linha && <small>{linha}</small>}
       </button>
     </li>
   );

@@ -33,7 +33,7 @@ export default function Creditos() {
     >
       <div className="space-y-4 p-6 text-sm leading-relaxed">
         <h2 id="creditos-titulo" className="text-2xl">Créditos</h2>
-        <p><strong>Modelos e mapas:</strong> NASA. <strong>Plutão:</strong> NASA/Johns Hopkins APL/SwRI. <strong>Estrelas:</strong> NASA/Goddard SVS e ESA/Gaia/DPAC. <strong>Relevo de Mercúrio e Plutão:</strong> cortesia do U.S. Geological Survey.</p>
+        <p><strong>Modelos e mapas:</strong> NASA. <strong>Plutão:</strong> NASA/Johns Hopkins APL/SwRI. <strong>Estrelas:</strong> NASA/Goddard SVS e ESA/Gaia/DPAC. <strong>Relevo de Mercúrio e Plutão:</strong> cortesia do U.S. Geological Survey. <strong>Proteu:</strong> sem mapa publicado, a superfície é ilustrativa.</p>
         <p><strong>Sol, Mercúrio, Vênus, nuvens da Terra, Marte, Júpiter, Saturno, Urano e Netuno:</strong> <Fora href="https://www.solarsystemscope.com/textures/">Solar System Scope</Fora>, <Fora href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</Fora>, com cor e nitidez alteradas.</p>
         <p><strong>Fontes Exo 2 e Space Grotesk:</strong> SIL Open Font License 1.1.</p>
         <p>NASA, USGS e ESA não participam deste site nem o endossam. As marcas citadas pertencem a seus donos. As vozes foram geradas por computador.</p>

@@ -17,7 +17,8 @@ QUEM = {'dora': dict(speed=.97), 'comprador': dict(instruct='male, middle-aged, 
 # Como a voz deve dizer o que se lê de outro jeito, palavra por palavra
 FALADO = {'B4': 'bê quatro', 'FX': 'éfe xis', 'FIDC': 'fidíqui', 'FIDCs': 'fidíquis', 'NP': 'êne pê', '7': 'sete', 'XML': 'xis ême éle', 'PDF': 'pê dê éfe', 'SEFAZ': 'sefáz', 'CNPJ': 'cê êne pê jóta', 'CPF': 'cê pê éfe',
           'CVM': 'cê vê ême', 'RH': 'érre agá', 'RI': 'érre í', 'PDD': 'pê dê dê', 'CEO': 'siiôu', '100': 'um zero zero', '175': 'cento e setenta e cinco', '2026': 'dois mil e vinte e seis', 'WhatsApp': 'uótisápi', 'Score': 'iscór', 'checklist': 'chéclist',
-          'factoring': 'féctorin', 'tranche': 'tranxe', 'coobrigação': 'co-obrigação', 'cessão': 'sessão', 'Diretoria': 'Diretoría', 'compliance': 'complaiance', 'mail': 'meil', 'mails': 'meils'}
+          'factoring': 'féctorin', 'tranche': 'tranxe', 'coobrigação': 'co-obrigação', 'cessão': 'sessão', 'Diretoria': 'Diretoría', 'compliance': 'complaiance', 'mail': 'meil', 'mails': 'meils',
+          'Kanastra': 'Canástra', 'Limine': 'Límine', 'Menestys': 'Menéstis', 'Trust': 'trâst', 'Credit': 'crédit', 'Partners': 'pártners'}
 dizer = lambda texto: [re.sub(r'\w+', lambda w: FALADO.get(w[0], w[0]), p).replace('E-meil', 'Iméio').replace('e-meil', 'iméio') for p in texto.split()]
 
 def tomadas(falas, quem, maximo=46):

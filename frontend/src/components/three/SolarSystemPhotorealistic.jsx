@@ -186,7 +186,7 @@ const NATURAL_MOONS = {
   ],
   Neptune: [
     { name: 'Triton', size: 0.14, orbit: 4.2, speed: 0.32, color: 0x8BA8C4, rough: 0.5 },
-    { name: 'Proteus', size: 0.06, orbit: 3.0, speed: 0.55, color: 0x7799AA, rough: 0.8 }
+    { name: 'Proteus', size: 0.06, orbit: 3.0, speed: 0.55, color: 0x4A4743, rough: 0.95, escurece: 0x4A4743 }
   ],
   Pluto: [
     { name: 'Charon', size: 0.09, orbit: 1.2, speed: 0.4, color: 0x9E8E7E, rough: 0.85 }
@@ -709,7 +709,7 @@ function createPlanet(scene, name, cfg, R) {
   group.add(planet);
   R.planets[name] = planet;
 
-  planet.add(R.nomes.criar(name, { raio: cfg.size, chave: name, mundo: true }));
+  planet.add(R.nomes.criar(name, { raio: cfg.size, chave: name, mundo: true, parada: true }));
 
   // O anel fica filho do planeta, que gira no próprio eixo: a ordem YXZ deixa a animação desfazer esse giro
   // e a inclinação do anel fica parada no espaço
@@ -787,9 +787,9 @@ function createNaturalMoons(R) {
       );
       moonMesh.name = moonCfg.name;
       moonMesh.userData = { clickable: true, name: moonCfg.name };
-      if (GLB_DO_CORPO[moonCfg.name]) vestirCorpo(moonMesh, GLB_DO_CORPO[moonCfg.name], moonCfg.size);
+      if (GLB_DO_CORPO[moonCfg.name]) vestirCorpo(moonMesh, GLB_DO_CORPO[moonCfg.name], moonCfg.size, moonCfg.escurece && ((material) => material.color.set(moonCfg.escurece)));
 
-      moonMesh.add(R.nomes.criar(moonCfg.name, { raio: moonCfg.size }));
+      moonMesh.add(R.nomes.criar(moonCfg.name, { raio: moonCfg.size, chave: moonCfg.name === 'Lua' ? 'Moon' : moonCfg.name, natural: true }));
 
       const startAngle = (i / moons.length) * Math.PI * 2 + Math.random() * 0.5;
       moonMesh.position.set(
@@ -802,6 +802,7 @@ function createNaturalMoons(R) {
 
       R.moons.push({
         mesh: moonMesh,
+        raio: moonCfg.size,
         angle: startAngle,
         orbitRadius: moonCfg.orbit,
         speed: moonCfg.speed,
@@ -882,7 +883,7 @@ function createSatellites(scene, R) {
       if (child.isMesh) child.userData = { ...clique };
     });
 
-    sat.add(R.nomes.criar(cfg.name, { raio: arquivo ? raio : 0.75, chave: cfg.name, mundo: ['Moon', 'Titan'].includes(cfg.name) })); // o Crédito e o Contrato são paradas da jornada
+    sat.add(R.nomes.criar(cfg.name, { raio: arquivo ? raio : 0.75, chave: cfg.name, parada: ['Moon', 'Titan'].includes(cfg.name) })); // o Crédito e o Contrato são paradas do filme
 
     scene.add(sat);
     R.satellites.push({ mesh: sat, angle: a, orbitRadius: satOrbit, raio: arquivo ? raio : 0.75 }); // o Jason-2 mede 1,5
@@ -959,6 +960,7 @@ function createParkerSolarProbe(solarGroup, R) {
   };
   carregarGlb('parker').then((cena) => montar(cena.clone(true))).catch((erro) => console.warn('[corpos] a sonda Parker não carregou:', erro?.message || erro));
 
+  group.add(R.nomes.criar('Parker Solar Probe', { raio: 0.125, chave: 'Parker Solar Probe' }));
   solarGroup.add(group);
   R.parkerGroup = group;
 }
@@ -1168,9 +1170,10 @@ export default function SolarSystemPhotorealistic() {
     R.dustLayer = createStarLayers(scene);
     R.ceuReal = criarCeuReal(scene); // o da viagem
 
-    R.nomes = criarNomes(container); R.nomes.disco(solarGroup, SUN_RADIUS); // o Sol já traz a marca: não tem nome, mas nenhum cai nele
+    R.nomes = criarNomes(container);
     // Build scene — satellites FIRST, then planets
     createSun(solarGroup, loader, R);
+    solarGroup.add(R.nomes.criar('Sun', { raio: SUN_RADIUS, chave: 'Sun', mundo: true, de: R.sunLayers.photosphere })); // no filme ele já traz a marca: não é parada
     createSatellites(solarGroup, R);
     Object.entries(PLANETS).forEach(([name, cfg]) => createPlanet(solarGroup, name, cfg, R));
     createAsteroids(solarGroup, R);
@@ -1196,6 +1199,7 @@ export default function SolarSystemPhotorealistic() {
       R.planets.Earth.add(a7Group);
       R.aurora7 = a7Group;
       R.moons.push(R.orbitaDaAurora);
+      const nome = R.nomes.criar('Aurora 7', { raio: 0.5, chave: 'Aurora 7' });
       carregarGlb('aurora').then((cena) => {
         if (disposed) return;
         const model = cena.clone(true), b = new THREE.Box3().setFromObject(model), md = Math.max(...b.getSize(new THREE.Vector3()).toArray()) || 1;
@@ -1219,7 +1223,7 @@ export default function SolarSystemPhotorealistic() {
         a7Group.add(pivo);
         R.aurora7Pivo = pivo;
         aparecerPronto([pivo]);
-        pivo.add(R.nomes.criar('Aurora 7', { raio: 0.5 }));
+        pivo.add(nome);
       }).catch((erro) => console.warn('[corpos] a Aurora 7 não carregou:', erro?.message || erro)).finally(naveChegou); // com os materiais já prontos, para o ensaio montar os programas certos
     }
 
@@ -1267,10 +1271,11 @@ export default function SolarSystemPhotorealistic() {
         return { objeto: R.planets[chave], raio: PLANETS[chave].size, extensao: R.planets[chave].userData.extensao };
       }
       const satelite = [...R.satellites, ...R.cursos].find(({ mesh }) => mesh.name === chave);
-      if (satelite) return { objeto: satelite.mesh, raio: satelite.raio };
+      if (satelite) return { objeto: satelite.mesh, raio: satelite.raio, miudo: Boolean(satelite.cfg) };
       if (chave === 'Aurora 7' && R.aurora7) return { objeto: R.aurora7Pivo || R.aurora7, raio: 0.5 };
       if (chave === 'Parker Solar Probe' && R.parkerGroup) return { objeto: R.parkerGroup, raio: 0.125 };
-      return null;
+      const lua = R.moons.find(({ mesh }) => mesh.name === chave); // as que só existem em volta do planeta delas
+      return lua ? { objeto: lua.mesh, raio: lua.raio, miudo: true } : null;
     };
     // Peça clicada na cena: o corpo registrado a que ela pertence ou, para as luas em volta dos planetas, a própria malha
     const alvoDaMalha = (malha) => {
@@ -1298,17 +1303,18 @@ export default function SolarSystemPhotorealistic() {
       focar({ objeto: satelite.mesh, raio: satelite.raio, distancia: 10 });
     };
 
-    // Quem está sob o ponteiro: o centro e o tamanho de cada corpo com ficha, na tela, com 24 px de folga para o dedo (lib/toque).
+    // Quem está sob o ponteiro: o nome tocado ou, senão, o centro e o tamanho de cada corpo com ficha, na tela, com 24 px de folga para o dedo (lib/toque).
     // São umas contas por corpo: bem mais leve que cruzar o raio com todas as malhas a cada movimento do mouse
     const centro = new THREE.Vector3();
     const apontado = (e) => {
-      const { left, top, width, height } = renderer.domElement.getBoundingClientRect(), pxPorUnidade = height / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const { left, top, width, height } = renderer.domElement.getBoundingClientRect(), pxPorUnidade = height / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), nome = R.nomes.sob(e.clientX - left, e.clientY - top);
+      if (nome) return { ficha: findBySceneKey(R.latestObjects || [], nome.chave), alvo: nome.natural ? { objeto: nome.no.parent, raio: nome.raio } : alvoPorChave(nome.chave) };
       const alvos = (R.latestObjects || []).flatMap((ficha) => {
         const alvo = alvoPorChave(ficha.sceneKey || ficha.name);
         if (!alvo) return [];
         const longe = alvo.objeto.getWorldPosition(centro).distanceTo(camera.position), raio = (alvo.raio * pxPorUnidade) / longe;
         centro.project(camera);
-        if (centro.z > 1 || (ficha.type === 'curso' && raio < 6)) return []; // atrás da câmera; e de longe, o satélite do curso não rouba o toque do planeta
+        if (centro.z > 1 || (alvo.miudo && raio < 6 && !R.nomes.escrito(alvo.objeto))) return []; // atrás da câmera; e de longe, a lua e o satélite sem nome à vista não roubam o toque do planeta
         return [{ ficha, alvo, longe, raio, x: ((centro.x + 1) / 2) * width, y: ((1 - centro.y) / 2) * height }];
       });
       return alvoNoPonto(alvos, e.clientX - left, e.clientY - top);
@@ -1330,10 +1336,12 @@ export default function SolarSystemPhotorealistic() {
       if (achado || malha) focar(achado ? achado.alvo : alvoDaMalha(malha));
       else foco.soltar();
     };
+    let sobOMouse = null;
     const apontar = (achado) => {
-      const ficha = achado?.ficha || null;
-      if (useSolarSystemStore.getState().hoveredObject === ficha) return;
-      useSolarSystemStore.getState().setHoveredObject(ficha); // quem escreve o nome ao lado do ponteiro é a página (ui/Dica.jsx)
+      const objeto = achado?.alvo?.objeto || null;
+      if (objeto === sobOMouse) return;
+      sobOMouse = objeto;
+      useSolarSystemStore.getState().setHoveredObject(R.nomes.apontar(objeto) ? null : achado?.ficha || null); // o nome que está na cena acende; o que não está, a página escreve ao lado do ponteiro (ui/Dica.jsx)
       if (R.outlinePass) { marcarLuzes(scene); R.outlinePass.selectedObjects = achado ? [achado.alvo.objeto] : []; } // o filme traz luzes novas
       renderer.domElement.style.cursor = achado ? 'pointer' : 'grab';
     };
@@ -1739,10 +1747,16 @@ export default function SolarSystemPhotorealistic() {
       if (ritmo.avaliar(hora, { pronta: hora - subiuAlgo > 2000, custo, calma: rapidez < 0.6 })) { lastW = 0; mudouDeTamanho = true; }
     };
 
-    // Os nomes: na exploração e, no fim do filme, com a cena que clareia. Aberta, a ficha fica só com o dela
+    // Os nomes: na exploração e, no fim do filme, com a cena que clareia. O que está por cima da cena se mede de vez em quando: abre, fecha e muda de lugar sem avisar
+    let ocupado = [], topo = 0, faltaMedir = 0;
     const nomear = (delta) => {
-      const { infoPopupOpen, selectedObject: ficha, sidebarOpen } = useSolarSystemStore.getState(), aberta = infoPopupOpen && ficha && claro === 1;
-      R.nomes.arrumar(renderer, camera, { quanto: R.latestShowLabels && !mundo.cobre() ? claro : 0, so: aberta ? alvoPorChave(ficha.sceneKey || ficha.name)?.objeto || scene : null, esquerda: sidebarOpen && claro === 1 && window.innerWidth >= 768 ? 288 : 0, delta, escala: guiando ? THREE.MathUtils.clamp(window.innerHeight / 650, 1, 1.7) : 1 });
+      faltaMedir -= delta;
+      if (guiando) { ocupado = []; topo = 0; faltaMedir = 0; } else if (faltaMedir <= 0) {
+        const cena = container.getBoundingClientRect(); // com a lista aberta, a cena começa ao lado dela
+        faltaMedir = 0.3; topo = Math.max(0, (document.querySelector('.topo nav')?.getBoundingClientRect().bottom || 0) - cena.top);
+        ocupado = [...document.querySelectorAll('.topo img, .topo button, .lista, .ficha, .comandos > div, .ver-tudo, .dica')].map((no) => { const { left, top, right, bottom } = no.getBoundingClientRect(); return [left - cena.left, top - cena.top, right - cena.left, bottom - cena.top]; });
+      }
+      R.nomes.arrumar(renderer, camera, { quanto: mundo.cobre() ? 0 : claro, menores: Number(R.latestShowLabels), filme: guiando, topo, ocupado, delta, escala: guiando ? THREE.MathUtils.clamp(window.innerHeight / 650, 1, 1.7) : 1 });
     };
 
     // Render loop

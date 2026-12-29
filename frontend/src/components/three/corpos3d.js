@@ -17,7 +17,8 @@ export const GLB_DO_CORPO = {
   Saturn: 'saturno', Uranus: 'urano', Neptune: 'netuno', Pluto: 'plutao',
   Lua: 'lua', Moon: 'lua', Phobos: 'fobos', Deimos: 'deimos', Io: 'io', Europa: 'europa',
   Ganymede: 'ganimedes', Callisto: 'calisto', Titan: 'tita', Enceladus: 'encelado', Mimas: 'mimas',
-  Rhea: 'reia', Titania: 'titania', Oberon: 'oberon', Miranda: 'miranda', Triton: 'tritao', Charon: 'caronte'
+  Rhea: 'reia', Titania: 'titania', Oberon: 'oberon', Miranda: 'miranda', Triton: 'tritao', Charon: 'caronte',
+  Proteus: 'mimas' // ninguém mapeou Proteu: são as crateras de Mimas, escurecidas (escurece, em NATURAL_MOONS)
 };
 
 let loader = null;

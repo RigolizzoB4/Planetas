@@ -18,13 +18,14 @@ Simulação interativa 3D do Sistema Solar com metáfora ERP/APIs, construída c
 
 ### 🎮 Controles
 - **No alto**: as cápsulas da jornada, nos mesmos lugares: Som, Filme, Jornada e Menu, que abre e fecha a lista
-- **Barra**: Pausar, Nomes, Aproximar e Afastar, com o nome à vista. Em "Mais" ficam girar por botão, a vista de cima, as órbitas, o corte do Sol e a tela cheia
+- **Nomes** (`three/nomes.js`): o de cada planeta, com a área, fica na tela enquanto ele estiver nela; o de cada lua e satélite é menor e procura lugar em volta. Todo nome se clica, como o corpo
+- **Barra**: Pausar, Nomes (liga e desliga os das luas e dos satélites), Aproximar e Afastar, com o nome à vista. Em "Mais" ficam girar por botão, a vista de cima, as órbitas, o corte do Sol e a tela cheia
 - **Sem arrastar**: com o foco na cena, as setas giram, e `+` e `−` aproximam e afastam (`lib/gestos.js`)
 - **Perto de um planeta**: aparece "Ver o sistema inteiro"
 - **Lista**: os planetas e o que cada um é na B4, as etapas da operação, as áreas de apoio e uma busca que também acha as perguntas dos cursos
 
 ### 📊 Painel de Informações
-- Ficha de cada planeta: o nome da área, o que acontece ali, a lição, a ferramenta, as etapas e o curso da área
+- Ficha de cada planeta, lua e satélite: o nome da área, o que o corpo é, o que acontece ali, a lição, as curiosidades, a ferramenta, as etapas e o curso da área
 - Aberta num mundo da jornada, a ficha é uma folha na cor dele, com contraste de 4,5:1 conferido em teste (`lib/papel.js`)
 - Com o backend ligado, a ficha também edita: Nome, Descrição, Imagem, Tipo de API, Endpoints
 - Versionamento de edições
@@ -104,7 +105,8 @@ Sem `REACT_APP_BACKEND_URL` (é assim que o site está publicado na Vercel), a l
 É nesse arquivo que se troca o nome, a descrição e o módulo de cada corpo:
 
 - `sceneKey` é o nome que a cena 3D usa para achar o corpo e não muda;
-- `name` é o nome do corpo celeste: aparece na lista, na ficha e no rótulo do planeta. `description` fala do corpo e aparece na ficha;
+- `name` é o nome do corpo celeste: aparece na lista, na ficha e no nome escrito na cena. `description` diz o que o corpo é ("Lua de Plutão…") e fica embaixo do título
+  da ficha; `customFields.curiosidades` são as frases curtas que a ficha lista;
 - `customFields.moduleName` é a área da B4 que o corpo representa, com o mesmo nome que a viagem usa naquela parada: a ficha,
   a lista e o rótulo dizem "Marte · Checagem";
 - `customFields.ferramenta` é o programa usado ali; `papel`, o que acontece ali, em duas ou três frases;
@@ -213,7 +215,8 @@ teste confere que cada etapa aponta o planeta em que a nave para.
 | Encélado | Tarefas do Comercial | Monday.com |
 | Jason-2 | Documentos e reuniões | Microsoft 365 |
 
-A Aurora 7 é a nave da viagem guiada; a Parker Solar Probe fica só com a ficha do próprio corpo. O site e este repositório são públicos.
+A Aurora 7 é a nave da viagem guiada; a Parker Solar Probe e nove luas (Io, Mimas, Reia, Titânia, Oberon, Miranda, Tritão, Proteu e Caronte) ficam só com a ficha do próprio corpo. No satélite de um curso,
+`customFields.satelite` é o nome escrito na cena. O site e este repositório são públicos.
 
 ## 🚀 A jornada e o filme
 

@@ -19,6 +19,16 @@ const TODOS = chaves(CORPOS);
 const longe = (a, b) => Math.hypot(...a.pos.map((v, i) => v - b.pos[i]));
 const visivel = (p, nome) => id(p, nome).isVisible();
 const FICHA = '[data-ficha]';
+// O nome de um planeta não some: todo planeta à vista, sem painel por cima nem colado nele, tem o dele escrito, com a área
+const todoPlanetaTemNome = async (p, quando) => {
+  await passo(p, 100, 12);
+  const sem = await p.evaluate((fichas) => {
+    const c = window.__teste.camera(), q = document.querySelector('[data-testid="solar-system-canvas"] canvas').getBoundingClientRect(), v = c.position.clone();
+    const escritos = [...document.querySelectorAll('.nomes li:not(.menor)')].filter((li) => Number(li.style.opacity) > 0.9).map((li) => li.innerText.replace(/\s*\n\s*/, ' · '));
+    return fichas.filter(({ chave, nome }) => { window.__teste.cena.scene.getObjectByName(chave).getWorldPosition(v).project(c); const x = q.left + ((v.x + 1) / 2) * q.width, y = q.top + ((1 - v.y) / 2) * q.height, em = (dx, dy) => document.elementFromPoint(x + dx, y + dy)?.tagName; return v.z < 1 && em(0, 0) === 'CANVAS' && [[-60, 0], [60, 0], [0, -30], [0, 30]].every(([dx, dy]) => [undefined, 'CANVAS'].includes(em(dx, dy))) && !escritos.includes(nome); }).map(({ nome }) => nome);
+  }, CORPOS.filter(({ type }) => ['sun', 'planet'].includes(type)).map((c) => ({ chave: c.sceneKey, nome: nomeNaB4(c) })));
+  igual(`todo planeta à vista tem o nome e a área, ${quando}`, sem, []);
+};
 const legenda = async (p) => (await id(p, 'viagem-legenda').textContent()).trim().replaceAll('\u00a0', ' ').replaceAll('\u2060', ''); // as palavras curtas vêm coladas à seguinte
 // Uma frase por legenda. A maior de um capítulo nunca é das de uma palavra só, que saem junto com a seguinte
 const frases = (c) => c.fala.flatMap((f) => f.frases), maiorFrase = (c) => frases(c).reduce((a, b) => (b.texto.length > a.texto.length ? b : a));
@@ -238,7 +248,7 @@ const BLOCOS = {
     igual('a lista tem todos os corpos do arquivo', (await itens(p)).sort(), TODOS);
     for (const c of CORPOS) {
       const m = c.customFields, antes = await foto3d(p), nome = nomeNaB4(c), item = id(p, `sidebar-item-${c.sceneKey}`);
-      igual(`${nome}: item mostra o nome e a área`, (await item.innerText()).split('\n').filter(Boolean), [c.name, m.moduleName].filter(Boolean));
+      igual(`${nome}: item mostra o nome e a área`, (await item.innerText()).split('\n').filter(Boolean), [c.name, m.moduleName || c.description]);
       await item.click(); await passo(p, 400, 5);
       const ficha = await p.evaluate(() => {
         const f = document.querySelector('[data-ficha]'), texto = (q) => f.querySelector(q)?.textContent ?? null; if (!f) return null;
@@ -312,8 +322,8 @@ const BLOCOS = {
     verificar('pausar para a cena', Math.abs(b.giro - a.giro) < 1e-9 && await id(p, 'play-pause').innerText() === 'Continuar', `giro ${a.giro} > ${b.giro}`);
     [a, b] = await clicar('play-pause');
     verificar('continuar solta a cena', b.giro > a.giro && await id(p, 'play-pause').innerText() === 'Pausar');
-    [a, b] = await clicar('toggle-labels'); verificar('ocultar os nomes', a.rotulos > 0 && b.rotulos === 0, `${a.rotulos} > ${b.rotulos}`);
-    [, b] = await clicar('toggle-labels'); verificar('mostrar os nomes', b.rotulos > 0, b.rotulos);
+    [a, b] = await clicar('toggle-labels'); verificar('Nomes apaga os das luas e dos satélites; os dos planetas ficam', a.menores > 0 && b.menores === 0 && b.rotulos > 0, `luas e satélites: ${a.menores} > ${b.menores}; no total, ${b.rotulos}`);
+    [, b] = await clicar('toggle-labels'); verificar('e os traz de volta', b.menores > 0, b.menores);
     const gesto = async (fazer) => { const antes = await foto3d(p); await fazer(); await passo(p, 16, 18); return [antes, await foto3d(p)]; };
     [a, b] = await gesto(() => id(p, 'aproximar').click()); verificar('aproximar', dist(b) < dist(a) * 0.8, `${dist(a)} > ${dist(b)}`);
     [a, b] = await gesto(() => id(p, 'afastar').click()); verificar('afastar', dist(b) > dist(a) * 1.2, `${dist(a)} > ${dist(b)}`);
@@ -338,24 +348,39 @@ const BLOCOS = {
     igual('todo botão tem nome', await p.$$eval('header button, [data-testid=controls-panel] button', (bs) => bs.filter((x) => !(x.getAttribute('aria-label') || x.title || x.textContent.trim())).length), 0);
     await id(p, 'mais').click();
 
-    // De longe, cada planeta vale 24 px em volta: o nome aparece ao apontar, e o toque abre a ficha. Quem está à vista, e longe dos outros, depende da hora em que a página abriu: aponta para até quatro
+    // De longe, cada planeta vale 24 px em volta: o nome acende ao apontar, e o toque abre a ficha. Quem está à vista, e longe dos outros, depende da hora em que a página abriu: aponta para até quatro
     await passo(p, 50, 2);
-    const naTela = await p.evaluate((chaves) => {
+    const naTela = await p.evaluate((corpos) => {
       const { cena } = window.__teste, c = window.__teste.camera(), q = document.querySelector('[data-testid="solar-system-canvas"] canvas').getBoundingClientRect(), v = c.position.clone();
-      const todos = chaves.map((n) => { const no = cena.scene.getObjectByName(n); if (!no) return null; no.getWorldPosition(v).project(c); return { n, frente: v.z < 1, x: q.left + ((v.x + 1) / 2) * q.width, y: q.top + ((1 - v.y) / 2) * q.height }; }).filter((o) => o?.frente);
-      const livre = ({ n, x, y }) => document.elementFromPoint(x + 14, y + 8)?.tagName === 'CANVAS' && document.elementFromPoint(x - 12, y + 10)?.tagName === 'CANVAS' && !todos.some((o) => o.n !== n && Math.hypot(o.x - x, o.y - y) < 45);
+      const todos = corpos.map(([n, nome]) => { const no = cena.scene.getObjectByName(n); if (!no) return null; no.getWorldPosition(v).project(c); return { n, nome, frente: v.z < 1, x: q.left + ((v.x + 1) / 2) * q.width, y: q.top + ((1 - v.y) / 2) * q.height }; }).filter((o) => o?.frente);
+      const nomes = [...document.querySelectorAll('.nomes li')].filter((li) => Number(li.style.opacity) > 0).map((li) => ({ de: li.firstChild.textContent, r: li.getBoundingClientRect() }));
+      const vazio = (px, py, de) => document.elementFromPoint(px, py)?.tagName === 'CANVAS' && !nomes.some((o) => o.de !== de && px > o.r.left - 15 && px < o.r.right + 15 && py > o.r.top - 15 && py < o.r.bottom + 15); // o nome de outro corpo também é botão, e passa na frente
+      const livre = ({ n, nome, x, y }) => vazio(x + 14, y + 8, nome) && vazio(x - 12, y + 10, nome) && !todos.some((o) => o.n !== n && Math.hypot(o.x - x, o.y - y) < (o.n === 'Sun' ? 120 : 45)); // o disco do Sol é grande: colado nele, o ponteiro já está no Sol
       return todos.filter(({ n }) => ['Mars', 'Venus', 'Mercury', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'].includes(n)).filter(livre).slice(0, 4);
-    }, CORPOS.filter((c) => c.type !== 'curso').map((c) => c.sceneKey)); // de longe, o satélite de um curso não rouba o toque do planeta
+    }, CORPOS.filter((c) => c.type !== 'curso').map((c) => [c.sceneKey, c.name])); // de longe, o satélite de um curso não rouba o toque do planeta
     verificar('há planeta à vista, longe dos outros', naTela.length > 0, naTela.map(({ n }) => n).join());
     const nomeDe = (n) => nomeNaB4(CORPOS.find((c) => c.sceneKey === n));
     for (const [i, { n, x, y }] of naTela.entries()) {
-      await p.mouse.move(x + 14, y + 8); await p.waitForTimeout(80); await passo(p, 33, 2); /* o Chrome entrega o mouse no quadro seguinte dele, e a cena vê quem está embaixo uma vez por quadro */ igual(`apontar a 16 px de ${n} mostra o nome`, await id(p, 'nome-apontado').innerText(), nomeDe(n));
+      await p.mouse.move(x + 14, y + 8); await p.waitForTimeout(80); await passo(p, 33, 2); /* o Chrome entrega o mouse no quadro seguinte dele, e a cena vê quem está embaixo uma vez por quadro */ igual(`apontar a 16 px de ${n} acende o nome dele`, await p.$$eval('.nomes .apontado', (l) => l.map((li) => li.innerText.replace('\n', ' · '))), [nomeDe(n)]);
       if (!i) await capturar(p, 'botoes_nome_apontado');
     }
     await p.mouse.click(naTela[0].x - 12, naTela[0].y + 10); await passo(p, 400, 6);
     igual('tocar a 16 px do planeta abre a ficha dele', await p.locator(FICHA).getAttribute('aria-label'), nomeDe(naTela[0].n));
     verificar('perto de um planeta, aparece "Ver o sistema inteiro"', await visivel(p, 'ver-tudo')); await capturar(p, 'botoes_perto');
     [, b] = await clicar('ver-tudo'); verificar('e ele devolve a vista geral, com a ficha fechada', dist(b) > 100 && !(await p.locator(FICHA).count()) && !(await id(p, 'ver-tudo').count()), b.pos.join());
+    await todoPlanetaTemNome(p, 'na vista geral');
+
+    // Todo nome é um botão: o de um planeta, o de uma lua e o de um satélite
+    const naCena = () => p.$$eval('.nomes li', (l) => l.filter((li) => Number(li.style.opacity) > 0.9).map((li) => { const r = li.getBoundingClientRect(); return { nome: li.firstChild.textContent, menor: li.classList.contains('menor'), letra: parseFloat(li.style.fontSize), x: r.x + r.width / 2, y: r.y + r.height / 2 }; }).filter(({ x, y }) => document.elementFromPoint(x, y)?.tagName === 'CANVAS'));
+    const vistos = await naCena(), maiores = vistos.filter((n) => !n.menor), menores = vistos.filter((n) => n.menor);
+    verificar('os nomes de luas e satélites são menores que os dos planetas', menores.length > 3 && Math.max(...menores.map((n) => n.letra)) < Math.min(...maiores.map((n) => n.letra)), `${menores.map((n) => n.nome).join()}`);
+    for (const { nome } of [maiores[0], menores[0], menores.find((n) => n.nome === 'Jason-2') || menores[1]]) {
+      const { x, y } = (await naCena()).find((n) => n.nome === nome);
+      await p.mouse.click(x, y); await passo(p, 400, 6);
+      igual(`clicar no nome ${nome} abre a ficha`, (await p.locator(FICHA).getAttribute('aria-label')).split(' · ')[0], nome);
+      await todoPlanetaTemNome(p, `com a ficha de ${nome} aberta`);
+      await clicar('ver-tudo');
+    }
   },
 
   async links(p) {
@@ -592,12 +617,12 @@ const PROPRIOS = {
   },
   async reduzido(n) {
     const p = await abrirPagina(n, { reduzido: true });
-    const mexendo = () => p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().duration > 0).map((a) => a.animationName || a.transitionProperty));
+    const mexendo = () => p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().duration > 0 && a.transitionProperty !== 'opacity').map((a) => a.animationName || a.transitionProperty)); // os comandos do filme somem e voltam aos poucos, sem sair do lugar
     verificar('a abertura aparece sem animação', !(await mexendo()).length, (await mexendo()).join());
     await p.keyboard.press('ArrowDown'); await passo(p, 16, 4); const parado = await foto3d(p); igual('a passagem é um corte: já está no mundo seguinte', await id(p, 'jornada').getAttribute('data-mundo'), JORNADA.paradas[0].corpo);
     await passo(p, 500, 4); verificar('e a câmera não deriva', longe(parado, await foto3d(p)) < 1e-3, String(longe(parado, await foto3d(p))));
     await embarcar(p); await irPara(p, 22);
-    verificar('voo: tarjas e nome sem animação', !(await mexendo()).length);
+    verificar('voo: tarjas e nome sem animação', !(await mexendo()).length, (await mexendo()).join());
     // cada plano é uma foto: a câmera fica parada dentro dele e só muda no corte
     const c = CAPITULOS.find((x) => x.id === 'mercado');
     await irPara(p, c.fala[0].t + 0.4); const foto = await foto3d(p); await irPara(p, c.fala[0].t + 1.9); const mesma = await foto3d(p);

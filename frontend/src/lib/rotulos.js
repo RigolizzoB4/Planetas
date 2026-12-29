@@ -30,6 +30,7 @@ export const achado = (textos, busca) => busca.trim().split(/\s+/).every((palavr
 // O que a cena escreve em cada rótulo: o nome do corpo e, embaixo, a área. Módulo ilustrativo (`exemplo: true`) leva a mesma marca da ficha.
 export function textoDoRotulo(ficha, registro) {
   const campos = registro?.customFields || {};
+  if (campos.satelite) return { texto: campos.satelite, sub: `Curso · ${registro.name}` }; // o satélite real que leva o curso
   return {
     texto: registro?.name || NOME_PT[ficha.chave] || ficha.chave,
     sub: campos.moduleName ? `${campos.moduleName}${campos.exemplo ? ' (exemplo)' : ''}` : ''

@@ -43,14 +43,21 @@ test('planeta sem lição, ou aparelho sem 3D e sem o filme, não oferece nada',
   expect(botao()).not.toBeNull(); // sem 3D, a lição passa em vídeo
 });
 
-test('num mundo da jornada a ficha veste a cor dele e não repete o que está em volta: nem o planeta no título, nem a foto, nem o corpo celeste', () => {
+test('num mundo da jornada a ficha veste a cor dele e não repete o que está em volta: nem o planeta no título, nem a foto', () => {
   const marte = { id: 'marte', sceneKey: 'Mars', name: 'Marte', type: 'planet', description: 'O planeta vermelho.', customFields: { moduleName: 'Checagem', ferramenta: 'Contatos de Sacados', papel: 'Liga para o comprador.' } };
   act(() => { useSolarSystemStore.setState({ viagem: 'jornada' }); useSolarSystemStore.getState().setSelectedObject(marte); });
   expect(ficha().getAttribute('aria-label')).toBe('Marte · Checagem');
-  expect(ficha().textContent).toBe('ChecagemLiga para o comprador.Lição de Marte: a ligação e os golpes 2:46FerramentaContatos de Sacados');
+  expect(ficha().textContent).toBe('ChecagemO planeta vermelho.Liga para o comprador.Lição de Marte: a ligação e os golpes 2:46FerramentaContatos de Sacados');
   expect(ficha().querySelector('img')).toBeNull();
   expect([ficha().className, ficha().style.getPropertyValue('--papel')]).toEqual(['ficha do-mundo', 'rgb(233,194,176)']);
   act(() => useSolarSystemStore.setState({ viagem: 'livre' }));
   expect([ficha().className, ficha().style.getPropertyValue('--papel')]).toEqual(['ficha', '']); // na exploração ela é escura, como tudo ali
   expect(ficha().textContent).toContain('O planeta vermelho.');
+});
+
+test('a ficha diz, embaixo do nome, o que o corpo é, e traz as curiosidades dele', () => {
+  const mostrar = (corpo) => { act(() => useSolarSystemStore.getState().setSelectedObject({ id: corpo.sceneKey, type: 'satellite', ...corpo })); return ficha().textContent; };
+  expect(mostrar({ sceneKey: 'Charon', name: 'Caronte', description: 'Lua de Plutão.', customFields: { curiosidades: ['Mostra sempre a mesma face.', 'Foi descoberta em 1978.'] } })).toBe('CaronteLua de Plutão.CuriosidadesMostra sempre a mesma face.Foi descoberta em 1978.');
+  expect([...ficha().querySelectorAll('[data-testid=curiosidades] li')].map((li) => li.textContent)).toEqual(['Mostra sempre a mesma face.', 'Foi descoberta em 1978.']);
+  expect(mostrar({ sceneKey: 'Io', name: 'Io', description: 'Lua de Júpiter.', customFields: { curiosidades: 'texto solto' } })).toBe('IoLua de Júpiter.'); // o arquivo de dados é editado à mão
 });

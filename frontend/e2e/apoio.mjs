@@ -91,7 +91,7 @@ function preparar() {
     foto() { // o que dá para comparar da cena antes e depois de um botão
       const c = this.camera(), conta = (campo) => { let n = 0; cena.scene.traverse((o) => { if (o.userData[campo] && o.visible) n += 1; }); return n; };
       const visiveis = []; cena.scene.traverse((o) => visiveis.push(o.visible ? 1 : 0));
-      return { pos: c.position.toArray().map((v) => Math.round(v * 100) / 100), fov: c.fov, rotulos: [...document.querySelectorAll('.nomes li')].filter((li) => Number(li.style.opacity) > 0).length, orbitas: conta('isOrbit'), visiveis: visiveis.join(''), giro: cena.scene.getObjectByName('SolarSystemRoot').rotation.y };
+      return { pos: c.position.toArray().map((v) => Math.round(v * 100) / 100), fov: c.fov, rotulos: [...document.querySelectorAll('.nomes li')].filter((li) => Number(li.style.opacity) > 0).length, menores: [...document.querySelectorAll('.nomes .menor')].filter((li) => Number(li.style.opacity) > 0).length, orbitas: conta('isOrbit'), visiveis: visiveis.join(''), giro: cena.scene.getObjectByName('SolarSystemRoot').rotation.y };
     }
   };
 }
