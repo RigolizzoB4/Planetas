@@ -1,16 +1,23 @@
 // Pedras do cinturão, em volta do caminho da nave: três formas lascadas, com o relevo de verdade das terras altas da Lua
 // projetado por três lados (tools/blender/mapas_nasa.py, "rocha").
 import * as THREE from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils';
+import { arquivo } from '../../../lib/arquivo';
+import { criarFolego } from '../../../lib/respiro';
+import { abrirFoto } from '../texturasLeves';
 
 const CIMA = new THREE.Vector3(0, 1, 0), QUANTAS = 170, FORMAS = 3;
 const acaso = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 // Um bloco: esfera cortada por planos ao acaso, achatada e com ondulação larga; os detalhes ficam com a textura
 function bloco(semente, fino) {
-  const crua = new THREE.IcosahedronGeometry(1, fino);
-  crua.deleteAttribute('normal'); crua.deleteAttribute('uv'); // só com a posição, os pontos iguais se juntam
-  const g = mergeVertices(crua, 1e-4), p = g.getAttribute('position'), v = new THREE.Vector3(), a = (n) => acaso(semente * 100 + n);
+  // Os pontos iguais se juntam: a chave é o lugar deles, em décimos de milésimo
+  const crua = new THREE.IcosahedronGeometry(1, fino).getAttribute('position'), vistos = new Map(), indice = [], pontos = [], casa = (x) => Math.round(x * 1e4) + 1e4, LADO = 20001;
+  for (let n = 0; n < crua.count; n++) {
+    const x = crua.getX(n), y = crua.getY(n), z = crua.getZ(n), chave = (casa(x) * LADO + casa(y)) * LADO + casa(z);
+    if (!vistos.has(chave)) { vistos.set(chave, vistos.size); pontos.push(x, y, z); }
+    indice.push(vistos.get(chave));
+  }
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pontos, 3)).setIndex(indice), p = g.getAttribute('position'), v = new THREE.Vector3(), a = (n) => acaso(semente * 100 + n);
   // Cada corte: para que lado olha e a que distância do centro passa
   const cortes = Array.from({ length: 13 }, (_, n) => [new THREE.Vector3(a(n) - 0.5, a(n + 20) - 0.5, a(n + 40) - 0.5).normalize(), 0.58 + 0.34 * a(n + 60)]);
   for (let n = 0; n < p.count; n++) {
@@ -45,17 +52,19 @@ export function criarPedras() {
   grupo.visible = false;
   // De cada forma, uma parte com a malha fina, para as pedras grandes, e o resto com a leve
   const malhas = Array.from({ length: FORMAS * 2 }, (_, n) => {
-    const m = new THREE.InstancedMesh(bloco(1 + (n % FORMAS), n < FORMAS ? 13 : 5), material, QUANTAS);
+    const m = new THREE.InstancedMesh(new THREE.BufferGeometry(), material, QUANTAS); // a forma chega com a textura (carregar): elas só aparecem minutos depois, e esculpi-las custa
     m.frustumCulled = false; m.raycast = () => {};
     m.setColorAt(0, new THREE.Color(1, 1, 1)); // com cor desde já, para o ensaio montar o programa certo
     grupo.add(m);
     return m;
   });
-  const pronta = new THREE.TextureLoader().loadAsync(`${process.env.PUBLIC_URL || ''}/textures/alta/rocha.webp`)
-    .then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; textura.value = t; })
-    .catch((erro) => console.warn('[viagem] a textura das pedras não carregou:', erro?.message || erro));
+  const carregar = async () => {
+    const folego = criarFolego(0);
+    for (const [n, m] of malhas.entries()) { await folego(); m.geometry = bloco(1 + (n % FORMAS), n < FORMAS ? 13 : 5); }
+    const t = await abrirFoto(arquivo('/textures/alta/rocha.webp'), true); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; textura.value = t;
+  };
   return {
-    grupo, pronta, textura,
+    grupo, carregar, textura,
     // Espalha as pedras num tubo em volta do trecho, deixando livre o meio, por onde a nave passa, o caminho da câmera (olhos)
     // e a frente do planeta: ali elas pareceriam coladas nele
     espalhar(de, ate, olhos, { centro, raio }) {

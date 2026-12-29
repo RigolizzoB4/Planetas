@@ -33,11 +33,11 @@ describe('cursos da Academia', () => {
     expect(cursosDe([antifraude])[0].link).toBe('https://portal/antifraude.html');
   });
 
-  test('a ficha mostra o próprio curso, os da área ou, sem curso da área, os de toda a equipe', () => {
+  test('a ficha mostra o próprio curso ou os da área dela; área sem curso não oferece nenhum', () => {
     expect(ids(antifraude)).toEqual(['antifraude']);
     expect(ids(marte)).toEqual(['antifraude']);
-    expect(ids(urano)).toEqual(['etica']);
-    expect(ids(aurora)).toEqual(['etica', 'antifraude']);
-    expect(ids({ id: 'parker', sceneKey: 'Parker', customFields: {} })).toEqual([]);
+    expect(ids(urano)).toEqual([]);
+    expect(ids(aurora)).toEqual([]);
+    expect(ids({ id: 'terra', name: 'Earth' })).toEqual(['etica']); // sem chave da cena, vale o nome
   });
 });

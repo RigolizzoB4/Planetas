@@ -1,7 +1,7 @@
 // Satélites dos cursos da Academia B4: um por curso, em volta do corpo da área a que ele serve. O texto e o link de
 // cada um ficam em public/dados/corpos.json (tipo "curso"); a órbita, em orbitasDosCursos.js.
 import * as THREE from 'three';
-import { trocarPorModelo } from './corpos3d';
+import { aparecerPronto, trocarPorModelo } from './corpos3d';
 import { darAcabamento } from './acabamento';
 import { ORBITAS_DOS_CURSOS } from './orbitasDosCursos';
 
@@ -17,7 +17,7 @@ function luzinha() {
   return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: 0xf3ae3e, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 }
 
-// corpoDe(chave) -> malha que o satélite acompanha; rotulo(chave) -> sprite com o nome do curso
+// corpoDe(chave) -> malha que o satélite acompanha; rotulo(chave, raio) -> o nome do curso, para pôr em cima dele
 export function criarCursos(corpoDe, rotulo, estudio) {
   const cursos = [], farol = luzinha();
   ORBITAS_DOS_CURSOS.forEach((cfg) => {
@@ -30,14 +30,13 @@ export function criarCursos(corpoDe, rotulo, estudio) {
     alvo.userData = { ...clique };
     const luz = new THREE.Sprite(farol);
     luz.scale.setScalar(cfg.tamanho * 0.13); luz.position.y = cfg.tamanho * 0.36; luz.raycast = () => {};
-    const nome = rotulo(cfg.chave);
-    nome.position.y = cfg.tamanho + 0.25;
+    const nome = rotulo(cfg.chave, cfg.tamanho * 0.6);
     const eixo = new THREE.Group(); eixo.rotation.set(0.35, cfg.angulo, 0.25);
     grupo.add(alvo, luz, nome, eixo);
     pai.add(grupo);
     cursos.push({ mesh: grupo, luz, pai, raio: cfg.tamanho * 0.6, cfg, angle: cfg.angulo, orbitRadius: cfg.orbita, yOffset: cfg.alto, bobAmp: 0, speed: cfg.velocidade });
     trocarPorModelo(eixo, `curso_${cfg.modelo}`, cfg.tamanho, clique)
-      .then((modelo) => darAcabamento(modelo, estudio, { modoDe: materiaDe, dobras: cfg.dobras, azul: cfg.azul, rede: cfg.rede }))
+      .then((modelo) => { darAcabamento(modelo, estudio, { modoDe: materiaDe, dobras: cfg.dobras, azul: cfg.azul, rede: cfg.rede }); aparecerPronto([modelo]); })
       .catch((erro) => console.warn('[cursos] o satélite não carregou:', erro?.message || erro));
   });
   return cursos;

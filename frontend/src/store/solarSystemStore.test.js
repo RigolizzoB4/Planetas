@@ -1,8 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import { findBySceneKey, useSolarSystemStore, DADOS_URL } from './solarSystemStore';
-import { cursosDaFicha } from '../lib/esteira';
+import { cursosDe } from '../lib/esteira';
 import { ORBITAS_DOS_CURSOS } from '../components/three/orbitasDosCursos';
+import roteiro from '../components/three/viagem/roteiro.json';
 
 const estadoInicial = useSolarSystemStore.getInitialState();
 const responder = (corpo, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 500, json: () => Promise.resolve(corpo) });
@@ -190,33 +191,57 @@ describe('arquivo de dados do site', () => {
     expect(incompletas).toEqual([]);
   });
 
-  // O painel da esteira filtra pela lista `gates`; a ficha mostra o texto `esteira`. Os dois tem que dizer o mesmo.
-  test('todo gate citado na lista de um corpo existe na esteira e aparece no texto da ficha desse corpo', () => {
-    const rotuloDe = Object.fromEntries(esteira.map((g) => [g.id, g.rotulo]));
-    const furos = corpos.flatMap((c) => (c.customFields.gates || [])
-      .filter((id) => !rotuloDe[id] || !c.customFields.esteira.includes(rotuloDe[id]))
-      .map((id) => `${c.sceneKey}: ${id}`));
-    expect(furos).toEqual([]);
+  test('as areas em volta da esteira trazem os mesmos campos, com id proprio', () => {
+    expect(dados.apoio.map((a) => a.rotulo)).toEqual(['Governança', 'Financeiro', 'RH', 'Tecnologia', 'Marketing', 'Secretaria']);
+    expect(dados.apoio.filter((a) => !/^area-/.test(a.id) || !['rotulo', 'nome', 'area', 'texto'].every((campo) => typeof a[campo] === 'string' && a[campo]))).toEqual([]);
+    const citadas = corpos.flatMap((c) => c.customFields.gates || []).filter((id) => id.startsWith('area-'));
+    expect(citadas.filter((id) => !dados.apoio.some((a) => a.id === id))).toEqual([]);
   });
 
-  test('na ficha, o nome que vem depois do gate e o da area daquela etapa', () => {
-    const areaDe = Object.fromEntries(esteira.map((g) => [g.rotulo, g.area]));
-    const furos = [];
-    corpos.forEach((c) => (c.customFields.esteira || '').split(';').forEach((trecho) => {
-      const [, gates, nome] = trecho.trim().match(/^(G[\d.–G e]+) · ([^:.,]+)/) || [];
-      (gates ? gates.split(' e ') : []).forEach((rotulo) => {
-        if (areaDe[rotulo] !== nome.trim()) furos.push(`${c.sceneKey}: ${rotulo} · ${nome.trim()} (na esteira: ${areaDe[rotulo]})`);
-      });
-    }));
-    expect(furos).toEqual([]);
+  const area = (chave) => corpos.find((c) => c.sceneKey === chave), noCorpo = (id) => corpos.filter((c) => c.customFields.gates?.includes(id)).map((c) => c.sceneKey);
+  const paradas = roteiro.capitulos.filter(({ corpo }) => corpo);
+
+  test('toda etapa e toda area de apoio fica em algum planeta, e a etapa, no planeta em que a nave para', () => {
+    const ids = [...dados.esteira, ...dados.apoio].map(({ id }) => id);
+    expect(ids.filter((id) => !noCorpo(id).length)).toEqual([]);
+    expect(corpos.flatMap((c) => c.customFields.gates || []).filter((id) => !ids.includes(id))).toEqual([]);
+    paradas.forEach(({ corpo, gates = [] }) => gates.forEach((id) => expect(noCorpo(id)).toContain(corpo)));
   });
 
-  test('a Aurora 7 leva a Academia B4: sete cursos que somam 55 modulos', () => {
-    const cursos = cursosDaFicha(corpos, corpos.find((c) => c.sceneKey === 'Aurora 7'));
+  test('a lista comeca pelas paradas da viagem, na ordem dela', () => {
+    const ordem = [...new Set(paradas.map(({ corpo }) => corpo))];
+    expect(corpos.slice(0, ordem.length).map((c) => c.sceneKey)).toEqual(ordem);
+  });
+
+  test('um nome so por planeta: o da ficha e o que a viagem usa na parada', () => {
+    const palavras = (texto) => texto.toLowerCase().match(/[\p{L}\d]{2,}/gu);
+    // "Mesa de Operações e o fundo" junta as paradas da Mesa e do FIDC; "Checagem da entrega" e a parada "Checagem · Entrega"
+    [...new Set(paradas.map(({ corpo }) => corpo))].forEach((corpo) => {
+      const primeira = paradas.find((c) => c.corpo === corpo && c.id !== 'cabine');
+      const naFicha = palavras(area(corpo).customFields.moduleName);
+      expect([corpo, palavras(primeira.area).filter((p) => !naFicha.includes(p))]).toEqual([corpo, []]);
+    });
+  });
+
+  test('a ferramenta da ficha e so o nome dela, sem dizer onde fica', () => {
+    expect(corpos.map((c) => c.customFields?.ferramenta || '').filter((nome) => /\bno FX\b/.test(nome))).toEqual([]);
+  });
+
+  test('as perguntas da busca apontam cursos e corpos que existem, sem repetir e sem ensinar a mexer no FX', () => {
+    const perguntas = JSON.parse(fs.readFileSync(path.join(__dirname, '../../public/dados/perguntas.json'), 'utf8'));
+    const ids = corpos.map((c) => c.id), chaves = corpos.map((c) => c.sceneKey), textos = Object.values(perguntas).flatMap((porCorpo) => Object.values(porCorpo).flat());
+    expect(Object.keys(perguntas).filter((id) => !ids.includes(id))).toEqual([]);
+    expect(Object.values(perguntas).flatMap(Object.keys).filter((chave) => !chaves.includes(chave))).toEqual([]);
+    expect(new Set(textos).size).toBe(textos.length); expect(textos.filter((t) => !t.endsWith('?') || /\bFX\b|clique|botão|menu/i.test(t))).toEqual([]);
+  });
+
+  test('sao sete cursos, que somam 55 modulos, com o link na Academia da casa', () => {
+    const cursos = cursosDe(corpos);
     expect(cursos).toHaveLength(7);
     expect(cursos.reduce((soma, curso) => soma + curso.modulos, 0)).toBe(55);
     const areas = corpos.map((c) => c.sceneKey);
-    cursos.forEach((curso) => { expect(curso.link).toMatch(/^https:\/\/.+\.html$/); expect(areas).toContain(curso.area); });
+    cursos.forEach((curso) => { expect(curso.link).toMatch(/^https:\/\/academia\.creditob4\.com\.br\/.+\.html$/); expect(areas).toContain(curso.area); });
+    expect(dados.academia.link).toBe('https://academia.creditob4.com.br/');
     // cada satélite gira em volta do corpo que a ficha diz
     expect(ORBITAS_DOS_CURSOS.map(({ chave, em }) => `${chave} ${em}`).sort()).toEqual(corpos.filter((c) => c.type === 'curso').map((c) => `${c.sceneKey} ${c.customFields.curso.area}`).sort());
   });
@@ -226,25 +251,12 @@ describe('arquivo de dados do site', () => {
   });
 
   // A sonda Parker nao e modulo da B4: fica so com a ficha do proprio corpo.
-  test('todo modulo da B4 diz, em texto, o que faz, onde entra na esteira e como se liga ao FX', () => {
-    const semTexto = corpos
+  test('toda ficha da B4 diz, em ate 250 letras, o que acontece ali', () => {
+    const fora = corpos
       .filter((c) => c.sceneKey !== 'Parker Solar Probe' && c.type !== 'curso')
-      .filter((c) => !['papel', 'esteira', 'ligacao'].every((campo) => typeof c.customFields[campo] === 'string' && c.customFields[campo]))
+      .filter(({ customFields: { papel } }) => typeof papel !== 'string' || !papel || papel.length > 250)
       .map((c) => c.sceneKey);
-    expect(semTexto).toEqual([]);
-  });
-
-  // Um nome por gate em todos os corpos: quem busca "G2" lê sempre a mesma área.
-  test('cada gate tem o mesmo nome em todos os corpos', () => {
-    const nomes = {};
-    corpos.forEach((c) => {
-      (c.customFields.esteira || '').split(';').forEach((trecho) => {
-        const [, gates, nome] = trecho.trim().match(/^(G[\d–G e]+) · ([^:.,]+)/) || [];
-        if (gates) (nomes[gates] = nomes[gates] || new Set()).add(nome.trim());
-      });
-    });
-    const comDoisNomes = Object.entries(nomes).filter(([, n]) => n.size > 1).map(([gate, n]) => `${gate}: ${[...n].join(' / ')}`);
-    expect(comDoisNomes).toEqual([]);
+    expect(fora).toEqual([]);
   });
 
   // As chaves que a cena 3D conhece (PLANETS e SATELLITES em SolarSystemPhotorealistic.jsx, mais o Sol e as duas naves).

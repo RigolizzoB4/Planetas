@@ -1,11 +1,13 @@
-"""Junta as dezoito imagens de fabrica.py nas catorze que o site usa. De perto: o luar, com o céu transparente; as três levas de
+"""Junta as imagens de fabrica.py nas que o site usa. De perto: o luar, com o céu transparente; as três levas de
 luz, em cinza, uma em cima da outra; e a luz dourada que chega, no alto (vermelho) e perto do telhado (verde). De longe: o luar e a luz branca que
 sai, nos mesmos dois lugares. Na visita, na doca do comprador e na fábrica acesa do fim: o luar e uma leva só, com as cores dela;
-na doca, também a luz do pagamento e a da ligação; no fim, a do amanhecer. As luzes são guardadas em raiz.
-Precisa de OpenEXR, OpenCV e Pillow. Uso: python -I fabrica_web.py <pasta dos .exr> <pasta de saída> [largura]"""
-import sys, cv2, numpy as np, OpenEXR
-ENT, SAI = sys.argv[1:3]
-L = int((sys.argv[3:] or ['2400'])[0])  # a largura de cada imagem; a altura sai dela, em 16:9
+na doca, também a luz do pagamento e a da ligação; no fim, a do amanhecer. No tablet, nas notas e na mesa das provas, uma leva só, com o
+escuro em volta; na estrada, o luar e o pisca-alerta. As luzes são guardadas em raiz.
+Precisa de OpenEXR, OpenCV e Pillow. Uso: PAPEIS=<pasta de papeis.py> python -I fabrica_web.py <pasta dos .exr> <pasta de saída> [largura] [só estas]"""
+import os, sys, cv2, numpy as np, OpenEXR
+ENT, SAI = sys.argv[1:3]; SO = sys.argv[4:]
+L = int((sys.argv[3:] or ['2400'])[0])  # a largura de cada imagem
+A = -(-L * 9 // 64) * 4  # a altura, em 16:9, até o múltiplo de quatro: só assim a placa consegue comprimir a imagem (compactar.js)
 TETO = 2.2  # a luz mais forte que cabe no arquivo; fabrica.js desfaz a conta
 GANHO_DO_LUAR = 6  # o luar é fraco: sobe seis vezes, e fabrica.js desconta
 CINZA = np.array([.30, .59, .11], 'f4')  # quanto cada cor pesa no claro que o olho vê
@@ -14,7 +16,7 @@ CINZA = np.array([.30, .59, .11], 'f4')  # quanto cada cor pesa no claro que o o
 def ler(nome):
     c = OpenEXR.File(f'{ENT}/{nome}.exr').channels()
     p = c['RGBA'].pixels if 'RGBA' in c else np.dstack([c[k].pixels for k in 'RGBA'])
-    return cv2.resize(p.astype('f4'), (L, L * 9 // 16), interpolation=cv2.INTER_AREA)
+    return cv2.resize(p.astype('f4'), (L, A), interpolation=cv2.INTER_AREA)
 
 
 def gravar(arquivo, rgb, qualidade):
@@ -32,17 +34,17 @@ def serra(x, arvores=()):
     sorte, k = np.random.default_rng(4), L / 2400
     # as luzes: sai cada quadrado, entra um ponto redondo; e, entre elas, outras, mais fracas
     miudas = cv2.connectedComponentsWithStats((x[..., :3].max(2) > .10).astype('u1'))[2:]
-    luzes = [(st, c) for st, c in zip(miudas[0][1:], miudas[1][1:]) if st[4] < 150 * k * k and st[1] < .37 * L]
+    luzes = [(st, c) for st, c in zip(miudas[0][1:], miudas[1][1:]) if st[4] < 1500 * k * k and st[1] < .37 * L]
     fora = np.zeros(x.shape[:2], 'u1')
     for (cx, cy, w, h, _), _ in luzes: fora[cy - 3:cy + h + 3, max(cx - 3, 0):cx + w + 3] = 1
     fica = (1 - fora).astype('f4'); em_volta = cv2.GaussianBlur(x[..., :3] * fica[..., None], (0, 0), 7 * k) / np.maximum(cv2.GaussianBlur(fica, (0, 0), 7 * k), 1e-4)[..., None]
     x[..., :3] = np.where(fora[..., None] > 0, em_volta, x[..., :3])
-    pontos = [(c, True) for _, c in luzes] + [(luzes[n][1] + (sorte.normal(0, 70 * k), sorte.normal(0, 7 * k)), False) for n in sorte.integers(0, len(luzes), 5 * len(luzes) // 2)]
+    pontos = [(c, True) for _, c in luzes[::2]] + [(luzes[n][1] + (sorte.normal(0, 70 * k), sorte.normal(0, 7 * k)), False) for n in sorte.integers(0, len(luzes), 5 * len(luzes) // 4)] if luzes else []
     for (cx, cy), grande in pontos:
-        r = k * (sorte.uniform(.70, 1.25) if grande else sorte.uniform(.5, .8)); forca = sorte.uniform(.16, .8) if grande else sorte.uniform(.02, .14)
+        r = k * (sorte.uniform(.55, .95) if grande else sorte.uniform(.45, .65)); forca = sorte.uniform(.08, .34) if grande else sorte.uniform(.02, .08)  # no fim da tarde a cidade mal acendeu
         i, j = int(cy), int(cx); y0, y1, x0, x1 = i - 9, i + 10, max(j - 9, 0), min(j + 10, L)
         if x1 - x0 < 4: continue
-        yy, xx = np.mgrid[y0:y1, x0:x1]; cor = np.array([1, .66, .34]) * (1 - (q := sorte.random() ** 2)) + np.array([.92, .96, 1]) * q
+        yy, xx = np.mgrid[y0:y1, x0:x1]; cor = np.array([1, .69, .35]) * (1 - (q := .25 * sorte.random() ** 2)) + np.array([.92, .96, 1]) * q
         x[y0:y1, x0:x1, :3] += (np.exp(-((yy - cy) ** 2 + (xx - cx) ** 2) / (2 * r * r)) * x[y0:y1, x0:x1, 3])[..., None] * cor * forca
     # os para-brisas dos caminhões, acesos sem ter de onde
     vidro = (x[..., :3].max(2) > .03) & (x[..., 2] > x[..., 0] * .95); vidro[:int(.385 * L)] = False; vidro[int(.42 * L):] = False
@@ -66,6 +68,14 @@ def serra(x, arvores=()):
     return x
 
 
+def copas(x):
+    """As árvores da esquerda, vistas de longe: cada folha virava um ponto, e a copa chiava. O miolo dela fica macio; o contorno, não."""
+    k = L / 2400; i, f, c = int(.325 * L), int(.445 * L), int(.492 * L); q = np.sqrt(np.maximum(x[i:f, :c, :3], 0)); claro = q @ CINZA
+    escura = np.clip((.022 - cv2.GaussianBlur(claro, (0, 0), 5 * k)) / .006, 0, 1); macia = cv2.GaussianBlur(q, (0, 0), 2.6 * k) * .55 + cv2.GaussianBlur(q, (0, 0), 7 * k) * .45
+    x[i:f, :c, :3] = (q + (macia - q) * (escura * np.clip((np.arange(c, 0, -1) / (12 * k)), 0, 1))[..., None]) ** 2
+    return x
+
+
 def bruma(x):
     """Ao amanhecer, o campo lá longe pega a cor do céu: sem isso, o chão acabava numa linha preta. As árvores da frente ficam de fora."""
     y, u = np.arange(x.shape[0])[:, None] / L, np.arange(L)[None] / L; chao = (x[:, -L // 14, 3] > .5).argmax() / L
@@ -78,6 +88,7 @@ def luar(vista):
     """O luar, em cor (sRGB), com o céu transparente."""
     x = ler(LUAR.get(vista, f'{vista}_luar'))
     if vista in ('longe', 'folha'): x = serra(x, ((.655, .697), (.7575, .892)) if vista == 'folha' else ())  # onde, em partes da largura, há árvore contra o céu
+    if vista == 'longe': x = copas(x)
     a = np.clip(x[..., 3:], 0, 1)
     cor = segurar(x[..., :3] / np.maximum(a, 1e-3) * GANHO_DO_LUAR, 1)  # a cor, sem a transparência misturada
     srgb = np.where(cor <= .0031308, cor * 12.92, 1.055 * np.clip(cor, 1e-6, None) ** (1 / 2.4) - .055)
@@ -120,14 +131,12 @@ def colorida(nome):
 
 
 LUAR = {'fabrica': 'luar'}  # o luar de perto tem o nome sem a vista
-for vista in ('fabrica', 'longe', 'visita', 'folha', 'doca'):
-    luar(vista)
-levas(['luz1', 'luz2', 'luz3'], 'fabrica_luzes.webp', 93)
-levas(['ouro1', 'ouro2'], 'fabrica_ouro.webp', 94)
-levas(['longe_luz1', 'longe_luz2'], 'longe_luz.webp', 94)
-colorida('visita_luz')
-colorida('folha_luz')
-colorida('doca_luz')
-for nome in ('doca_ouro', 'doca_tela'):  # uma imagem para cada: juntas, a compressão deixava uma sombra da ligação no pagamento
-    levas([nome], f'{nome}.webp', 94, lambda x: outra_palavra(x, *OUTRAS[nome]))
-levas(['folha_dia'], 'folha_dia.webp', 92)
+TAREFAS = {f'{v}_luar': lambda v=v: luar(v) for v in ('fabrica', 'longe', 'visita', 'folha', 'doca', 'estrada')}
+TAREFAS |= {f'{v}_luz': lambda v=v: colorida(f'{v}_luz') for v in ('visita', 'folha', 'doca', 'assina', 'notas', 'provas')}
+TAREFAS |= {'fabrica_luzes': lambda: levas(['luz1', 'luz2', 'luz3'], 'fabrica_luzes.webp', 93), 'fabrica_ouro': lambda: levas(['ouro1', 'ouro2'], 'fabrica_ouro.webp', 94),
+            'longe_luz': lambda: levas(['longe_luz1', 'longe_luz2'], 'longe_luz.webp', 94), 'folha_dia': lambda: levas(['folha_dia'], 'folha_dia.webp', 92),
+            'estrada_pisca': lambda: levas(['estrada_pisca'], 'estrada_pisca.webp', 90)}
+TAREFAS |= {n: lambda n=n: levas([n], f'{n}.webp', 94, lambda x: outra_palavra(x, *OUTRAS[n])) for n in OUTRAS}  # uma imagem para cada: juntas, a compressão deixava uma sombra da ligação no pagamento
+TAREFAS['telas_da_mesa'] = lambda: cv2.imwrite(f'{SAI}/telas_da_mesa.webp', cv2.imread(f"{os.environ['PAPEIS']}/telas_da_mesa.png"), [cv2.IMWRITE_WEBP_QUALITY, 101])  # sem perda: cada cor é um canal, e a compressão as misturaria
+for nome, faz in TAREFAS.items():
+    if not SO or nome in SO: faz()

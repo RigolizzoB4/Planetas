@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { arquivo } from '../../../lib/arquivo';
+import { abrirFoto } from '../texturasLeves';
 import { encarar, ABERTURA, PORTA } from './voo';
 
-const PASTA = `${process.env.PUBLIC_URL || ''}/viagem`;
+const PASTA = '/viagem';
 
 const RAIO = 0.112, DOBRADICA = RAIO + 0.03;
 const { smootherstep, smoothstep } = THREE.MathUtils;
@@ -56,15 +58,25 @@ function criarAbertura() {
   return disco;
 }
 
+// O vão atrás dele no último plano, com a luz quente da cabine no fundo. Desenhar a cabine inteira, como na entrada, sairia caro para o pouco que ele deixa ver
+function criarVao() {
+  const fundo = [[RAIO + 0.006, -0.012, 0.05], [RAIO + 0.006, -0.05, 0.10], [0.165, -0.07, 0.16], [0.165, -0.19, 0.42], [0.10, -0.215, 0.80], [0.001, -0.22, 1]];
+  const g = new THREE.LatheGeometry(fundo.map(([r, z]) => new THREE.Vector2(r, z)), 40).rotateX(Math.PI / 2), quantos = g.attributes.position.count, luz = new Float32Array(quantos * 3);
+  for (let n = 0; n < quantos; n++) luz.set([1.05, 0.62, 0.30].map((c) => c * fundo[n % fundo.length][2]), n * 3);
+  const vao = new THREE.Mesh(g.setAttribute('color', new THREE.BufferAttribute(luz, 3)), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  vao.raycast = () => {}; vao.visible = false;
+  return vao;
+}
+
 // Batente, porta e volante modelados no Blender (tools/viagem/escotilha.py), com a luz assada
 export async function carregarEscotilha() {
-  const malhas = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), texturas = new THREE.TextureLoader();
+  const malhas = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [brilho, escotilha, luz] = await Promise.all([
-    fetch(`${PASTA}/cabine.json`).then((r) => r.json()).then((dados) => dados.brilho),
-    malhas.loadAsync(`${PASTA}/escotilha.glb`), texturas.loadAsync(`${PASTA}/luz_escotilha.webp`)
+    fetch(arquivo(`${PASTA}/cabine.json`)).then((r) => r.json()).then((dados) => dados.brilho),
+    malhas.loadAsync(arquivo(`${PASTA}/escotilha.glb`)), abrirFoto(arquivo(`${PASTA}/luz_escotilha.webp`))
   ]);
   const descartaveis = [luz];
-  luz.flipY = false; luz.anisotropy = 8;
+  luz.anisotropy = 8;
   const metal = new THREE.MeshBasicMaterial({ map: luz, color: new THREE.Color(0.90, 0.96, 1.05).multiplyScalar(brilho.escotilha * 1.2), side: THREE.DoubleSide });
   descartaveis.push(metal);
   metal.onBeforeCompile = (shader) => {
@@ -89,7 +101,8 @@ export async function carregarEscotilha() {
   // o volante gira no próprio eixo, que é o meio da porta
   volante.children[0].position.x -= DOBRADICA; volante.position.set(DOBRADICA, 0, 0);
   porta.add(volante);
-  return { batente: separar('Batente', 0, 0), porta, volante, abertura: criarAbertura(), descartar() { descartaveis.forEach((x) => x.dispose()); } };
+  const vao = criarVao(); descartaveis.push(vao.geometry, vao.material);
+  return { batente: separar('Batente', 0, 0), porta, volante, abertura: criarAbertura(), vao, descartar() { descartaveis.forEach((x) => x.dispose()); } };
 }
 
 // Juntas das chapas e fileiras de rebites: a cápsula é lisa demais para ser vista de perto. O casco é um cone (medido
@@ -151,8 +164,8 @@ export function criarEscotilha(pivo, direcao, peca) {
   const normal = direcao.clone().setY(QUEDA).normalize();
 
   const grupo = new THREE.Group();
-  const { batente, porta, volante, abertura: disco } = peca;
-  grupo.add(batente, porta, disco);
+  const { batente, porta, volante, abertura: disco, vao } = peca;
+  grupo.add(batente, porta, disco, vao);
   grupo.position.copy(ponto);
   grupo.lookAt(ponto.clone().add(normal)); // ainda solto no mundo: +z sai do casco
   grupo.updateMatrixWorld(true);
@@ -170,21 +183,23 @@ export function criarEscotilha(pivo, direcao, peca) {
     }),
     luzDoSol: () => grupo.localToWorld(new THREE.Vector3(-1.15, 0.35, 0.05)), // do lado do Sol, quase de perfil
     luz: () => grupo.localToWorld(new THREE.Vector3(0.55, 0.45, 0.9)), // de onde vem a luz que separa o casco do fundo
-    // vista: a cabine desenhada à parte, ou null enquanto a porta está fechada
-    atualizar(t, vista, tela) {
+    soleira: () => grupo.localToWorld(new THREE.Vector3(0, -0.116, 0.036)), // a beira de baixo, onde ele se senta no fim
+    deDentro: () => grupo.localToWorld(new THREE.Vector3(0, 0.05, -0.06)),
+    // vista: a cabine desenhada à parte, ou null enquanto a porta está fechada; oVao: no último plano, só o vão, atrás dele
+    atualizar(t, vista, tela, oVao = false) {
       grupo.updateWorldMatrix(true, false);
       furo.paraAPorta.value.copy(grupo.matrixWorld).invert();
       volante.rotation.z = smootherstep(t, ABERTURA.volante, ABERTURA.porta) * Math.PI * 2.4;
       // solta com um estalo, hesita e abre
       const u = (t - ABERTURA.porta) / (ABERTURA.aberta - ABERTURA.porta);
       porta.rotation.y = -(smoothstep(u, 0, 0.12) * 0.05 + smootherstep(u, 0.14, 1) * 2.2);
-      disco.visible = Boolean(vista);
+      disco.visible = Boolean(vista); vao.visible = oVao;
       disco.material.uniforms.tDentro.value = vista;
       disco.material.uniforms.uTela.value.copy(tela);
     },
     descartar() {
       furo.raio.value = 0; pivo.quaternion.copy(comoVeio);
-      [batente, porta, disco, grupo, juntas].forEach((g) => g.removeFromParent()); // as peças ficam para a próxima viagem
+      [batente, porta, disco, vao, grupo, juntas].forEach((g) => g.removeFromParent()); // as peças ficam para a próxima viagem
       juntas.traverse((no) => { no.dispose?.(); no.geometry?.dispose(); no.material?.dispose(); });
     }
   };

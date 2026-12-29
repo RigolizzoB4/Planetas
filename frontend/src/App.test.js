@@ -3,10 +3,13 @@ import { createRoot } from 'react-dom/client';
 import { toast } from 'sonner';
 import App from './App';
 import { useSolarSystemStore, API_URL } from './store/solarSystemStore';
+import { aoGesto, GESTOS } from './lib/gestos';
+import { telaPequena } from './lib/tela';
 
 // A cena 3D precisa de WebGL e o toast de matchMedia, que o jsdom nao tem;
 // aqui so interessa a casca da interface.
 jest.mock('./components/three/SolarSystemPhotorealistic', () => () => null);
+jest.mock('./components/three/maquinaFraca', () => ({ maquinaFraca: () => false }));
 jest.mock('./components/ui/sonner', () => ({ Toaster: () => null }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
@@ -49,49 +52,93 @@ const abrirEmEdicao = () => {
 describe('main', () => {
   test('em tela larga reserva o espaco da barra lateral aberta e ocupa tudo quando ela fecha', () => {
     const main = container.querySelector('main');
-    expect(main.className).toBe('absolute inset-0 pt-14 md:pl-72');
+    expect(main.className).toContain(':pl-72');
 
     clicar(porTestId('sidebar-toggle'));
-    expect(main.className).toBe('absolute inset-0 pt-14 pl-0');
+    expect(main.className).not.toContain('pl-72');
   });
 });
 
 describe('ControlsPanel', () => {
-  const presets = () => [...container.querySelectorAll('[data-testid^="preset-"]')];
+  const estado = () => useSolarSystemStore.getState();
 
-  test('mostra os 6 presets de camera, nesta ordem, cada um com o seu icone', () => {
-    expect(presets().map((botao) => [botao.dataset.testid, botao.querySelector('svg').classList[1]])).toEqual([
-      ['preset-overview', 'lucide-globe'],
-      ['preset-sun-focus', 'lucide-sun'],
-      ['preset-earth-focus', 'lucide-target'],
-      ['preset-satellite-ring', 'lucide-orbit'],
-      ['preset-top-view', 'lucide-scan-eye'],
-      ['preset-olho-de-deus', 'lucide-eye'],
-    ]);
+  test('a barra tem quatro comandos com o nome a vista, e o resto fica em "Mais"', () => {
+    const nomes = () => [...porTestId('controls-panel').querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || b.textContent);
+    expect(nomes()).toEqual(['Pausar', 'Nomes', 'Aproximar', 'Afastar', 'Mais']);
+
+    clicar(porTestId('mais'));
+    expect(porTestId('mais').getAttribute('aria-expanded')).toBe('true');
+    expect(nomes()).toEqual(['Girar para a esquerda', 'Girar para a direita', 'Ver mais de cima', 'Ver mais de baixo', 'Vista de cima', 'Órbitas', 'Corte do Sol', 'Pausar', 'Nomes', 'Aproximar', 'Afastar', 'Mais']);
   });
 
-  test('clicar num preset muda a camera e destaca so ele', () => {
-    const ativos = () => presets().filter((botao) => botao.className.includes('bg-[#F3AE3E]')).map((botao) => botao.dataset.testid);
-    expect(ativos()).toEqual(['preset-overview']);
-
-    clicar(porTestId('preset-top-view'));
-    expect(useSolarSystemStore.getState().cameraPreset).toBe('Top View');
-    expect(ativos()).toEqual(['preset-top-view']);
+  test('cada comando faz o que diz, e o ligado aparece como ligado', () => {
+    clicar(porTestId('play-pause'));
+    expect(estado().isPaused).toBe(true); expect(porTestId('play-pause').textContent).toBe('Continuar');
+    clicar(porTestId('toggle-labels'));
+    expect(estado().showLabels).toBe(false); expect(porTestId('toggle-labels').getAttribute('aria-pressed')).toBe('false');
+    clicar(porTestId('mais')); clicar(porTestId('vista-de-cima'));
+    expect(estado().cameraPreset).toBe('Top View'); expect(porTestId('vista-de-cima').getAttribute('aria-pressed')).toBe('true');
+    clicar(porTestId('vista-de-cima'));
+    expect(estado().cameraPreset).toBe('Overview');
   });
 
-  test('os presets aparecem com nome em portugues para quem usa leitor de tela', () => {
-    expect(presets().map((botao) => botao.getAttribute('aria-label'))).toEqual([
-      'Visão geral', 'Foco no Sol', 'Foco na Terra', 'Anel de satélites', 'Vista de cima', 'Olho de Deus',
-    ]);
+  test('os botoes e as teclas mandam o gesto para a cena: ninguem precisa arrastar', () => {
+    const mover = jest.fn(), sair = aoGesto(mover);
+    clicar(porTestId('aproximar')); clicar(porTestId('afastar'));
+    clicar(porTestId('mais')); clicar(porTestId('girar-esquerda'));
+    const teclar = (key, extra) => act(() => { container.querySelector('main > div').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra })); });
+    teclar('ArrowUp'); teclar('+'); teclar('a'); teclar('-', { ctrlKey: true }); // Ctrl e − é o zoom do navegador
+    expect(mover.mock.calls.map(([gesto]) => gesto)).toEqual([GESTOS.perto, GESTOS.longe, GESTOS.esquerda, GESTOS.cima, GESTOS.perto]);
+    sair();
   });
 
-  test('clicar de novo no preset ja destacado pede a camera outra vez', () => {
-    const pedido = () => useSolarSystemStore.getState().cameraPresetRequest;
-    const antes = pedido();
+  test('"Ver o sistema inteiro" so aparece perto de um planeta, continua com a ficha fechada e devolve a vista geral', () => {
+    expect(porTestId('ver-tudo')).toBeNull();
+    act(() => estado().focarObjeto(objeto));
+    act(() => estado().closeInfoPopup());
+    const antes = estado().cameraPresetRequest;
+    clicar(porTestId('ver-tudo'));
+    expect(estado()).toMatchObject({ cameraPreset: 'Overview', cameraPresetRequest: antes + 1, infoPopupOpen: false });
+    expect(porTestId('ver-tudo')).toBeNull();
+  });
 
-    clicar(porTestId('preset-overview'));
-    expect(useSolarSystemStore.getState().cameraPreset).toBe('Overview');
-    expect(pedido()).not.toBe(antes);
+  test('sem 3D nao ha barra nem dica: nao existe cena para comandar', () => {
+    act(() => useSolarSystemStore.setState({ viagem: 'livre', sem3D: true }));
+    expect(porTestId('controls-panel')).toBeNull(); expect(porTestId('dica')).toBeNull();
+  });
+});
+
+describe('dica de entrada, nome apontado e creditos', () => {
+  test('a dica abre a lista, sai quando a primeira ficha abre e tem botao de fechar', () => {
+    expect(porTestId('dica').textContent).toContain('Toque num planeta para ver o que ele é na B4. Arraste para girar.');
+    expect(porTestId('dica-lista')).toBeNull(); // a lista ja esta aberta
+    clicar(porTestId('sidebar-toggle')); clicar(porTestId('dica-lista'));
+    expect(useSolarSystemStore.getState().sidebarOpen).toBe(true); expect(porTestId('dica')).toBeNull();
+    expect(document.activeElement).toBe(porTestId('sidebar')); // o botão sumiu: o foco vai para a lista
+  });
+
+  test('a ficha aberta tira a dica', () => {
+    act(() => useSolarSystemStore.getState().setSelectedObject(objeto));
+    expect(porTestId('dica')).toBeNull();
+  });
+
+  test('o nome de quem esta sob o mouse vem com a area', () => {
+    expect(porTestId('nome-apontado').textContent).toBe('');
+    act(() => useSolarSystemStore.getState().setHoveredObject({ name: 'Marte', type: 'planet', customFields: { moduleName: 'Checagem' } }));
+    expect(porTestId('nome-apontado').textContent).toBe('Marte · Checagem');
+  });
+
+  test('o link do rodape abre os creditos, com as licencas; fechar volta ao endereco de antes', () => {
+    const painel = porTestId('creditos'), abrir = jest.fn(() => { painel.open = true; });
+    painel.showModal = abrir; // o jsdom não abre <dialog>
+    expect(container.querySelector('footer a[href="#creditos"]')).not.toBeNull();
+    act(() => { window.location.hash = '#creditos'; window.dispatchEvent(new HashChangeEvent('hashchange')); });
+    expect(abrir).toHaveBeenCalledTimes(1);
+    expect([...painel.querySelectorAll('a')].map((a) => a.href)).toEqual(['https://www.solarsystemscope.com/textures/', 'https://creativecommons.org/licenses/by/4.0/']);
+    const voltar = jest.spyOn(window.history, 'back').mockImplementation(() => {});
+    act(() => { painel.dispatchEvent(new Event('close')); });
+    expect(voltar).toHaveBeenCalledTimes(1);
+    voltar.mockRestore(); window.history.replaceState(null, '', '/');
   });
 });
 
@@ -127,7 +174,7 @@ describe('acessibilidade', () => {
 
   test('o conteudo da ficha recebe foco pelo teclado para poder rolar', () => {
     act(() => useSolarSystemStore.getState().setSelectedObject(objeto));
-    expect(container.querySelector('[role="dialog"] [data-radix-scroll-area-viewport]').tabIndex).toBe(0);
+    expect(porTestId('ficha-rolo').tabIndex).toBe(0);
   });
 
   test('a pagina declara o idioma pt-BR', () => {
@@ -147,10 +194,9 @@ describe('Sidebar', () => {
     expect(useSolarSystemStore.getState()).toMatchObject({ selectedObject: terra, infoPopupOpen: true, focoPedido: { chave: 'Earth', n: 1 } });
   });
 
-  test('o tipo de cada item aparece em portugues', () => {
+  test('cada item diz o planeta e o que ele e na B4', () => {
     act(() => useSolarSystemStore.getState().setObjects([terra, aurora]));
-    expect(porTestId('sidebar-item-Earth').textContent).toContain('Planeta');
-    expect(porTestId('sidebar-item-Aurora 7').textContent).toContain('Satélite');
+    expect(porTestId('sidebar-item-Earth').textContent).toBe('TerraUser Interface');
   });
 
   test('avisa que os nomes de modulo sao ilustrativos so enquanto houver algum marcado como exemplo', () => {
@@ -161,67 +207,73 @@ describe('Sidebar', () => {
     expect(porTestId('aviso-modulos-exemplo')).not.toBeNull();
   });
 
-  test('a busca acha o corpo pelo que o modulo faz e pelo gate da esteira', () => {
-    const lua = { id: 'lua', sceneKey: 'Moon', name: 'Lua', type: 'satellite', customFields: { moduleName: 'Birô de Crédito', papel: 'Fonte oficial de score e protestos.', esteira: 'G2 · Informação de Mercado' } };
-    act(() => useSolarSystemStore.getState().setObjects([terra, lua]));
+  describe('busca', () => {
+    const lua = { id: 'lua', sceneKey: 'Moon', name: 'Lua', type: 'satellite', customFields: { moduleName: 'Informação de Mercado e Crédito', papel: 'Pesquisa dívidas e protestos.', gates: ['G2'] } };
+    const esteira = [
+      { id: 'G2', rotulo: 'G2', nome: 'Pré-análise', area: 'Informação de Mercado', texto: 'Conhecer o cliente.' },
+      { id: 'area-marketing', apoio: true, rotulo: 'Marketing', nome: 'Marketing', area: 'Marca', texto: 'Cuida da marca.' },
+    ];
+    const curso = { id: 'curso-credito', sceneKey: 'Curso Credito', name: 'Normativo de Crédito', type: 'curso', customFields: { curso: { nome: 'Normativo de Crédito', modulos: 7, area: 'Moon' } } };
+    const buscar = (texto) => act(async () => useSolarSystemStore.getState().setSearchQuery(texto));
+    beforeEach(() => {
+      global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ 'curso-credito': { Moon: ['O que é a tranche?', 'Quem decide o crédito?'] } }) }));
+      act(() => useSolarSystemStore.setState({ objects: [terra, lua, curso], esteira }));
+    });
+    const achados = () => [...container.querySelectorAll('[data-testid^="sidebar-item-"]')].map((e) => e.dataset.testid.slice(13));
 
-    act(() => useSolarSystemStore.getState().setSearchQuery('protestos'));
-    expect(porTestId('sidebar-item-Moon')).not.toBeNull();
-    expect(porTestId('sidebar-item-Earth')).toBeNull();
+    test('acha o corpo pelo que acontece nele, em qualquer ordem das palavras', async () => {
+      await buscar('protestos'); expect(achados()).toEqual(['Moon']);
+      await buscar('dividas pesquisa'); expect(achados()).toEqual(['Moon']);
+    });
 
-    act(() => useSolarSystemStore.getState().setSearchQuery('g2'));
-    expect(porTestId('sidebar-item-Moon')).not.toBeNull();
-    expect(porTestId('sidebar-item-Earth')).toBeNull();
+    test('acha a etapa pelo codigo e a area de apoio pelo nome', async () => {
+      await buscar('g2'); expect(porTestId('gate-G2')).not.toBeNull(); expect(porTestId('gate-area-marketing')).toBeNull();
+      await buscar('marketing'); expect(porTestId('gate-area-marketing').open).toBe(true); // achou uma só: já mostra o que ela faz
+    });
+
+    test('as perguntas dos cursos so sao baixadas quando alguem busca, e levam ao planeta que responde', async () => {
+      expect(global.fetch).not.toHaveBeenCalled();
+      await buscar('tranche');
+      expect(global.fetch.mock.calls).toEqual([['/dados/perguntas.json']]);
+      const pergunta = porTestId('busca-pergunta');
+      expect(pergunta.textContent).toBe('O que é a tranche?Lua · curso Normativo de Crédito');
+      clicar(pergunta);
+      expect(useSolarSystemStore.getState().selectedObject).toBe(lua);
+    });
+
+    test('diz quantos achou, e sem resultado diz o que tentar', async () => {
+      await buscar('tranche'); expect(porTestId('busca-status').textContent).toBe('1 resultado');
+      await buscar(' xyz '); expect(porTestId('busca-status').textContent).toContain('Nada encontrado para “xyz”. Tente');
+    });
   });
 
-  describe('painel da esteira', () => {
+  describe('etapas da operacao', () => {
     const esteira = [
-      { id: 'G2', rotulo: 'G2', nome: 'Pré-análise', area: 'Informação de Mercado + Compliance', bloco: 'Middle-Office', texto: 'Conhecer o cliente.' },
-      { id: 'G8', rotulo: 'G8', nome: 'Liquidação', area: 'Financeiro', bloco: 'Back-Office', texto: 'O fundo paga o cedente.' },
+      { id: 'G5', rotulo: 'G5', nome: 'Checagem, antes de pagar', area: 'Checagem de Lastro', bloco: 'Middle-Office', texto: 'Confirma a venda.' },
+      { id: 'G9', rotulo: 'G9', nome: 'Checagem, depois de pagar', area: 'Checagem de Lastro', bloco: 'Middle-Office', texto: 'Confirma a entrega.' },
+      { id: 'area-ti', apoio: true, rotulo: 'Tecnologia', nome: 'Tecnologia da Informação', area: 'Diretoria e Suporte de TI', texto: 'Mantém os sistemas no ar.' },
     ];
-    const lua = { id: 'lua', sceneKey: 'Moon', name: 'Lua', type: 'satellite', customFields: { moduleName: 'Birô de Crédito', gates: ['G2', 'G10'] } };
-    const preparar = () => act(() => useSolarSystemStore.setState({ objects: [terra, lua], esteira }));
+    const marte = { id: 'marte', sceneKey: 'Mars', name: 'Marte', type: 'planet', customFields: { moduleName: 'Checagem', gates: ['G5'] } };
+    const preparar = () => act(() => useSolarSystemStore.setState({ objects: [marte], esteira }));
 
     test('sem esteira nos dados (modo com backend), o painel nao aparece', () => {
-      act(() => useSolarSystemStore.getState().setObjects([terra, lua]));
+      act(() => useSolarSystemStore.getState().setObjects([marte]));
       expect(porTestId('esteira')).toBeNull();
     });
 
-    test('mostra um botao por etapa, na ordem dos dados', () => {
+    test('abre fechado, com o nome da etapa grande e o codigo miudo', () => {
       preparar();
-      const botoes = [...container.querySelectorAll('[data-testid^="gate-G"]')];
-      expect(botoes.map((b) => b.textContent)).toEqual(['G2', 'G8']);
-      expect(botoes.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false']);
+      const paineis = [...container.querySelectorAll('[data-testid="esteira"]')];
+      expect(paineis.map((p) => [p.open, p.querySelector('h2').textContent])).toEqual([[false, 'As 2 etapas da operação'], [false, 'Áreas de apoio']]);
+      expect(porTestId('gate-G5').querySelector('summary').innerHTML).toContain('Checagem, antes de pagar</span><small');
+      expect(porTestId('gate-area-ti').querySelector('summary').textContent).toBe('Tecnologia');
     });
 
-    test('escolher uma etapa mostra o texto dela e deixa na lista so os corpos que entram ali', () => {
+    test('a etapa conta o que acontece e leva ao planeta dela', () => {
       preparar();
-      clicar(porTestId('gate-G2'));
-
-      expect(porTestId('gate-G2').getAttribute('aria-pressed')).toBe('true');
-      expect(porTestId('gate-ativo').textContent).toContain('G2 · Pré-análise');
-      expect(porTestId('gate-ativo').textContent).toContain('Informação de Mercado + Compliance');
-      expect(porTestId('gate-ativo').textContent).toContain('Conhecer o cliente.');
-      expect(porTestId('sidebar-item-Moon')).not.toBeNull();
-      expect(porTestId('sidebar-item-Earth')).toBeNull();
-    });
-
-    test('etapa sem corpo no mapa diz isso, em vez de deixar a lista vazia sem explicacao', () => {
-      preparar();
-      clicar(porTestId('gate-G8'));
-
-      expect(porTestId('gate-ativo').textContent).toContain('Esta etapa não tem planeta próprio no mapa.');
-      expect(container.querySelectorAll('[data-testid^="sidebar-item-"]')).toHaveLength(0);
-    });
-
-    test('clicar de novo na etapa ativa solta o filtro e a lista volta inteira', () => {
-      preparar();
-      clicar(porTestId('gate-G2'));
-      clicar(porTestId('gate-G2'));
-
-      expect(porTestId('gate-ativo')).toBeNull();
-      expect(porTestId('sidebar-item-Earth')).not.toBeNull();
-      expect(porTestId('sidebar-item-Moon')).not.toBeNull();
+      expect(porTestId('gate-G5').textContent).toContain('Confirma a venda.');
+      clicar(porTestId('gate-G5').querySelector('button'));
+      expect(useSolarSystemStore.getState()).toMatchObject({ selectedObject: marte, infoPopupOpen: true });
     });
   });
 
@@ -246,6 +298,23 @@ describe('Sidebar', () => {
       window.innerWidth = largura;
     }
   });
+
+  test('no celular, abrir a lista fecha a ficha, que cobriria metade dela', () => {
+    const largura = window.innerWidth;
+    window.innerWidth = 390;
+    try {
+      clicar(porTestId('sidebar-toggle')); act(() => useSolarSystemStore.getState().setSelectedObject(objeto));
+      clicar(porTestId('sidebar-toggle'));
+      expect(useSolarSystemStore.getState()).toMatchObject({ sidebarOpen: true, infoPopupOpen: false });
+    } finally { window.innerWidth = largura; }
+  });
+
+  test('o celular deitado tambem conta como celular', () => {
+    const altura = window.innerHeight;
+    window.innerHeight = 390;
+    try { expect(telaPequena()).toBe(true); } finally { window.innerHeight = altura; }
+    expect(telaPequena()).toBe(false);
+  });
 });
 
 describe('aviso de backend', () => {
@@ -260,15 +329,15 @@ describe('aviso de backend', () => {
 
 describe('ficha so de leitura (dados do arquivo do site)', () => {
   const ficha = () => container.querySelector('[role="dialog"]');
+  const lida = () => ficha().textContent.replace(/\u00a0/g, ' ');
   const abrir = (obj) => act(() => useSolarSystemStore.getState().setSelectedObject(obj));
 
-  test('nao oferece edicao, mostra tipo em portugues e marca o modulo ilustrativo', () => {
+  test('nao oferece edicao, o titulo traz a area, e o modulo ilustrativo leva a marca', () => {
     abrir({ id: 'terra', sceneKey: 'Earth', name: 'Terra', type: 'planet', description: 'O nosso planeta.', customFields: { moduleName: 'User Interface', exemplo: true } });
 
-    expect(ficha().getAttribute('aria-label')).toBe('Terra');
+    expect(ficha().getAttribute('aria-label')).toBe('Terra · User Interface');
+    expect(ficha().querySelector('h2').textContent).toBe('Terra · User Interface');
     expect(ficha().querySelector('button[aria-label="Editar ficha"]')).toBeNull();
-    expect(ficha().textContent).toContain('Planeta');
-    expect(ficha().textContent).toContain('User Interface');
     expect(ficha().querySelector('[data-testid="modulo-exemplo"]')).not.toBeNull();
     // Sem valor, "Tipo de API" e "Endpoints" nao aparecem vazios
     expect(ficha().textContent).not.toContain('Tipo de API');
@@ -276,75 +345,54 @@ describe('ficha so de leitura (dados do arquivo do site)', () => {
   });
 
   test('modulo que nao e exemplo aparece sem a marca', () => {
-    abrir({ id: 'aurora-7', sceneKey: 'Aurora 7', name: 'Aurora 7', type: 'satellite', customFields: { moduleName: 'Nave B4 ERD-FX' } });
-    expect(ficha().textContent).toContain('Satélite');
+    abrir({ id: 'aurora-7', sceneKey: 'Aurora 7', name: 'Aurora 7', type: 'satellite', customFields: { moduleName: 'Viagem guiada' } });
     expect(ficha().querySelector('[data-testid="modulo-exemplo"]')).toBeNull();
   });
 
-  test('mostra o que o modulo faz, onde entra na esteira e como se liga ao FX', () => {
-    abrir({ id: 'lua', sceneKey: 'Moon', name: 'Lua', type: 'satellite', customFields: { moduleName: 'Birô de Crédito', papel: 'Fonte oficial de score.', esteira: 'G2 · Informação de Mercado', ligacao: 'Alimenta o FX de forma automática.' } });
+  test('primeiro o que acontece ali e a licao; depois, item por item, a ferramenta e as etapas; no fim, o corpo celeste', () => {
+    act(() => useSolarSystemStore.setState({ esteira: [
+      { id: 'G5', rotulo: 'G5', nome: 'Checagem, antes de pagar', texto: 'Confirma a venda.' }, { id: 'G9', rotulo: 'G9', nome: 'Checagem, depois de pagar', texto: 'Confirma a entrega.' }
+    ] }));
+    abrir({ id: 'marte', sceneKey: 'Mars', name: 'Marte', type: 'planet', description: 'O planeta vermelho.', customFields: { moduleName: 'Checagem', ferramenta: 'Contatos de Sacados', papel: 'Liga para o comprador.', gates: ['G5'] } });
 
-    expect(porTestId('modulo-papel').textContent).toBe('O que fazFonte oficial de score.');
-    expect(porTestId('modulo-esteira').textContent).toBe('Área e etapaG2 · Informação de Mercado');
-    expect(porTestId('modulo-ligacao').textContent).toBe('Ligação com o FXAlimenta o FX de forma automática.');
+    expect(lida().replace(/ \d+:\d\d/, '')).toBe('Marte · ChecagemLiga para o comprador.Lição de Marte: a ligação e os golpesFerramentaContatos de SacadosNa operaçãoChecagem, antes de pagarG5Confirma a venda.O planeta vermelho.'); // a duração da lição muda com a voz
   });
 
-  test('o modulo da B4 vem antes da descricao do corpo celeste', () => {
-    abrir({ id: 'lua', sceneKey: 'Moon', name: 'Lua', type: 'satellite', description: 'O satélite natural da Terra.', customFields: { moduleName: 'Birô de Crédito', papel: 'Fonte oficial de score.' } });
-
-    const texto = ficha().textContent;
-    expect(texto.indexOf('Fonte oficial de score.')).toBeGreaterThan(-1);
-    expect(texto.indexOf('Fonte oficial de score.')).toBeLessThan(texto.indexOf('O satélite natural da Terra.'));
+  test('corpo que nao e area da B4 mostra so a descricao', () => {
+    abrir({ id: 'parker', sceneKey: 'Parker Solar Probe', name: 'Parker Solar Probe', type: 'satellite', description: 'Sonda que estuda o Sol.', customFields: {} });
+    expect(lida()).toBe('Parker Solar ProbeSonda que estuda o Sol.');
   });
 
-  test('corpo que nao e modulo da B4 continua com a descricao primeiro', () => {
-    abrir({ id: 'aurora-7', sceneKey: 'Aurora 7', name: 'Aurora 7', type: 'satellite', description: 'Cápsula do voo de 1962.', customFields: { moduleName: 'Nave B4 ERD-FX' } });
-
-    const texto = ficha().textContent;
-    expect(texto.indexOf('Cápsula do voo de 1962.')).toBeGreaterThan(-1);
-    expect(texto.indexOf('Cápsula do voo de 1962.')).toBeLessThan(texto.indexOf('Nave B4 ERD-FX'));
-  });
-
-  test('campo do modulo que nao e texto nao aparece nem derruba a ficha', () => {
-    abrir({ id: 'lua', sceneKey: 'Moon', name: 'Lua', type: 'satellite', customFields: { moduleName: 'Birô de Crédito', papel: { texto: 'x' }, esteira: ['G2'], ligacao: 'Alimenta o FX.' } });
-
-    expect(porTestId('modulo-papel')).toBeNull();
-    expect(porTestId('modulo-esteira')).toBeNull();
-    expect(porTestId('modulo-ligacao').textContent).toBe('Ligação com o FXAlimenta o FX.');
+  test('campo que nao e texto nao aparece nem derruba a ficha', () => {
+    abrir({ id: 'lua', sceneKey: 'Moon', name: 'Lua', type: 'satellite', customFields: { moduleName: 'Crédito', papel: { texto: 'x' }, ferramenta: 5, gates: 'G2' } });
+    expect(lida().replace(/ \d+:\d\d/, '')).toBe('Lua · CréditoLição da Lua: quem decide o crédito');
   });
 
   test('no celular a foto sai da ficha de leitura, para o modulo caber; na edicao ela fica, porque e onde se envia a imagem', () => {
     abrir(objeto);
-    expect(porTestId('ficha-foto').className).toContain('hidden sm:block');
+    expect(porTestId('ficha-foto').className).toContain('portrait:hidden');
 
     comBackend();
     editar();
-    expect(porTestId('ficha-foto').className).not.toContain('hidden sm:block');
+    expect(porTestId('ficha-foto').className).not.toContain('portrait:hidden');
   });
 
-  test('a ficha da Academia lista os cursos, com a quantidade de modulos e a pergunta de cada um', () => {
-    const curso = (id, dados) => ({ id, sceneKey: id, name: id, type: 'curso', customFields: { curso: dados } });
-    const cursos = [curso('a', { nome: 'Antifraude', modulos: 7, grupo: 'por área', area: 'Mars', link: 'https://portal/a.html', pergunta: 'Como confirmar se o recebível é real?' }), curso('b', { nome: 'Fundamentos de FIDC', modulos: 11, grupo: 'toda a equipe', area: 'Earth' })];
-    act(() => useSolarSystemStore.setState({ objects: cursos, academia: { link: 'https://portal/' } }));
-    abrir({ id: 'aurora-7', sceneKey: 'Aurora 7', name: 'Aurora 7', type: 'satellite', customFields: { moduleName: 'Academia B4', papel: 'Trilha de formação.' } });
+  test('o curso aparece so na ficha da area dele; a ficha do proprio curso traz a pergunta e o botao', () => {
+    const curso = (id, dados) => ({ id, sceneKey: id, name: id, type: 'curso', customFields: { moduleName: 'Curso · 7 módulos', curso: dados } });
+    const antifraude = curso('Antifraude', { nome: 'Antifraude', modulos: 7, area: 'Mars', link: 'https://portal/a.html', pergunta: 'Como confirmar se o recebível é real?' });
+    act(() => useSolarSystemStore.setState({ objects: [antifraude, curso('Sem link', { nome: 'Sem link', modulos: 7, area: 'Venus' })], academia: { link: 'https://portal/' } }));
+    abrir({ id: 'marte', sceneKey: 'Mars', name: 'Marte', type: 'planet', customFields: { moduleName: 'Checagem' } });
+    expect([...porTestId('modulo-cursos').querySelectorAll('a')].map((a) => [a.textContent, a.href])).toEqual([['Antifraude (abre em outra aba e pede o login da empresa)', 'https://portal/a.html'], ['Ver todos os cursos', 'https://portal/']]);
 
-    const itens = [...porTestId('modulo-cursos').querySelectorAll('li')].map((li) => li.textContent);
-    expect(itens).toEqual(['Antifraude7 módulos · por áreaComo confirmar se o recebível é real?Fazer o curso ', 'Fundamentos de FIDC11 módulos · toda a equipe']);
-    expect(porTestId('fazer-curso').href).toBe('https://portal/a.html');
-
-    // o satélite do curso abre só o dele
-    abrir(cursos[1]);
-    expect([...porTestId('modulo-cursos').querySelectorAll('li')]).toHaveLength(1);
-    expect(porTestId('fazer-curso')).toBeNull();
-  });
-
-  test('corpo sem esses textos nao ganha linhas vazias na ficha', () => {
-    abrir({ id: 'aurora-7', sceneKey: 'Aurora 7', name: 'Aurora 7', type: 'satellite', customFields: { moduleName: 'Nave B4 ERD-FX' } });
-
-    expect(porTestId('modulo-papel')).toBeNull();
-    expect(porTestId('modulo-esteira')).toBeNull();
-    expect(porTestId('modulo-ligacao')).toBeNull();
+    abrir({ id: 'urano', sceneKey: 'Uranus', name: 'Urano', type: 'planet', customFields: { moduleName: 'Monitoramento' } });
     expect(porTestId('modulo-cursos')).toBeNull();
+    abrir({ id: 'venus', sceneKey: 'Venus', name: 'Vênus', type: 'planet', customFields: { moduleName: 'Portal do cliente' } });
+    expect(porTestId('modulo-cursos')).toBeNull(); // sem link, nao ha o que oferecer
+
+    abrir(antifraude);
+    expect(ficha().querySelector('h2').textContent).toBe('Antifraude');
+    expect(lida()).toContain('Curso · 7 módulosComo confirmar se o recebível é real?');
+    expect(porTestId('fazer-curso').textContent).toContain('Fazer o curso');
   });
 
   test('a foto do planeta vem pela chave da cena, mesmo com o nome em portugues', () => {
@@ -550,151 +598,20 @@ describe('InfoPopup', () => {
 });
 
 describe('Header', () => {
-  const json = (dados) => ({ ok: true, status: 200, json: () => Promise.resolve(dados) });
-  // Responde pelo fim do endereco, para a falha vir da resposta e nao do prefixo da URL.
-  const responder = (porCaminho) => jest.fn((url) => Promise.resolve(
-    Object.entries(porCaminho).find(([caminho]) => url.endsWith(caminho))?.[1]
-      ?? { ok: false, status: 404, json: () => Promise.reject(new SyntaxError('Unexpected token <')) },
-  ));
-  const lerTexto = (blob) => new Promise((resolve) => {
-    const leitor = new FileReader();
-    leitor.onload = () => resolve(leitor.result);
-    leitor.readAsText(blob);
-  });
-  const exportar = () => act(async () => porTestId('export-btn').dispatchEvent(new MouseEvent('click', { bubbles: true })));
-  let baixados;
-
-  beforeEach(() => {
-    baixados = [];
-    URL.createObjectURL = jest.fn((blob) => baixados.push(blob) && 'blob:exportacao');
-    URL.revokeObjectURL = jest.fn();
-    jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    jest.spyOn(console, 'error').mockImplementation(() => {});
-  });
-
-  afterEach(() => jest.restoreAllMocks());
-
   test('o logotipo e um arquivo do proprio site, nao depende do backend', () => {
     expect(porTestId('header-logo').getAttribute('src')).toBe('/logo-b4-branco.png');
     expect(require('fs').existsSync(require('path').join(__dirname, '..', 'public', 'logo-b4-branco.png'))).toBe(true);
   });
 
-  test('sem backend, exportar baixa os corpos que estao na tela, sem chamar a API', async () => {
-    act(() => useSolarSystemStore.getState().setObjects([{ id: 'terra', sceneKey: 'Earth', name: 'Terra', type: 'planet' }]));
-    global.fetch = jest.fn();
-
-    await exportar();
-
-    expect(global.fetch).not.toHaveBeenCalled();
-    expect(JSON.parse(await lerTexto(baixados[0]))).toMatchObject({ objects: [{ id: 'terra', name: 'Terra' }] });
-    expect(toast.error).not.toHaveBeenCalled();
+  test('as capsulas sao as da jornada, na mesma ordem; o site da B4 e os creditos ficam no pe da lista', () => {
+    expect([...porTestId('app-header').querySelectorAll('.jornada-topo button')].map((b) => b.textContent.replace(/ \d+ min/, ''))).toEqual(['Som', 'Filme', 'Jornada', 'Menu']);
+    clicar(porTestId('topo-som')); expect(useSolarSystemStore.getState().som).toBe(true); expect(porTestId('topo-som').getAttribute('aria-pressed')).toBe('true');
+    expect([...porTestId('sidebar').querySelectorAll('.lista-rolo > small a')].map((a) => a.getAttribute('href'))).toEqual(['https://www.b4.com.br', '#creditos']);
+    clicar(porTestId('rever-viagem')); expect(useSolarSystemStore.getState().viagem).not.toBe('livre');
   });
 
-  test('com backend, exportar baixa um JSON com a cena e os objetos da mesma origem da API', async () => {
-    comBackend();
-    global.fetch = responder({ '/api/scene': json({ id: 'cena' }), '/api/objects': json([{ id: 'obj-1' }]) });
-
-    await exportar();
-
-    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([`${API_URL}/api/scene`, `${API_URL}/api/objects`]);
-    expect(baixados).toHaveLength(1);
-    expect(JSON.parse(await lerTexto(baixados[0]))).toMatchObject({ scene: { id: 'cena' }, objects: [{ id: 'obj-1' }] });
-    expect(toast.error).not.toHaveBeenCalled();
-  });
-
-  test.each([
-    ['erro HTTP', { '/api/scene': { ok: false, status: 500, json: () => Promise.resolve({ detail: 'erro' }) } }],
-    ['HTML no lugar do JSON', {}],
-    ['objetos fora de uma lista', { '/api/scene': json({ id: 'cena' }), '/api/objects': json({ detail: 'erro' }) }],
-  ])('com backend, exportar com %s avisa na tela e nao baixa nada', async (_, porCaminho) => {
-    comBackend();
-    global.fetch = responder(porCaminho);
-
-    await exportar();
-
-    expect(baixados).toHaveLength(0);
-    expect(toast.error).toHaveBeenCalledTimes(1);
-  });
-});
-
-test('a velocidade desce ate 0,1 e volta a subir de meio em meio', () => {
-  const vezes = (n, id) => { for (let i = 0; i < n; i += 1) clicar(porTestId(id)); return useSolarSystemStore.getState().timeSpeed; };
-  expect(vezes(3, 'speed-down')).toBe(0.1);
-  expect(vezes(1, 'speed-up')).toBe(0.5);
-  expect(vezes(1, 'speed-up')).toBe(1);
-  expect(vezes(20, 'speed-up')).toBe(5);
-});
-
-test('busca sem resultado avisa na lista', () => {
-  act(() => useSolarSystemStore.setState({ sidebarOpen: true, searchQuery: ' xyz ' }));
-  expect(porTestId('busca-vazia').textContent).toContain('xyz');
-});
-
-describe('Viagem guiada', () => {
-  let tocar;
-  beforeEach(() => {
-    tocar = jest.spyOn(window.HTMLMediaElement.prototype, 'play').mockResolvedValue();
-    jest.spyOn(window.HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
-  });
-  const cenaPronta = () => act(() => useSolarSystemStore.setState({ sceneReady: true, navePronta: true }));
-
-  test('o convite espera a cena e esconde os menus', () => {
-    expect(porTestId('viagem-convite')).toBeNull();
-    cenaPronta();
-    expect(porTestId('viagem-convite').textContent).toContain('Embarque na Aurora 7');
-    expect(porTestId('app-header')).toBeNull();
-    expect(document.activeElement).toBe(porTestId('viagem-convite'));
-  });
-
-  test('enquanto a nave nao chega, so da para explorar direto', () => {
-    act(() => useSolarSystemStore.setState({ sceneReady: true }));
-    expect(porTestId('embarcar-com-som').disabled).toBe(true);
-    // Quem ja foi com o teclado ate "Explorar direto" continua nele quando a nave fica pronta
-    porTestId('pular-viagem').focus();
-    act(() => useSolarSystemStore.setState({ navePronta: true }));
-    expect(document.activeElement).toBe(porTestId('pular-viagem'));
-  });
-
-  test('o foco da a volta dentro do convite e Esc explora direto', () => {
-    cenaPronta();
-    const tecla = (key, extra) => act(() => { document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra })); });
-    porTestId('pular-viagem').focus();
-    tecla('Tab'); expect(document.activeElement).toBe(porTestId('embarcar-com-som'));
-    tecla('Tab', { shiftKey: true }); expect(document.activeElement).toBe(porTestId('pular-viagem'));
-    tecla('Escape'); expect(porTestId('viagem-convite')).toBeNull();
-    expect(document.activeElement).toBe(porTestId('rever-viagem'));
-  });
-
-  test('sem 3D nao ha como embarcar', () => {
+  test('sem 3D e sem o filme so resta o menu', () => {
     act(() => useSolarSystemStore.setState({ viagem: 'livre', sem3D: true }));
-    expect(porTestId('rever-viagem')).toBeNull();
-  });
-
-  test('embarcar com som toca a trilha; sem som, nao', () => {
-    cenaPronta();
-    clicar(porTestId('embarcar-sem-som'));
-    expect(tocar).not.toHaveBeenCalled();
-    expect(porTestId('viagem-voo')).not.toBeNull();
-    clicar(porTestId('viagem-sair'));
-    act(() => useSolarSystemStore.getState().convidarParaViagem());
-    clicar(porTestId('embarcar-com-som'));
-    expect(tocar).toHaveBeenCalledTimes(1);
-  });
-
-  test('Esc pula a viagem, devolve os menus e avisa que a exploracao esta liberada', () => {
-    cenaPronta();
-    clicar(porTestId('embarcar-sem-som'));
-    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
-    expect(useSolarSystemStore.getState().viagem).toBe('livre');
-    expect(porTestId('app-header')).not.toBeNull();
-    expect(porTestId('viagem-dica').textContent).toContain('Exploração liberada');
-  });
-
-  test('explorar direto nao passa pela viagem e o botao do topo chama o convite de novo', () => {
-    cenaPronta();
-    clicar(porTestId('pular-viagem'));
-    expect(porTestId('viagem-dica')).toBeNull();
-    clicar(porTestId('rever-viagem'));
-    expect(porTestId('viagem-convite')).not.toBeNull();
+    expect([...porTestId('app-header').querySelectorAll('button')].map((b) => b.dataset.testid)).toEqual(['sidebar-toggle']);
   });
 });

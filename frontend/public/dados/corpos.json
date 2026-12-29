@@ -1,6 +1,6 @@
 {
-  "versao": 3,
-  "comoEditar": "sceneKey é o nome que a cena 3D usa e não muda; name e description aparecem na tela e falam do corpo celeste. Em customFields fica o módulo da B4 que o corpo representa: moduleName (nome), papel (o que faz), esteira (texto da ficha sobre a etapa), gates (ids das etapas em que o corpo entra, iguais aos da lista \"esteira\") e ligacao (como se liga ao FX). O Sol é o FX, os planetas são módulos do FX, os satélites do anel são as ferramentas que o orbitam e a Aurora 7 é a Academia B4, que mostra todos os cursos. A lista \"esteira\" traz as etapas da operação, do G0 ao G14: rótulo, nome, área, bloco e texto. Cursos da Academia são os corpos do tipo \"curso\": em customFields.curso ficam nome, modulos, grupo, pergunta, area (sceneKey do corpo que o satélite acompanha) e link da aula. academia.link é a página com todos os cursos.",
+  "versao": 5,
+  "comoEditar": "sceneKey é o nome que a cena 3D usa e não muda; name e description falam do corpo celeste. Em customFields fica o que ele é na B4: moduleName (a área, com o mesmo nome que a viagem usa naquela parada), ferramenta (o nome do programa), papel (o que acontece ali, em duas ou três frases) e gates (ids das etapas e das áreas de apoio que ficam ali: a ficha e a lista mostram o nome e o texto delas). A ordem da lista é a deste arquivo: primeiro as doze paradas da viagem, na ordem dela, depois as luas, os satélites e as naves. A lista \"esteira\" traz as quinze etapas da operação: rotulo (o código), nome, área, bloco e texto; a lista \"apoio\", as áreas que sustentam a casa, no mesmo formato. Cursos da Academia são os corpos do tipo \"curso\": em customFields.curso ficam nome, modulos, grupo, pergunta, area (sceneKey do corpo que o satélite acompanha: só a ficha dele oferece o curso) e link da aula. academia.link é a página com todos os cursos. As perguntas que a busca acha ficam em perguntas.json.",
   "esteira": [
     {
       "id": "G0-G1",
@@ -8,7 +8,7 @@
       "nome": "Prospecção e documentos",
       "area": "Comercial",
       "bloco": "Front-Office",
-      "texto": "A equipe comercial encontra a empresa, confirma o perfil e reúne os documentos. Sem os documentos exigidos, a operação não segue."
+      "texto": "O superintendente e o gerente visitam a empresa, confirmam o perfil e reúnem os documentos. As assistentes conferem o que falta e fazem o cadastro."
     },
     {
       "id": "G2",
@@ -16,7 +16,7 @@
       "nome": "Pré-análise",
       "area": "Informação de Mercado e Compliance",
       "bloco": "Middle-Office",
-      "texto": "Conhecer o cliente e prevenir a lavagem de dinheiro: consultas, triagem e um primeiro parecer."
+      "texto": "Pesquisa a empresa e os sócios: Serasa, Banco Central (SCR, com autorização), Justiça, notícias e listas contra lavagem de dinheiro. O parecer cabe em uma palavra: apto, revisar ou inapto."
     },
     {
       "id": "G3",
@@ -24,7 +24,7 @@
       "nome": "Análise de crédito",
       "area": "Análise de Crédito",
       "bloco": "Middle-Office",
-      "texto": "Análise financeira do cliente, proposta de limite e parecer."
+      "texto": "O Crédito revisa a pesquisa, lê o balanço e propõe o limite. Todo parecer leva duas assinaturas."
     },
     {
       "id": "G3.5",
@@ -32,23 +32,23 @@
       "nome": "Comitês",
       "area": "Comitês de Crédito e de Revisão",
       "bloco": "Decisão colegiada",
-      "texto": "A proposta vai ao comitê, que aprova, ajusta ou recusa. A decisão é de pessoas, não de um sistema."
+      "texto": "O Comitê de Crédito, às segundas, decide clientes e limites novos. O de Revisão, às quintas, olha a carteira que já existe. Toda decisão fica em ata."
     },
     {
       "id": "G4",
       "rotulo": "G4",
       "nome": "Formalização",
-      "area": "Formalização",
+      "area": "Formalização e Jurídico",
       "bloco": "Estratégias e RI",
-      "texto": "Contrato, assinatura digital e habilitação do cliente para operar."
+      "texto": "O Jurídico revisa o contrato, e a Formalização confere quem pode assinar. A assinatura é digital. O cliente começa a operar quando a gestora aprova o cadastro e a conta no banco custodiante está aberta."
     },
     {
       "id": "G5",
       "rotulo": "G5",
-      "nome": "Checagem de Lastro, antes do pagamento",
+      "nome": "Checagem, antes de pagar",
       "area": "Checagem de Lastro",
       "bloco": "Middle-Office",
-      "texto": "A equipe avalia o comprador que vai pagar o título: histórico, capacidade de pagamento e relação com o cliente."
+      "texto": "Em comissária e faturização, a equipe confere a nota na SEFAZ e confirma a venda com o comprador, no telefone que ela mesma achou. A prova dessa venda é o lastro do título."
     },
     {
       "id": "G6",
@@ -56,15 +56,15 @@
       "nome": "Mesa de Operações",
       "area": "Mesa de Operações",
       "bloco": "Back-Office",
-      "texto": "A última conferência antes do fundo: condições da operação e caixa disponível no dia."
+      "texto": "A última conferência antes do fundo: a taxa aprovada, os títulos vencidos e o caixa do dia."
     },
     {
       "id": "G7",
       "rotulo": "G7",
       "nome": "Registro no fundo",
-      "area": "Estratégias e RI",
+      "area": "FIDC e gestora",
       "bloco": "Estratégias e RI",
-      "texto": "A operação é registrada no fundo e a gestora dá a aprovação final."
+      "texto": "A área de FIDC registra a operação. A gestora, quem compra em nome do fundo, confere e dá a aprovação final."
     },
     {
       "id": "G8",
@@ -72,15 +72,15 @@
       "nome": "Liquidação",
       "area": "Gestora e Financeiro",
       "bloco": "Back-Office",
-      "texto": "O cliente recebe o dinheiro. Nos fundos, quem paga é a gestora; na securitizadora, o Financeiro da B4."
+      "texto": "A empresa recebe o dinheiro, só em conta do próprio CNPJ. Nos fundos, quem libera o pagamento é a gestora; na securitizadora, quem paga é o Financeiro da B4."
     },
     {
       "id": "G9",
       "rotulo": "G9",
-      "nome": "Checagem de Lastro, depois do pagamento",
+      "nome": "Checagem, depois de pagar",
       "area": "Checagem de Lastro",
       "bloco": "Middle-Office",
-      "texto": "Uma ligação confirma com o comprador que a mercadoria chegou ou que o serviço foi prestado."
+      "texto": "O FX calcula o dia da ligação. O comprador confirma que a mercadoria chegou ou que o serviço foi prestado, e o canhoto assinado comprova."
     },
     {
       "id": "G10",
@@ -88,7 +88,7 @@
       "nome": "Monitoramento",
       "area": "Monitoramento",
       "bloco": "Middle-Office",
-      "texto": "Acompanhamento contínuo da carteira, com alertas e classificação de risco."
+      "texto": "A equipe acompanha a carteira todos os dias. O alarme de atraso (Sino) avisa de atraso e de restrição, e o Score separa o verde, o amarelo e o vermelho."
     },
     {
       "id": "G11",
@@ -96,7 +96,7 @@
       "nome": "Cobrança",
       "area": "Cobrança",
       "bloco": "Middle-Office",
-      "texto": "O título que vence sem pagamento entra em cobrança."
+      "texto": "A régua da cobrança: um lembrete antes do vencimento, conversa até quinze dias de atraso, acordo até trinta e, até sessenta, contato mais firme, já com o Jurídico. O protesto segue o prazo da lei."
     },
     {
       "id": "G12",
@@ -104,7 +104,7 @@
       "nome": "Recuperação",
       "area": "Recuperação de Crédito",
       "bloco": "Back-Office",
-      "texto": "Quando a cobrança não resolve: negociação, acordo ou via judicial."
+      "texto": "Depois de sessenta dias de atraso, a Recuperação de Crédito negocia um acordo ou leva à execução, com as provas que cada etapa guardou."
     },
     {
       "id": "G13",
@@ -112,7 +112,7 @@
       "nome": "Contabilidade",
       "area": "Contabilidade",
       "bloco": "Back-Office",
-      "texto": "Registro contábil, reserva para perdas e demonstrações dos fundos."
+      "texto": "Faz o registro contábil, as demonstrações dos fundos e a reserva para perdas, a PDD. Quanto maior o risco e o atraso, maior a reserva; pela política da casa, ela chega a cem por cento."
     },
     {
       "id": "G14",
@@ -120,7 +120,51 @@
       "nome": "Controladoria e RI",
       "area": "Controladoria e Relações com Investidores",
       "bloco": "Estratégias e RI",
-      "texto": "Desempenho dos fundos e prestação de contas ao investidor."
+      "texto": "Mede, em painéis no Power BI, as perdas, a concentração e a subordinação, a parte do fundo que perde primeiro. Relações com Investidores (RI) presta contas aos cotistas, todo mês."
+    }
+  ],
+  "apoio": [
+    {
+      "id": "area-governanca",
+      "rotulo": "Governança",
+      "nome": "Conselho, Comitês e Ética",
+      "area": "Acionistas, Conselho, Comitês, CEO e Diretores",
+      "texto": "O tamanho da decisão escolhe quem decide: diretores, CEO, Comitês, Conselho ou acionistas. Tudo segue política escrita e fica em ata. O Canal de Ética recebe relatos, com nome ou sem ele."
+    },
+    {
+      "id": "area-financeiro",
+      "rotulo": "Financeiro",
+      "nome": "Faturamento e Tesouraria",
+      "area": "Finanças e Operações",
+      "texto": "O Faturamento emite as notas da B4. A Tesouraria paga, recebe e compara o extrato do banco com o FX, todo dia, centavo a centavo."
+    },
+    {
+      "id": "area-rh",
+      "rotulo": "RH",
+      "nome": "Recursos Humanos",
+      "area": "RH e Departamento Pessoal",
+      "texto": "Escolhe, recebe e desenvolve as pessoas, com a Academia B4. O Departamento Pessoal cuida da folha, dos benefícios e das férias."
+    },
+    {
+      "id": "area-ti",
+      "rotulo": "Tecnologia",
+      "nome": "Tecnologia da Informação",
+      "area": "Diretoria e Suporte de TI",
+      "texto": "Mantém os sistemas no ar, com cópia de segurança diária, e dá a cada um só o acesso que a função pede."
+    },
+    {
+      "id": "area-marketing",
+      "rotulo": "Marketing",
+      "nome": "Marketing",
+      "area": "Marca e comunicação",
+      "texto": "Cuida da marca, do material para clientes e investidores e da comunicação interna."
+    },
+    {
+      "id": "area-administrativo",
+      "rotulo": "Secretaria",
+      "nome": "Secretaria, Copa e Logística",
+      "area": "Apoio administrativo",
+      "texto": "Cuida da agenda da diretoria, da recepção, da copa e das entregas, com motoboy e motorista."
     }
   ],
   "corpos": [
@@ -132,9 +176,7 @@
       "description": "A estrela no centro do Sistema Solar.",
       "customFields": {
         "moduleName": "FX",
-        "papel": "Sistema central das operações do Grupo B4. Reúne cadastros, notas fiscais e consultas de crédito.",
-        "esteira": "Toda a esteira, da prospecção à prestação de contas (G0 a G14).",
-        "ligacao": "É o centro: todas as etapas da operação passam por ele."
+        "papel": "FX é o nome do sistema da B4. Ele guarda clientes, notas, limites e decisões, e cada planeta em volta é uma área da empresa."
       }
     },
     {
@@ -144,12 +186,43 @@
       "type": "planet",
       "description": "O planeta mais próximo do Sol.",
       "customFields": {
-        "moduleName": "Cadastro de Cedentes",
-        "papel": "Sócios, limites, histórico e documentos de cada cedente, a empresa que antecipa o que tem a receber.",
-        "esteira": "G0–G1 · Comercial: prospecção e coleta de documentos.",
-        "ligacao": "Parte interna do FX, preenchida pela equipe.",
+        "moduleName": "Comercial",
+        "ferramenta": "Cadastro de Cedentes",
+        "papel": "Visita a empresa, conhece o que ela vende e reúne os documentos. Toda proposta de cliente novo começa por essa visita. Cedente é o cliente que cede ao fundo o que tem a receber.",
         "gates": [
           "G0-G1"
+        ]
+      }
+    },
+    {
+      "id": "lua",
+      "sceneKey": "Moon",
+      "name": "Lua",
+      "type": "satellite",
+      "description": "O satélite natural da Terra.",
+      "customFields": {
+        "moduleName": "Informação de Mercado e Crédito",
+        "ferramenta": "Serasa Experian, o birô de crédito",
+        "papel": "Pesquisa a empresa e os sócios no birô de crédito e na Justiça. Depois, o Crédito propõe um limite, e quem decide é o Comitê.",
+        "gates": [
+          "G2",
+          "G3",
+          "G3.5"
+        ]
+      }
+    },
+    {
+      "id": "tita",
+      "sceneKey": "Titan",
+      "name": "Titã",
+      "type": "satellite",
+      "description": "A maior lua de Saturno, com atmosfera densa.",
+      "customFields": {
+        "moduleName": "Formalização e Jurídico",
+        "ferramenta": "QCertifica, de assinatura digital",
+        "papel": "O Jurídico revisa o contrato, e a Formalização confere quem pode assinar. A assinatura é digital, com certificado aceito pelo custodiante, o banco que guarda os títulos do fundo.",
+        "gates": [
+          "G4"
         ]
       }
     },
@@ -160,26 +233,12 @@
       "type": "planet",
       "description": "O segundo planeta a partir do Sol, coberto de nuvens.",
       "customFields": {
-        "moduleName": "Portal do Cliente",
-        "papel": "Porta de entrada do cliente: é por aqui que ele envia a nota fiscal para pedir a antecipação.",
-        "esteira": "G5 · Checagem de Lastro: a nota fiscal entra por aqui.",
-        "ligacao": "Leva a nota fiscal para dentro do FX.",
+        "moduleName": "Portal do cliente",
+        "ferramenta": "Portal www.b4.com.br",
+        "papel": "É por aqui que o cliente envia a nota fiscal. O FX confere a nota na SEFAZ e, a partir dela, mostra os principais compradores de cada cliente.",
         "gates": [
           "G5"
         ]
-      }
-    },
-    {
-      "id": "terra",
-      "sceneKey": "Earth",
-      "name": "Terra",
-      "type": "planet",
-      "description": "O nosso planeta.",
-      "customFields": {
-        "moduleName": "Curva B/C",
-        "papel": "Mostra quem são os principais compradores de cada cliente.",
-        "esteira": "Depois que as notas fiscais entram pelo Portal do Cliente.",
-        "ligacao": "Parte interna do FX, montada a partir das notas fiscais."
       }
     },
     {
@@ -189,13 +248,11 @@
       "type": "planet",
       "description": "O planeta vermelho.",
       "customFields": {
-        "moduleName": "Contatos de Sacados",
-        "papel": "Telefone, e-mail e responsável de cada sacado, o comprador que paga o título.",
-        "esteira": "G5 e G9 · Checagem de Lastro, que verifica a venda por trás de cada título.",
-        "ligacao": "Parte interna do FX, mantida pela equipe de Checagem.",
+        "moduleName": "Checagem",
+        "ferramenta": "Contatos de Sacados",
+        "papel": "Liga para o sacado, o comprador que vai pagar, no telefone que a própria equipe achou, nunca no que o cliente passou. É aqui que a venda falsa cai.",
         "gates": [
-          "G5",
-          "G9"
+          "G5"
         ]
       }
     },
@@ -206,12 +263,14 @@
       "type": "planet",
       "description": "O maior planeta do Sistema Solar.",
       "customFields": {
-        "moduleName": "Gestor de Recursos",
-        "papel": "Define quanto cada fundo tem disponível no dia. As operações são alocadas dentro desse limite.",
-        "esteira": "G6 · Mesa de Operações, a última conferência antes do fundo.",
-        "ligacao": "Parte interna do FX.",
+        "moduleName": "Mesa de Operações e o fundo",
+        "ferramenta": "Gestor de Recursos",
+        "papel": "A Mesa faz a última conferência: a taxa aprovada, os títulos vencidos e o caixa do dia. Depois o fundo, um FIDC, compra as vendas a prazo, e a empresa recebe o dinheiro.",
         "gates": [
-          "G6"
+          "G6",
+          "G7",
+          "G8",
+          "area-financeiro"
         ]
       }
     },
@@ -222,10 +281,9 @@
       "type": "planet",
       "description": "O planeta dos anéis.",
       "customFields": {
-        "moduleName": "Agendamento de Checagem",
-        "papel": "Calcula o dia de ligar para o comprador e confirmar a entrega.",
-        "esteira": "G9 · Checagem de Lastro, depois do pagamento ao cliente.",
-        "ligacao": "Parte interna do FX.",
+        "moduleName": "Checagem da entrega",
+        "ferramenta": "Agendamento de Checagem",
+        "papel": "Depois do pagamento, a Checagem liga de novo: a mercadoria chegou? O FX calcula o dia da ligação, e o canhoto assinado vira prova se o comprador atrasar.",
         "gates": [
           "G9"
         ]
@@ -238,10 +296,9 @@
       "type": "planet",
       "description": "Gigante de gelo azul-esverdeado, que gira quase deitado.",
       "customFields": {
-        "moduleName": "Sistema Sino",
-        "papel": "Avisa quando há atraso, restrição ou nome negativado na carteira.",
-        "esteira": "G10 · Monitoramento.",
-        "ligacao": "Parte interna do FX.",
+        "moduleName": "Monitoramento",
+        "ferramenta": "Alarme de atraso (Sino)",
+        "papel": "Acompanha cada título até o vencimento. O alarme toca sozinho quando há atraso ou quando um cliente ou comprador fica com o nome restrito.",
         "gates": [
           "G10"
         ]
@@ -254,12 +311,12 @@
       "type": "planet",
       "description": "O planeta mais distante do Sol.",
       "customFields": {
-        "moduleName": "Score",
-        "papel": "Classifica clientes e compradores por nível de risco: verde, amarelo ou vermelho.",
-        "esteira": "G10 · Monitoramento.",
-        "ligacao": "Parte interna do FX.",
+        "moduleName": "Cobrança e Recuperação",
+        "ferramenta": "Régua de cobrança",
+        "papel": "Lembra, conversa e negocia quando o pagamento não vem. Se não houver acordo, a Recuperação leva à execução, com as provas que cada área guardou.",
         "gates": [
-          "G10"
+          "G11",
+          "G12"
         ]
       }
     },
@@ -270,12 +327,31 @@
       "type": "planet",
       "description": "Planeta anão, visitado pela sonda New Horizons em 2015.",
       "customFields": {
-        "moduleName": "Extrato de Operações",
-        "papel": "Organiza os dados do FX para os painéis de gestão.",
-        "esteira": "G14 · Controladoria e Relações com Investidores.",
-        "ligacao": "Envia dados do FX para os painéis.",
+        "moduleName": "Controladoria e RI",
+        "ferramenta": "Extrato de Operações",
+        "papel": "Mostra o que entrou e o que saiu e mede perdas e concentração. Daqui sai o relatório que Relações com Investidores (RI) entrega, todo mês, a quem investe.",
         "gates": [
+          "G13",
           "G14"
+        ]
+      }
+    },
+    {
+      "id": "terra",
+      "sceneKey": "Earth",
+      "name": "Terra",
+      "type": "planet",
+      "description": "O nosso planeta.",
+      "customFields": {
+        "moduleName": "Academia B4",
+        "ferramenta": "Portal da Academia, com o login da empresa",
+        "papel": "Ensina o ofício em 7 cursos, do FIDC à ligação que vale. Aqui também ficam as áreas que sustentam a casa.",
+        "gates": [
+          "area-governanca",
+          "area-rh",
+          "area-ti",
+          "area-marketing",
+          "area-administrativo"
         ]
       }
     },
@@ -286,10 +362,9 @@
       "type": "satellite",
       "description": "A maior das duas luas de Marte.",
       "customFields": {
-        "moduleName": "Consulta de Compradores",
-        "papel": "Aprofunda a análise de um comprador específico.",
-        "esteira": "G2 · Informação de Mercado e Compliance; G5 · Checagem de Lastro.",
-        "ligacao": "Ferramenta de apoio à equipe, usada ao lado do FX.",
+        "moduleName": "Pesquisa de compradores",
+        "ferramenta": "AllCheck",
+        "papel": "Mostra quem é o comprador quando o birô de crédito não basta.",
         "gates": [
           "G2",
           "G5"
@@ -303,10 +378,9 @@
       "type": "satellite",
       "description": "A menor das duas luas de Marte.",
       "customFields": {
-        "moduleName": "Dados Cadastrais",
-        "papel": "Completa telefones e e-mails do cadastro.",
-        "esteira": "G2 · Informação de Mercado e Compliance; G5 · Checagem de Lastro.",
-        "ligacao": "Ferramenta de apoio à equipe, usada ao lado do FX.",
+        "moduleName": "Dados cadastrais",
+        "ferramenta": "Assertiva",
+        "papel": "Acha o telefone certo do comprador em uma fonte que não depende do cliente.",
         "gates": [
           "G2",
           "G5"
@@ -320,10 +394,9 @@
       "type": "satellite",
       "description": "Lua de Júpiter com um oceano sob a crosta de gelo.",
       "customFields": {
-        "moduleName": "Prevenção à Lavagem de Dinheiro",
-        "papel": "Verifica pessoas politicamente expostas e a estrutura societária das empresas.",
-        "esteira": "G2 · Informação de Mercado e Compliance.",
-        "ligacao": "Ferramenta de apoio à equipe, usada ao lado do FX.",
+        "moduleName": "Prevenção à lavagem de dinheiro",
+        "ferramenta": "Programa de compliance, com as listas PEP e COAF",
+        "papel": "Mostra quem manda na empresa, se há pessoa politicamente exposta e se há alerta de lavagem de dinheiro.",
         "gates": [
           "G2"
         ]
@@ -336,10 +409,9 @@
       "type": "satellite",
       "description": "A maior lua do Sistema Solar, em volta de Júpiter.",
       "customFields": {
-        "moduleName": "Painéis de Gestão",
-        "papel": "Mostram o desempenho dos fundos.",
-        "esteira": "G14 · Controladoria e Relações com Investidores.",
-        "ligacao": "Recebem os dados que saem do FX.",
+        "moduleName": "Painéis de gestão",
+        "ferramenta": "Power BI",
+        "papel": "Põe em gráficos as perdas, os atrasos e a concentração de cada fundo.",
         "gates": [
           "G14"
         ]
@@ -352,28 +424,11 @@
       "type": "satellite",
       "description": "Lua de Júpiter coberta de crateras.",
       "customFields": {
-        "moduleName": "Análise de Empresas",
-        "papel": "Apoia a análise de crédito de empresas.",
-        "esteira": "G3 · Análise de Crédito.",
-        "ligacao": "Ferramenta de apoio à equipe, usada ao lado do FX.",
+        "moduleName": "Análise de empresas",
+        "ferramenta": "CreditHub",
+        "papel": "Traz dados de mercado para o Crédito propor o limite.",
         "gates": [
           "G3"
-        ]
-      }
-    },
-    {
-      "id": "tita",
-      "sceneKey": "Titan",
-      "name": "Titã",
-      "type": "satellite",
-      "description": "A maior lua de Saturno, com atmosfera densa.",
-      "customFields": {
-        "moduleName": "Assinatura Digital",
-        "papel": "Assinatura digital certificada dos contratos.",
-        "esteira": "G4 · Formalização.",
-        "ligacao": "Ferramenta de apoio à equipe, usada ao lado do FX.",
-        "gates": [
-          "G4"
         ]
       }
     },
@@ -384,43 +439,12 @@
       "type": "satellite",
       "description": "Lua gelada de Saturno, com jatos de água no polo sul.",
       "customFields": {
-        "moduleName": "Gestão Comercial",
-        "papel": "Organiza as propostas em andamento e as tarefas da equipe comercial.",
-        "esteira": "G0–G1 · Comercial.",
-        "ligacao": "Ferramenta de apoio à equipe, usada ao lado do FX.",
+        "moduleName": "Tarefas do Comercial",
+        "ferramenta": "Monday.com",
+        "papel": "Organiza as visitas, as propostas em andamento e as pendências da equipe.",
         "gates": [
           "G0-G1"
         ]
-      }
-    },
-    {
-      "id": "lua",
-      "sceneKey": "Moon",
-      "name": "Lua",
-      "type": "satellite",
-      "description": "O satélite natural da Terra.",
-      "customFields": {
-        "moduleName": "Birô de Crédito",
-        "papel": "Histórico de crédito, protestos e dívidas de empresas.",
-        "esteira": "G2 · Informação de Mercado e Compliance; G10 · Monitoramento.",
-        "ligacao": "Fornece ao FX dados de crédito em formato padronizado.",
-        "gates": [
-          "G2",
-          "G10"
-        ]
-      }
-    },
-    {
-      "id": "aurora-7",
-      "sceneKey": "Aurora 7",
-      "name": "Aurora 7",
-      "type": "satellite",
-      "description": "Cápsula do voo Mercury-Atlas 7, de 1962. Aqui, é a nave da viagem guiada.",
-      "customFields": {
-        "moduleName": "Academia B4",
-        "papel": "Trilha de formação do Grupo B4: sete cursos, dos fundamentos dos fundos de recebíveis (FIDC) à prática da checagem, cada um com avaliação final.",
-        "esteira": "Antes e ao longo de toda a esteira: forma quem opera cada etapa.",
-        "ligacao": "Um dos cursos ensina o caminho comercial dentro do FX, da visita à proposta."
       }
     },
     {
@@ -430,10 +454,23 @@
       "type": "satellite",
       "description": "Satélite de altimetria dos oceanos (OSTM/Jason-2), lançado em 2008.",
       "customFields": {
-        "moduleName": "Comunicação e Documentos",
-        "papel": "Mensagens, reuniões, documentos e automação do dia a dia.",
-        "esteira": "Apoio a todas as áreas.",
-        "ligacao": "Ferramenta de apoio à equipe, usada ao lado do FX."
+        "moduleName": "Documentos e reuniões",
+        "ferramenta": "Microsoft 365: Teams, SharePoint, Outlook e Power Automate",
+        "papel": "Reúne os comitês, guarda os contratos e dispara os avisos.",
+        "gates": [
+          "area-ti"
+        ]
+      }
+    },
+    {
+      "id": "aurora-7",
+      "sceneKey": "Aurora 7",
+      "name": "Aurora 7",
+      "type": "satellite",
+      "description": "Cápsula do voo Mercury-Atlas 7, de 1962.",
+      "customFields": {
+        "moduleName": "Viagem guiada",
+        "papel": "É a nave da viagem guiada. Leva três vendas pelas áreas do Grupo B4, e uma delas é falsa."
       }
     },
     {
@@ -458,7 +495,7 @@
           "grupo": "toda a equipe",
           "pergunta": "De onde vem o dinheiro e o que o fundo compra?",
           "area": "Earth",
-          "link": "https://calm-field-093fc0b10.7.azurestaticapps.net/academia-b4-fundamentos-fidc.html",
+          "link": "https://academia.creditob4.com.br/academia-b4-fundamentos-fidc.html",
           "titulos": [
             "O que é um FIDC",
             "Direitos creditórios",
@@ -490,7 +527,7 @@
           "grupo": "toda a equipe",
           "pergunta": "Como reconhecer um conflito de interesses e quando recorrer ao Canal de Ética?",
           "area": "Earth",
-          "link": "https://calm-field-093fc0b10.7.azurestaticapps.net/academia-b4-codigo-etica.html",
+          "link": "https://academia.creditob4.com.br/academia-b4-codigo-etica.html",
           "titulos": [
             "Ética e o Grupo B4",
             "Alcance e conformidade",
@@ -518,7 +555,7 @@
           "grupo": "toda a equipe",
           "pergunta": "Quem decide sobre crédito, pessoas e contratos?",
           "area": "Earth",
-          "link": "https://calm-field-093fc0b10.7.azurestaticapps.net/academia-b4-normativos-conselho.html",
+          "link": "https://academia.creditob4.com.br/academia-b4-normativos-conselho.html",
           "titulos": [
             "Governança e instâncias",
             "O Conselho",
@@ -544,18 +581,9 @@
           "nome": "Montar Prospectivo e Proposta Comercial (FX)",
           "modulos": 7,
           "grupo": "por área",
-          "pergunta": "Como a equipe comercial registra uma visita e formaliza uma proposta no FX?",
+          "pergunta": "Como a equipe comercial vai da primeira visita à proposta?",
           "area": "Mercury",
-          "link": "https://calm-field-093fc0b10.7.azurestaticapps.net/academia-b4-comercial-prospectivo.html",
-          "titulos": [
-            "O caminho comercial",
-            "Entidades",
-            "Criar o prospectivo",
-            "Agendar a visita",
-            "Abrir a proposta",
-            "Definir os limites",
-            "A esteira de pareceres"
-          ],
+          "link": "https://academia.creditob4.com.br/academia-b4-comercial-prospectivo.html",
           "sonda": "sonda MESSENGER"
         }
       }
@@ -574,7 +602,7 @@
           "grupo": "por área",
           "pergunta": "Quais decisões passam pelo Comitê de Crédito?",
           "area": "Moon",
-          "link": "https://calm-field-093fc0b10.7.azurestaticapps.net/academia-b4-normativo-credito.html",
+          "link": "https://academia.creditob4.com.br/academia-b4-normativo-credito.html",
           "titulos": [
             "O Comitê de Crédito",
             "Caminho da proposta",
@@ -602,7 +630,7 @@
           "grupo": "por área",
           "pergunta": "Na checagem, como confirmar se o recebível é real?",
           "area": "Mars",
-          "link": "https://calm-field-093fc0b10.7.azurestaticapps.net/academia-b4-antifraude.html",
+          "link": "https://academia.creditob4.com.br/academia-b4-antifraude.html",
           "titulos": [
             "O jogo e o golpe",
             "Lastro fiscal",
@@ -630,7 +658,7 @@
           "grupo": "por área",
           "pergunta": "Como conduzir a ligação de confirmação e analisar o lastro?",
           "area": "Saturn",
-          "link": "https://calm-field-093fc0b10.7.azurestaticapps.net/academia-b4-checagem-avancada.html",
+          "link": "https://academia.creditob4.com.br/academia-b4-checagem-avancada.html",
           "titulos": [
             "O ofício da checagem",
             "Anatomia do golpe hoje",
@@ -648,6 +676,6 @@
     }
   ],
   "academia": {
-    "link": "https://calm-field-093fc0b10.7.azurestaticapps.net/"
+    "link": "https://academia.creditob4.com.br/"
   }
 }

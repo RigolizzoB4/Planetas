@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { arquivo } from '../../../lib/arquivo';
+import { abrirFoto } from '../texturasLeves';
 import { criarTelas } from './telas';
 import { CAPITULOS } from './capitulos';
 import { criarLegenda } from './legenda';
@@ -11,8 +13,8 @@ import { batidaDoAlerta } from './brilho';
 import { planoEm } from './planos';
 import { ABERTURA, JANELA, FUNDO } from './voo';
 
-const PASTA = `${process.env.PUBLIC_URL || ''}/viagem`;
-const { smoothstep, degToRad } = THREE.MathUtils;
+const PASTA = '/viagem';
+const { smoothstep, degToRad, lerp } = THREE.MathUtils;
 const CORES = { a: [1.0, 0.93, 0.80], s: [1.35, 0.60, 0.10], v: [0.22, 0.95, 0.50], r: [1.3, 0.14, 0.07] };
 const SUBIDA = Math.tan(JANELA - degToRad(6.7)); // a inclinação do piso em relação ao voo: 6,7 graus é quanto a cadeira olha para baixo (CADEIRA, em planos.js)
 const ACENDE = ABERTURA.aberta - 2.7; // a cabine começa a acender quando a porta vai abrir
@@ -22,7 +24,7 @@ const acaso = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; retur
 const material = (janela, interna) => new THREE.ShaderMaterial({
   uniforms: {
     tJanela: { value: janela }, tInterna: { value: interna }, uJanela: { value: new THREE.Color(0, 0, 0) }, uInterna: { value: new THREE.Color(0, 0, 0) },
-    uSol: { value: new THREE.Vector3(0, 0, -1) }, uBrilhoDoSol: { value: 0 }, uCeu: { value: new THREE.Color(0, 0, 0) }, uAperto: { value: 0 }
+    uSol: { value: new THREE.Vector3(0, 0, -1) }, uBrilhoDoSol: { value: 0 }, uCeu: { value: new THREE.Color(0, 0, 0) }, uAmbiente: { value: new THREE.Color(0, 0, 0) }, uNeutra: { value: 0.5 }, uAperto: { value: 0 }
   },
   vertexShader: `
     #include <common>
@@ -38,7 +40,7 @@ const material = (janela, interna) => new THREE.ShaderMaterial({
   fragmentShader: `
     #include <common>
     #include <logdepthbuf_pars_fragment>
-    uniform sampler2D tJanela, tInterna; uniform vec3 uJanela, uInterna, uSol, uCeu; uniform float uBrilhoDoSol;
+    uniform sampler2D tJanela, tInterna; uniform vec3 uJanela, uInterna, uSol, uCeu, uAmbiente; uniform float uBrilhoDoSol, uNeutra;
     varying vec2 vUv; varying vec3 vP, vN, vAcab;
     float ruido(vec3 p){ return fract(sin(dot(floor(p), vec3(12.99, 78.23, 37.72))) * 43758.55); }
     float nuvem(vec3 p){ // o mesmo ruído, sem degraus
@@ -57,6 +59,7 @@ const material = (janela, interna) => new THREE.ShaderMaterial({
       #include <logdepthbuf_fragment>
       vec3 j = macia(tJanela, vUv), i = macia(tInterna, vUv);
       j *= j; i *= i; // as texturas guardam a raiz da luz, para ter mais tons no escuro
+      float chega = dot(i * 0.6 + j, vec3(0.33)); // quanto de luz, de qualquer lado, a peça recebe
       vec3 N = normalize(vN), V = normalize(cameraPosition - vP);
       float metal = vAcab.y, fosco = step(vAcab.y, 0.12), perto = 1.0 - smoothstep(0.9, 3.0, length(cameraPosition - vP));
       // quina gasta: onde a superfície dobra depressa, a tinta saiu e o metal aparece
@@ -76,7 +79,8 @@ const material = (janela, interna) => new THREE.ShaderMaterial({
       cor *= 1.0 + (grao.x * 0.30 * fosco + grao.y * 0.12) * perto;
       // as superfícies largas ficam neutras; o saffron, bem mais saturado, continua com a cor dele
       float maior = max(cor.r, max(cor.g, cor.b)), sat = (maior - min(cor.r, min(cor.g, cor.b))) / max(maior, 1e-4);
-      cor = mix(cor, vec3(dot(cor, vec3(0.30, 0.55, 0.15))) * vec3(1.03, 1.0, 0.95), 0.5 * (1.0 - smoothstep(0.55, 0.82, sat)));
+      cor = mix(cor, vec3(dot(cor, vec3(0.30, 0.55, 0.15))) * vec3(1.03, 1.0, 0.95), uNeutra * (1.0 - smoothstep(0.55, 0.82, sat)));
+      cor += uAmbiente * pow(chega + 0.0004, 0.42) * (0.80 + 0.20 * N.y); // o ar da cabine tem a cor lá de fora: o canto fica escuro, e não preto
       cor += i * uInterna * vec3(0.13, 0.135, 0.14) * (1.0 - smoothstep(-0.3, 0.1, vP.y)); // preenchimento no console
       cor *= 1.0 + uso * 0.16; cor += (i * uInterna + uCeu * 0.02) * uso * 0.05;
       cor += quina * (cor * 1.05 + (uInterna + uJanela * 0.5) * 0.0125);
@@ -93,20 +97,20 @@ const material = (janela, interna) => new THREE.ShaderMaterial({
     }`
 });
 
+const NO_SOL = new THREE.Color(1, 0.60, 0.30); // o ar da cabine no começo da viagem
 // Cor que cada parada joga para dentro da nave
 const TONS = {
   Sun: [1.55, 0.98, 0.46], Mercury: [0.92, 0.88, 0.84], Earth: [0.80, 0.92, 1.05], Moon: [0.86, 0.88, 0.96], Mars: [1, 0.52, 0.32],
-  Jupiter: [1, 0.84, 0.64], Saturn: [1, 0.88, 0.62], Uranus: [0.58, 0.92, 1], Pluto: [0.95, 0.80, 0.70]
+  Jupiter: [1, 0.84, 0.64], Saturn: [1, 0.88, 0.62], Uranus: [0.58, 0.92, 1], Pluto: [0.95, 0.80, 0.70], Venus: [1, 0.86, 0.58], Titan: [1, 0.72, 0.38], Neptune: [0.44, 0.64, 1.05]
 };
 
 export async function carregarCabine() {
-  const texturas = new THREE.TextureLoader();
   const malhas = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [{ scene: modelo }, janela, interna, { luzes, brilho }] = await Promise.all([
-    malhas.loadAsync(`${PASTA}/cabine.glb`), texturas.loadAsync(`${PASTA}/luz_janela.webp`), texturas.loadAsync(`${PASTA}/luz_interna.webp`),
-    fetch(`${PASTA}/cabine.json`).then((r) => r.json())
+    malhas.loadAsync(arquivo(`${PASTA}/cabine.glb`)), abrirFoto(arquivo(`${PASTA}/luz_janela.webp`)), abrirFoto(arquivo(`${PASTA}/luz_interna.webp`)),
+    fetch(arquivo(`${PASTA}/cabine.json`)).then((r) => r.json())
   ]);
-  [janela, interna].forEach((t) => { t.flipY = false; t.anisotropy = 4; });
+  [janela, interna].forEach((t) => { t.anisotropy = 4; });
   const cena = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 30);
   const casco = material(janela, interna);
@@ -155,13 +159,13 @@ export async function carregarCabine() {
     const acende = 0.7 + (Math.abs(l.p[0]) * 0.75 + (l.g === 'teto' ? 1.2 : 0)) + acaso(l.n) * 0.5;
     const s = desdeEntrada - acende;
     if (s < 0) return 0.03;
-    if (s < 0.28) return acaso(Math.floor(s * 30) + l.n) > 0.45 ? 1.5 : 0.1;
     const papel = acaso(l.n + 9);
     let v = papel < 0.55 ? 0.11 : 0.62; // metade em repouso: a tela do meio é quem chama o olho
-    if (papel > 0.72) v = Math.sin(t * (1.6 + acaso(l.n + 3) * 2.6) + acaso(l.n + 5) * 6.28) > 0.1 ? 0.95 : 0.10;
-    if (papel > 0.90) v = (t * 2.2 + acaso(l.n)) % 1 < 0.22 ? 1.7 : 0.07;
+    // Nenhuma acende nem apaga de estalo: num plano calmo, o estalo de uma luzinha parece falha da imagem
+    if (papel > 0.72) v = lerp(0.10, 0.95, smoothstep(Math.sin(t * (1.6 + acaso(l.n + 3) * 1.6) + acaso(l.n + 5) * 6.28), -0.35, 0.55));
+    if (papel > 0.90) { const bate = (t * 0.7 + acaso(l.n)) % 1; v = 0.07 + 1.3 * smoothstep(bate, 0, 0.16) * (1 - smoothstep(bate, 0.22, 0.62)); }
     const onda = desdeCapitulo - 0.4 - (l.p[0] + 1.8) * 0.26;
-    return v + (desdeEntrada > 6 && onda > 0 ? Math.exp(-onda * 7) * 1.6 : 0);
+    return lerp(0.03, v + 0.8 * Math.exp(-s * 4), smoothstep(s, 0, 0.35)) + (desdeEntrada > 6 && onda > 0 ? smoothstep(onda, 0, 0.12) * Math.exp(-onda * 5) * 1.6 : 0);
   }
 
   let desenhada = -1;
@@ -170,27 +174,28 @@ export async function carregarCabine() {
   return {
     cena, camera,
     // relogio: a hora da voz; t: a da imagem, que com movimento reduzido fica parada em cada plano
-    // penumbra: a vigília do Monitoramento, com as luzes baixas; susto: e, por um instante, quase apagadas; alerta: o vermelho do atraso;
-    // luz: a venda pousada no painel, e o banho dourado quando ela vira dinheiro
-    atualizar({ t, relogio, i, voo, sol, direcaoDoSol, eixo, quadro, abertura, aspecto, corpo, giroLateral, fala, penumbra, susto, alerta, luz, comCursos, vizinho }) {
+    // trava: a meia-luz de quando tudo trava; penumbra: a vigília do Monitoramento, com as luzes baixas; susto: e, por um instante, quase apagadas; alerta: o vermelho do atraso;
+    // luz: as vendas pousadas no painel, e o banho dourado quando a maior vira dinheiro
+    atualizar({ t, relogio, i, voo, sol, direcaoDoSol, eixo, quadro, abertura, aspecto, corpo, giroLateral, fala, penumbra, susto, trava, alerta, luz, mundo }) {
       const s = t - ACENDE, desdeCapitulo = t - CAPITULOS[i].inicio, emPe = aspecto < 1;
-      // A luz de dentro: apagada, falha por um instante, como lâmpada fria, e firma
-      let pisca = 1;
-      if (s < 1.9) pisca = 0;
-      else if (s < 2.5) pisca = acaso(Math.floor(s * 24)) > 0.5 ? 0.8 : 0.1;
-      const sirene = alerta * (0.45 + 0.55 * batidaDoAlerta(t));
-      const deDentro = brilho.interna * (0.03 + pisca * smoothstep(s, 1.9, 4.2)) * (1 - 0.62 * penumbra) * (1 - susto * (0.55 + 0.35 * batidaDoAlerta(t)));
+      const sirene = alerta * (0.45 + 0.55 * lerp(batidaDoAlerta(t), 0.35, luz.cargas[0].calma)); // no "Eu pago", ela para de bater
+      const deDentro = brilho.interna * (0.03 + smoothstep(s, 1.9, 4.2)) * (1 - 0.62 * penumbra) * (1 - 0.55 * trava) * (1 - susto * (0.55 + 0.35 * batidaDoAlerta(t)));
       casco.uniforms.uInterna.value.setRGB(1, 0.97, 0.92).multiplyScalar(deDentro)
         .lerp(tomDoAlerta, sirene * 0.75).lerp(tomDoOuro, luz.banho * 0.7).multiplyScalar(1 + luz.pulso * 0.9);
       // A luz de fora: a cor do corpo desta parada, que chega aos poucos depois da cor do anterior
       const tom = (n, alvo) => alvo.fromArray(TONS[CAPITULOS[Math.max(n, 1)].corpo] || TONS.Sun);
       const luzDeFora = tom(i - 1, tomDeAntes).lerp(tom(i, tomDeAgora), smoothstep(desdeCapitulo, 0.6, 3.6)), acesa = smoothstep(s, 0.1, 1.6);
-      casco.uniforms.uJanela.value.copy(luzDeFora).multiplyScalar(2.3 * brilho.janela * sol * acesa);
-      casco.uniforms.uCeu.value.copy(luzDeFora).multiplyScalar(0.55 * acesa);
+      // Num mundo, o céu inteiro ilumina, e não só o corpo; fora deles, o Sol. mundo: { luz, sombra, forca }
+      const { forca: claro, luz: doCeu, sombra: doChao } = mundo; luzDeFora.lerp(doCeu, claro);
+      casco.uniforms.uJanela.value.copy(luzDeFora).multiplyScalar(2.3 * brilho.janela * lerp(sol, 1.25, claro) * acesa);
+      casco.uniforms.uCeu.value.copy(luzDeFora).multiplyScalar(lerp(0.55, 1.5, claro) * acesa);
+      casco.uniforms.uInterna.value.lerp(cor.copy(doCeu).multiplyScalar(deDentro), 0.55 * claro * (1 - sirene));
+      casco.uniforms.uAmbiente.value.copy(NO_SOL).multiplyScalar(0.12).lerp(cor.copy(doChao).multiplyScalar(0.26), claro).multiplyScalar(acesa * (1 - 0.7 * sirene) * (1 - 0.6 * trava) * (1 - 0.7 * susto));
+      casco.uniforms.uNeutra.value = lerp(0.5, 0.12, claro);
       casco.uniforms.uSol.value.copy(direcaoDoSol);
       casco.uniforms.uBrilhoDoSol.value = smoothstep(-direcaoDoSol.z, -0.25, 0.35);
       casco.uniforms.uAperto.value = emPe ? 0.13 : 0;
-      const forca = 1.35 * (1 - 0.45 * penumbra) * (1 - 0.72 * susto);
+      const forca = 1.35 * (1 - 0.45 * penumbra) * (1 - 0.6 * trava) * (1 - 0.72 * susto);
       paineis.forEach(({ malha, lista }) => {
         lista.forEach((l, n) => {
           cor.setRGB(...CORES[l.c]).multiplyScalar(brilhoDaLuz(l, s, desdeCapitulo, t) * forca);
@@ -199,25 +204,20 @@ export async function carregarCabine() {
         malha.instanceColor.needsUpdate = true;
       });
       vidros.forEach((v, n) => {
-        const l = s - 2.3 - n * 0.35; // cada tela liga um pouco depois da anterior, piscando
-        const coberta = comCursos && !emPe && v.name === 'Tela_D'; // o painel dos cursos passa na frente dela: apagada, não sobra texto pela metade
-        let ligada = 1.0;
-        if (l < 0) ligada = 0;
-        else if (l < 0.3) ligada = 0.4 + acaso(Math.floor(l * 30)) * 0.6;
-        let brilhoDela = coberta ? 0.03 : 0.8;
-        if (v.name === 'Tela_C') brilhoDela = 1; // a do meio é a que se lê
+        const ligada = smoothstep(s - 2.3 - n * 0.35, 0, 0.4); // cada tela liga um pouco depois da anterior
+        const brilhoDela = (v.name === 'Tela_C' ? 1 : 0.8) * (1 - 0.35 * trava); // a do meio é a que se lê
         v.material.color.setScalar(ligada * brilhoDela);
       });
-      const plano = planoEm(t), espera = plano?.tela ? 0.032 : 0.09; // um desenho em movimento pede mais quadros que uma lista
-      if (Math.abs(relogio - desenhada) > espera) { desenhada = relogio; telas.desenhar(t, relogio, i, corpo, voo.pos, emPe && !plano?.prazo); }
+      const plano = planoEm(t);
+      if (Math.abs(relogio - desenhada) > 0.09) { desenhada = relogio; telas.desenhar(t, relogio, i, corpo, voo.pos, emPe && !plano?.prazo); }
 
-      const calmo = smoothstep(0.4, 0, eixo); // 1 na cadeira, perto de 0 lá fora
+      const calmo = plano?.anda ? 0 : smoothstep(0.4, 0, eixo); // 1 na cadeira, perto de 0 lá fora; e parada de verdade no plano que espera
       camera.fov = abertura;
       camera.aspect = aspecto;
       // vista de fora, pela escotilha: o que está atrás da porta não entra no quadro
       camera.near = Math.max(0.05, eixo - FUNDO - 0.05); camera.far = 30 + eixo;
       camera.updateProjectionMatrix();
-      legenda.escrever(fala, relogio, { emPe, quadro, abertura, aspecto, vizinho });
+      legenda.escrever(fala, relogio, { emPe, quadro, abertura, aspecto });
       luzDoPainel.atualizar({ t, chega: (t - ABERTURA.aberta - 0.3) / 3.4, ...luz });
       // Nave pesada e firme: nada treme; a cabeça só respira e acompanha a curva
       // eixo: ainda entrando pela porta. O piso da cabine é inclinado em relação ao voo; quem vem de trás vem de baixo

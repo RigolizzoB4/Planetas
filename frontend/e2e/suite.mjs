@@ -1,38 +1,47 @@
 // Suíte de ponta a ponta do Planetas. Uso no README. Sem argumento roda tudo; com nomes de bloco, só eles.
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import {
-  URL_DO_SITE, DADOS, CAPITULOS, TOTAL, FOTOS, placar, abrirBloco, verificar, igual, anotar, servidor, abrirNavegador, abrirPagina,
-  id, passo, foto3d, capturar, embarcar, irPara, itens, focado, abrirLista, fecharLista, fecharFicha, medir, conferirMedida
+  URL_DO_SITE, DADOS, JORNADA, CAPITULOS, PARADAS, TOTAL, OFERECE, HISTORIA, LICOES, noPrograma, duracao, FOTOS, placar, abrirBloco, verificar, igual, anotar, servidor, abrirNavegador, abrirPagina,
+  id, passo, foto3d, capturar, claridade, naAbertura, explorar, partir, embarcar, irPara, itens, focado, abrirLista, fecharLista, fecharFicha, medir, conferirMedida
 } from './apoio.mjs';
 
-const { corpos: CORPOS, esteira: ESTEIRA } = DADOS;
-// Mesma regra da ficha: o próprio curso, todos na Aurora 7, os da área ou os de toda a equipe
+const { corpos: CORPOS, esteira: ESTEIRA, apoio: APOIO } = DADOS;
+const nomeNaB4 = (c) => [c.name, c.type !== 'curso' && c.customFields?.moduleName].filter(Boolean).join(' · ');
+// Mesma regra da ficha: o próprio curso, ou os da área dela
 const CURSOS = CORPOS.filter((c) => c.type === 'curso').map((c) => c.customFields.curso);
-function cursosEsperados(c) {
-  if (c.type === 'curso') return [c.customFields.curso];
-  if (c.sceneKey === 'Aurora 7') return CURSOS;
-  if (!c.customFields?.moduleName) return [];
-  const daArea = CURSOS.filter(({ area }) => area === c.sceneKey);
-  return daArea.length ? daArea : CURSOS.filter(({ grupo }) => grupo === 'toda a equipe');
-}
+const cursosEsperados = (c) => (c.type === 'curso' ? [c.customFields.curso] : CURSOS.filter(({ area }) => area === c.sceneKey));
 const chaves = (lista) => lista.map((c) => c.sceneKey).sort();
 const TODOS = chaves(CORPOS);
 const longe = (a, b) => Math.hypot(...a.pos.map((v, i) => v - b.pos[i]));
 const visivel = (p, nome) => id(p, nome).isVisible();
 const FICHA = '[data-ficha]';
-const legenda = async (p) => (await id(p, 'viagem-legenda').innerText()).trim().replaceAll('\u00a0', ' '); // as palavras curtas vêm coladas à seguinte
+const legenda = async (p) => (await id(p, 'viagem-legenda').textContent()).trim().replaceAll('\u00a0', ' ').replaceAll('\u2060', ''); // as palavras curtas vêm coladas à seguinte
 // Uma frase por legenda. A maior de um capítulo nunca é das de uma palavra só, que saem junto com a seguinte
 const frases = (c) => c.fala.flatMap((f) => f.frases), maiorFrase = (c) => frases(c).reduce((a, b) => (b.texto.length > a.texto.length ? b : a));
+
+// Quanto da viagem já passou, de 0 a 1: a barra tem um pedaço por parada, com a largura da duração dela
+const progresso = (p) => p.locator('.viagem-trechos').evaluate((b) => { let feito = 0, inteiro = 0; for (const e of b.children) { const w = e.getBoundingClientRect().width; inteiro += w; feito += w * new DOMMatrix(getComputedStyle(e.firstElementChild).transform).a; } return feito / inteiro; });
+const fraseEm = (t) => CAPITULOS.flatMap(frases).find((f) => t >= f.t && t <= f.fim)?.texto;
 
 async function semErro(p, onde) {
   verificar(`${onde}: console sem erro e nenhum pedido com 4xx/5xx`, !p.erros.length, [...new Set(p.erros)].join(' | '));
   if (p.avisos.length) anotar(`${onde}: avisos no console: ${[...new Set(p.avisos)].join(' | ')}`);
   p.erros.length = 0; p.avisos.length = 0;
 }
+// Depois de subir para a placa, a imagem aberta não serve mais, e uma de 2048 segura 8 MB da memória do aparelho
+async function imagensFechadas(p, onde) {
+  await p.waitForFunction(() => window.__teste.abertas().MB < 60, null, { timeout: 15000, polling: 500 }).catch(() => {}); // elas sobem uma a uma, em segundo plano
+  const { quantas, MB } = await p.evaluate(() => window.__teste.abertas());
+  verificar(`${onde}: imagem que já está na placa não fica aberta na memória`, quantas > 30 && MB < 60, `${MB.toFixed(0)} MB abertos, de ${quantas} imagens`);
+}
 async function exploracaoLiberada(p, onde) {
   await id(p, 'viagem-voo').waitFor({ state: 'detached', timeout: 180000 });
-  await passo(p, 40, 2);
-  verificar(`${onde}: topo e controles voltam`, await visivel(p, 'app-header') && await visivel(p, 'controls-panel'));
+  await explorar(p);
+  verificar(`${onde}: topo e controles voltam`, await visivel(p, 'sidebar-toggle') && await visivel(p, 'controls-panel'));
   igual(`${onde}: a lente volta ao normal`, (await foto3d(p)).fov, 36);
   const antes = await foto3d(p);
   await p.mouse.move(720, 600); await p.mouse.down(); await p.mouse.move(860, 560, { steps: 4 }); await p.mouse.up();
@@ -41,28 +50,25 @@ async function exploracaoLiberada(p, onde) {
 }
 
 const BLOCOS = {
-  async convite(p) {
-    igual('foco inicial no pop-up, não num botão', await focado(p), 'viagem-convite');
-    verificar('é diálogo modal com título', await p.getByRole('dialog', { name: 'Embarque na Aurora 7' }).getAttribute('aria-modal') === 'true');
-    verificar('menus escondidos durante o convite', !(await id(p, 'app-header').count()) && !(await id(p, 'sidebar').count()) && !(await id(p, 'controls-panel').count()));
-    await capturar(p, 'convite_1440');
-    const roda = async (tecla) => { const v = []; for (let i = 0; i < 6; i += 1) { await p.keyboard.press(tecla); v.push(await focado(p)); } return v; };
-    const [um, dois, tres] = ['embarcar-com-som', 'embarcar-sem-som', 'pular-viagem'];
-    igual('Tab fica preso nos 3 botões', await roda('Tab'), [um, dois, tres, um, dois, tres]);
-    igual('Shift+Tab fica preso nos 3 botões', await roda('Shift+Tab'), [dois, um, tres, dois, um, tres]);
-    const livre = async (como) => {
-      await id(p, 'app-header').waitFor();
-      verificar(`${como}: explora direto, sem voo e sem dica`, !(await id(p, 'viagem-convite').count()) && !(await id(p, 'viagem-voo').count()) && !(await id(p, 'viagem-dica').count()) && await visivel(p, 'controls-panel'));
-      igual(`${como}: a lista traz todos os corpos`, (await itens(p)).sort(), TODOS);
-      igual(`${como}: foco no botão de rever`, await focado(p), 'rever-viagem');
-    };
-    // caminho 1: explorar direto, por Esc e pelo botão
-    await p.keyboard.press('Escape'); await livre('Esc no convite');
-    await id(p, 'rever-viagem').click(); await id(p, 'pular-viagem').click(); await livre('botão Explorar direto');
-    await passo(p, 50, 2); await capturar(p, 'explorar_1440');
+  // A primeira tela: título, frase, o filme e a dica; ler a história no menu; e os três caminhos
+  async abertura(p) {
+    igual('foco inicial na jornada, não num botão', await focado(p), 'jornada');
+    await imagensFechadas(p, 'abertura');
+    verificar('o título, para o leitor de tela', await p.getByRole('heading', { name: 'Academia Grupo B4' }).count() === 1);
+    verificar('menus da exploração escondidos', !(await id(p, 'app-header').count()) && !(await id(p, 'sidebar').count()) && !(await id(p, 'controls-panel').count()));
+    verificar('os minutos à vista', (await id(p, 'embarcar-com-som').innerText()).endsWith(`· ${Math.round(duracao(HISTORIA) / 60)} min`));
+    verificar('uso interno, à vista', (await id(p, 'viagem-convite').innerText()).includes('Uso interno da B4.'));
+    await capturar(p, 'abertura_1440');
+    await id(p, 'jornada-menu').click(); await p.getByText('Ler a história').click();
+    verificar('ler a história: abre o texto corrido, com os quadros', (await id(p, 'viagem-leitura').innerText()).includes(CAPITULOS.at(-1).fala[0].texto) && await p.locator('.viagem-leitura .quadro').count() === CAPITULOS.filter((c) => !c.aula).flatMap((c) => c.quadros || []).length);
+    await capturar(p, 'abertura_leitura'); await p.keyboard.press('Escape'); igual('Esc fecha o menu, e o foco volta ao botão dele', await focado(p), 'jornada-menu');
+    // caminho 1: explorar
+    await explorar(p); verificar('Explorar: sem voo', !(await id(p, 'viagem-convite').count()) && !(await id(p, 'viagem-voo').count()) && await visivel(p, 'controls-panel'));
+    igual('Explorar: foco no botão de rever', await focado(p), 'rever-viagem'); await capturar(p, 'explorar_1440');
+    await abrirLista(p); igual('Explorar: a lista traz todos os corpos', (await itens(p)).sort(), TODOS); await fecharLista(p);
 
     // caminho 2: com som
-    await id(p, 'rever-viagem').click(); await embarcar(p, 'embarcar-com-som');
+    await embarcar(p, 'embarcar-com-som');
     igual('com som: botão diz "Desligar som"', await id(p, 'viagem-som').innerText(), 'Desligar som');
     await p.waitForTimeout(2500);
     const som = () => p.evaluate(() => { const s = window.__teste.sons.at(-1); return s && { tempo: s.currentTime, parado: s.paused, mudo: s.muted, erro: s.error?.message || '', pronto: s.readyState }; });
@@ -75,168 +81,198 @@ const BLOCOS = {
     await id(p, 'viagem-som').click(); await passo(p, 20, 1);
     verificar('com som: desligar emudece', (await som())?.mudo === true && await id(p, 'viagem-som').innerText() === 'Ligar som', JSON.stringify(await som()));
     await id(p, 'viagem-sair').click(); await p.waitForTimeout(200);
-    verificar('com som: ao pular a trilha para', (await som())?.parado === true, JSON.stringify(await som()));
+    verificar('com som: ao sair a trilha para', (await som())?.parado === true, JSON.stringify(await som()));
 
     // caminho 3: sem som
-    await passo(p, 50, 2);
-    const quantos = await p.evaluate(() => window.__teste.sons.length);
-    await id(p, 'rever-viagem').click(); await embarcar(p, 'embarcar-sem-som');
+    await passo(p, 50, 2); await embarcar(p); const quantos = await p.evaluate(() => window.__teste.sons.length);
     igual('sem som: botão diz "Ligar som"', await id(p, 'viagem-som').innerText(), 'Ligar som');
-    igual('sem som: nenhum áudio criado', await p.evaluate(() => window.__teste.sons.length), quantos);
-    await irPara(p, 20);
+    await irPara(p, 20); igual('sem som: nenhum áudio criado no caminho', await p.evaluate(() => window.__teste.sons.length), quantos);
     await id(p, 'viagem-som').click(); await p.waitForTimeout(1500); await passo(p, 20, 1);
     igual('sem som: o botão passa a "Desligar som"', await id(p, 'viagem-som').innerText(), 'Desligar som');
     const ligado = await som();
     verificar('sem som: ligar no meio começa no ponto da viagem', ligado && Math.abs(ligado.tempo - 20) < 4 && !ligado.parado, JSON.stringify(ligado));
-    await id(p, 'viagem-sair').click(); await passo(p, 50, 2);
+    await id(p, 'viagem-sair').click(); await explorar(p);
+  },
+
+  // Os doze mundos, um por tela: a roda, as teclas e o índice; a ficha por cima; e o filme, a lição e a exploração, que voltam ao mesmo mundo
+  async jornada(p) {
+    await naAbertura(p); const mundo = () => id(p, 'jornada').getAttribute('data-mundo'), chegar = () => passo(p, 100, 18), vistos = [], ruins = [];
+    await p.mouse.move(720, 450); await p.mouse.wheel(0, 120); await p.waitForTimeout(100); await chegar(); igual('a roda leva ao primeiro mundo', await mundo(), JORNADA.paradas[0].corpo);
+    for (const { corpo, area, frase } of JORNADA.paradas) {
+      if (await mundo() !== corpo) { await p.keyboard.press('ArrowDown'); await chegar(); }
+      const texto = await id(p, 'jornada-texto').innerText(), q = await p.evaluate(() => {
+        const { scene, renderer } = window.__teste.cena, corpos = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Moon', 'Titan'];
+        renderer.info.autoReset = false; renderer.info.reset(); window.__teste.passo(16); const desenhos = renderer.info.render.calls; renderer.info.autoReset = true;
+        return { desenhos, nomes: corpos.filter((n) => scene.getObjectByName(n)?.visible) };
+      });
+      vistos.push(await mundo()); if (![area, frase].every((x) => texto.includes(x))) ruins.push(`${corpo}: ${texto}`);
+      igual(`${corpo}: só ele na cena`, q.nomes, corpo === 'Sun' ? [] : [corpo]); verificar(`${corpo}: menos de 25 desenhos por quadro`, q.desenhos > 2 && q.desenhos < 25, String(q.desenhos));
+      await capturar(p, `jornada_${String(vistos.length).padStart(2, '0')}_${corpo}`);
+    }
+    igual('um por vez, na ordem', vistos, JORNADA.paradas.map(({ corpo }) => corpo)); verificar('cada um diz a área e a frase dele', !ruins.length, ruins.join(' | '));
+    await p.keyboard.press('ArrowDown'); await chegar(); igual('depois do último, o fim', [await mundo(), await visivel(p, 'jornada-cursos')], ['Fim', true]); await capturar(p, 'jornada_fim');
+    await id(p, 'mundo-Mars').click(); await chegar(); igual('o índice leva direto', await mundo(), 'Mars');
+    await id(p, 'jornada-ficha').click(); await p.locator(FICHA).waitFor(); await passo(p, 200, 4); igual('a ficha abre por cima do mesmo mundo', await mundo(), 'Mars'); await capturar(p, 'jornada_ficha');
+    await p.keyboard.press('Escape'); await passo(p, 50, 2); igual('Esc fecha a ficha, e a jornada fica', [await p.locator(FICHA).count(), await mundo()], [0, 'Mars']);
+    await partir(p, 'jornada-licao'); await passo(p, 500, 4); igual('a lição é a do mundo', await id(p, 'viagem-area').locator('span').innerText(), CAPITULOS.find((c) => c.aula && c.episodio === 'Mars').titulo);
+    await id(p, 'viagem-sair').click(); await passo(p, 50, 4); igual('sair da lição volta ao mesmo mundo', await mundo(), 'Mars');
+    await explorar(p); await id(p, 'rever-viagem').click(); await passo(p, 50, 4); igual('a exploração também', await mundo(), 'Mars');
+    await partir(p, 'jornada-filme'); await passo(p, 500, 4); await id(p, 'viagem-sair').click(); await passo(p, 50, 4); igual('e o filme', await mundo(), 'Mars');
+    await explorar(p);
   },
 
   async viagem(p) {
-    if (await id(p, 'viagem-convite').count()) await id(p, 'pular-viagem').click();
-    await id(p, 'rever-viagem').click(); await id(p, 'viagem-convite').waitFor();
-    igual('rever: o convite volta com o foco nele', await focado(p), 'viagem-convite');
+    await explorar(p); await naAbertura(p); igual('rever: a jornada volta com o foco nela', await focado(p), 'jornada');
+    const naBarra = () => noPrograma(HISTORIA, p.t) / duracao(HISTORIA);
     await embarcar(p);
     verificar('voo sem menus por cima', !(await id(p, 'app-header').count()) && !(await id(p, 'controls-panel').count()) && !(await p.locator(FICHA).count()));
     await irPara(p, 2);
-    igual('silêncio antes da primeira fala: legenda vazia', (await id(p, 'viagem-legenda').innerText()).trim(), '');
+    igual('silêncio antes da primeira fala: legenda vazia', await legenda(p), '');
     igual('foco no botão de pausa', await focado(p), 'viagem-pausa');
     for (const [nome, antes] of [['volante', 4.3], ['porta', 2.2], ['soleira', 0.6]]) { await irPara(p, CAPITULOS[2].inicio - antes); await capturar(p, `viagem_01_${nome}`); }
+    await irPara(p, CAPITULOS[2].inicio + 0.3); // já é o capítulo da cabine, e a câmera ainda não passou da porta
+    verificar('a nave fica no quadro até a câmera passar pela porta', await p.evaluate(() => { let o = window.__teste.cena.scene.getObjectByName('Aurora7'); while (o?.visible) o = o.parent; return !o; }));
     // Pausa: o relógio da página anda, o da viagem não
-    const progresso = () => p.locator('.viagem-progresso i').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).a * 1);
-    await irPara(p, 21); await capturar(p, 'viagem_antes_da_pausa'); await id(p, 'viagem-pausa').click();
+    await irPara(p, CAPITULOS[2].inicio + 1); await capturar(p, 'viagem_antes_da_pausa'); await id(p, 'viagem-pausa').click();
     igual('pausar: o botão vira "Continuar"', await id(p, 'viagem-pausa').innerText(), 'Continuar');
-    const parada = await progresso(), camera = await foto3d(p), fala = await id(p, 'viagem-legenda').innerText();
+    const parada = await progresso(p), camera = await foto3d(p), fala = await legenda(p);
     await passo(p, 5000, 3);
-    verificar('pausar: tempo e legenda param', Math.abs(await progresso() - parada) < 1e-4 && await id(p, 'viagem-legenda').innerText() === fala, `progresso ${parada} > ${await progresso()}`);
+    verificar('pausar: tempo e legenda param', Math.abs(await progresso(p) - parada) < 1e-4 && await legenda(p) === fala, `progresso ${parada} > ${await progresso(p)}`);
     const andou = longe(camera, await foto3d(p));
     if (andou > 0.3) anotar(`na pausa os planetas e a nave seguem em órbita: a câmera andou ${andou.toFixed(1)} em 15 s`);
     await capturar(p, 'viagem_pausada');
     await id(p, 'viagem-pausa').click(); await passo(p, 1000, 1); p.t += 1;
-    verificar('continuar: segue de onde parou', await id(p, 'viagem-pausa').innerText() === 'Pausar' && Math.abs(await progresso() - parada - 1 / TOTAL) < 0.002, `${parada} > ${await progresso()}`);
-    igual('são 14 capítulos', CAPITULOS.length, 14);
-    for (const [n, c] of CAPITULOS.entries()) {
-      if (n === 0) { await p.keyboard.press('Escape'); await passo(p, 50, 2); await id(p, 'rever-viagem').click(); await embarcar(p); }
-      const f = maiorFrase(c);
+    verificar('continuar: segue de onde parou', await id(p, 'viagem-pausa').innerText() === 'Pausar' && Math.abs(await progresso(p) - parada - 1 / duracao(HISTORIA)) < 0.003, `${parada} > ${await progresso(p)}`);
+    // Teclado e barra: 10 s para trás e para a frente, e o toque num ponto dela
+    const daqui = await progresso(p), dez = 10 / duracao(HISTORIA);
+    await p.keyboard.press('ArrowRight'); await passo(p, 20, 1); verificar('seta: 10 s para a frente', Math.abs(await progresso(p) - daqui - dez) < 0.004, String(await progresso(p) - daqui));
+    await id(p, 'viagem-atras').click(); await passo(p, 20, 1); verificar('botão: 10 s para trás', Math.abs(await progresso(p) - daqui) < 0.004, String(await progresso(p) - daqui));
+    const caixa = await id(p, 'viagem-barra').boundingBox(), meio = [caixa.x + caixa.width / 2, caixa.y + caixa.height / 2]; await p.mouse.move(...meio);
+    const dita = await p.locator('.viagem-ponta').innerText().catch(() => 'nada'); verificar('barra: o mouse mostra o tempo e a parada', /^\d:\d\d · \S/.test(dita), dita);
+    await capturar(p, 'viagem_barra'); await p.mouse.click(...meio); await passo(p, 20, 2);
+    verificar('barra: o toque leva até lá', Math.abs(await progresso(p) - 0.5) < 0.01, String(await progresso(p)));
+    await p.mouse.move(700, 400); await p.keyboard.press('Escape'); await passo(p, 50, 2);
+    // Quem saiu no meio volta de onde estava
+    await naAbertura(p); const convite = await id(p, 'continuar-viagem').innerText();
+    verificar('abertura: oferece continuar, com a parada e o minuto', /^Continuar d\S+ .+, \d:\d\d$/.test(convite), convite); await capturar(p, 'abertura_continuar');
+    await id(p, 'continuar-viagem').click(); await passo(p, 20, 2); verificar('continuar: no mesmo ponto', Math.abs(await progresso(p) - 0.5) < 0.01, String(await progresso(p)));
+    await id(p, 'viagem-sair').click(); await passo(p, 50, 2); await embarcar(p);
+
+    for (const c of CAPITULOS.filter(({ aula }) => !aula)) {
+      const n = CAPITULOS.indexOf(c), f = maiorFrase(c);
       if (n > 3 && c.corpo && c.corpo !== 'Earth') { // o plano começa um pouco antes do capítulo: a troca não pode trazer a Terra de volta, atrás do corpo dele
-        await irPara(p, c.inicio - 0.1); await irPara(p, c.inicio + 0.2);
+        await irPara(p, c.inicio + 0.2);
         verificar(`capítulo ${c.id}: a Terra não aparece atrás`, !(await p.evaluate(() => window.__teste.cena.scene.getObjectByName('Earth').visible)));
       }
       await irPara(p, (f.t + f.fim) / 2);
       const area = id(p, 'viagem-area');
       igual(`capítulo ${c.id}: área e título`, [await area.locator('strong').innerText(), await area.locator('span').innerText()], [c.area, c.titulo]);
       const escrita = await legenda(p); verificar(`capítulo ${c.id}: legenda`, escrita.endsWith(f.texto), escrita); // uma ou duas palavras soltas saem junto com a frase
-      const barra = await p.locator('.viagem-progresso i').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).a);
-      verificar(`capítulo ${c.id}: progresso acompanha o tempo`, Math.abs(barra - p.t / TOTAL) < 0.01, `${barra} x ${p.t / TOTAL}`);
+      const barra = await progresso(p);
+      verificar(`capítulo ${c.id}: progresso acompanha o tempo`, Math.abs(barra - naBarra()) < 0.01, `${barra} x ${naBarra()}`);
       await capturar(p, `viagem_${String(n + 1).padStart(2, '0')}_${c.id}`);
+      if (c.id === 'checagem') await imagensFechadas(p, 'em Marte, com os mapas de perto');
     }
     // Fim natural: solta o relógio nos últimos segundos e deixa o site terminar sozinho
     await irPara(p, TOTAL - 1.2);
     verificar('perto do fim ainda está no voo', await visivel(p, 'viagem-voo'));
     await p.evaluate(() => window.__teste.soltar());
     await id(p, 'viagem-voo').waitFor({ state: 'detached', timeout: 180000 }).catch(() => {});
-    verificar('fim natural: dica "Exploração liberada"', await visivel(p, 'viagem-dica'));
+    verificar('fim natural: a tela do fim continua, com o foco', await visivel(p, 'viagem-cursos') && await focado(p) === 'viagem-cursos', await focado(p));
     await p.evaluate(() => window.__teste.congelar()); await p.waitForTimeout(500);
     verificar('fim natural: lista fechada', !(await id(p, 'sidebar').count()));
     await capturar(p, 'viagem_fim');
-    await p.getByRole('button', { name: 'Entendi' }).click();
-    verificar('dica fecha no "Entendi"', !(await id(p, 'viagem-dica').count()));
+    await id(p, 'explorar-planetas').click();
+    verificar('explorar os planetas: a tela do fim sai', !(await id(p, 'viagem-cursos').count()));
     await exploracaoLiberada(p, 'fim natural');
+    await naAbertura(p); igual('quem chegou ao fim não é chamado a continuar', await id(p, 'continuar-viagem').count(), 0);
 
-    for (const [nome, instante, sair] of [['Esc no começo', 3, () => p.keyboard.press('Escape')], ['Esc dentro da cabine', 60, () => p.keyboard.press('Escape')], ['botão Pular', 90, () => id(p, 'viagem-sair').click()]]) {
-      await id(p, 'rever-viagem').click(); await embarcar(p); await passo(p, 20, 2);
-      igual(`${nome}: a viagem recomeça do primeiro capítulo`, await id(p, 'viagem-area').locator('span').innerText(), CAPITULOS[0].titulo);
+    for (const [nome, instante, sair] of [['Esc no começo', 3, () => p.keyboard.press('Escape')], ['Esc dentro da cabine', CAPITULOS[2].inicio + 9, () => p.keyboard.press('Escape')], ['botão Sair', CAPITULOS.find((c) => c.id === 'mercado').inicio + 9, () => id(p, 'viagem-sair').click()], ['Voltar do celular', 30, () => p.goBack()]]) {
+      await embarcar(p); await passo(p, 20, 2);
+      igual(`${nome}: "do começo" parte do primeiro capítulo`, await id(p, 'viagem-area').locator('span').innerText(), CAPITULOS[0].titulo);
       await irPara(p, instante); await sair();
       await exploracaoLiberada(p, nome);
     }
-    // No fim, o painel das paradas: escolher uma termina a viagem ali, com a ficha aberta e a câmera nela
-    await id(p, 'rever-viagem').click(); await embarcar(p); await irPara(p, TOTAL - 3);
-    igual('fim: o painel traz as oito paradas', await id(p, 'viagem-paradas').locator('button span').allInnerTexts(), CAPITULOS.filter((c) => c.corpo && c.corpo !== 'Sun').map((c) => c.area));
-    await p.keyboard.press('Shift+Tab');
-    igual('fim: quem entra no painel das paradas pelo teclado pausa a viagem', [await p.evaluate(() => Boolean(document.activeElement.closest('.paradas'))), await id(p, 'viagem-pausa').innerText()], [true, 'Continuar']);
-    await id(p, 'viagem-paradas').getByRole('button', { name: 'Controladoria' }).click();
-    await id(p, 'viagem-voo').waitFor({ state: 'detached' }); await passo(p, 400, 6);
-    igual('fim: a parada escolhida abre a ficha dela, com o foco', [await p.locator(FICHA).count(), await focado(p)], [1, 'Plutão']);
-    verificar('fim: sem a dica por cima da ficha', !(await id(p, 'viagem-dica').count()));
-    const dePerto = await p.evaluate(() => { const { cena } = window.__teste, v = cena.scene.position.clone(); return cena.scene.getObjectByName('Pluto').getWorldPosition(v).distanceTo(window.__teste.camera().position); });
-    verificar('fim: a câmera chega à parada escolhida', dePerto < 2, `a ${dePerto.toFixed(1)} dela`);
-    await capturar(p, 'viagem_parada_escolhida'); await fecharFicha(p); await passo(p, 50, 2);
-    // Rever com ficha aberta: a ficha não pode sobrar por cima do convite
+    // A lista de paradas: pausa a viagem e leva a qualquer uma; o Esc fecha só ela
+    await embarcar(p);
+    await irPara(p, CAPITULOS.find((c) => c.id === 'comercial').inicio + 1); await id(p, 'viagem-lista').click(); await passo(p, 50, 2);
+    igual('paradas: uma por corpo, e a viagem pausa', [await id(p, 'viagem-paradas').locator('button').count(), await id(p, 'viagem-pausa').innerText()], [PARADAS.length, 'Continuar']);
+    await capturar(p, 'viagem_paradas'); await p.keyboard.press('Escape'); await passo(p, 50, 1);
+    igual('paradas: Esc fecha a lista, e a viagem segue', [await id(p, 'viagem-paradas').count(), await id(p, 'viagem-voo').count(), await id(p, 'viagem-pausa').innerText()], [0, 1, 'Pausar']);
+    await id(p, 'viagem-lista').click(); await id(p, 'viagem-paradas').getByRole('button', { name: 'Checagem' }).first().click(); await passo(p, 300, 2);
+    igual('paradas: escolher uma leva até ela, andando', [await id(p, 'viagem-area').locator('strong').innerText(), await id(p, 'viagem-pausa').innerText()], ['Checagem', 'Pausar']);
+    await id(p, 'viagem-sair').click(); await explorar(p);
+    // Rever com ficha aberta: a ficha não pode sobrar por cima da jornada
     await abrirLista(p); await id(p, 'sidebar-item-Mars').click(); await p.locator(FICHA).waitFor();
     await id(p, 'rever-viagem').click();
-    verificar('rever com ficha aberta fecha a ficha', !(await p.locator(FICHA).count()) && await visivel(p, 'viagem-convite'));
-    await id(p, 'pular-viagem').click(); await passo(p, 50, 2);
-    igual('depois de rever e pular: foco volta ao botão de rever', await focado(p), 'rever-viagem');
-    // A dica fica até o "Entendi"; reabrir o convite a tira
-    const voarEPular = async () => { await id(p, 'rever-viagem').click(); await embarcar(p); await id(p, 'viagem-sair').click(); await id(p, 'viagem-dica').waitFor(); await passo(p, 50, 2); };
-    await voarEPular(); igual('pular: foco no botão de rever', await focado(p), 'rever-viagem');
-    await p.waitForTimeout(12000);
-    verificar('a dica não some sozinha', await id(p, 'viagem-dica').count() === 1);
-    await id(p, 'rever-viagem').click(); await id(p, 'pular-viagem').click(); await p.waitForTimeout(300);
-    verificar('reabrir o convite tira a dica', !(await id(p, 'viagem-dica').count()));
-    // Embarcar a partir do 2D: a viagem precisa do 3D
-    await id(p, 'view-mode').click(); await passo(p, 400, 4); await voarEPular();
-    igual('embarcar no 2D volta para o 3D', await id(p, 'view-mode').getAttribute('aria-label'), 'Modo 2D');
-    await exploracaoLiberada(p, 'depois do 2D');
-    await p.getByRole('button', { name: 'Entendi' }).click();
+    verificar('rever com ficha aberta fecha a ficha', !(await p.locator(FICHA).count()) && await visivel(p, 'jornada'));
+    await explorar(p);
+    igual('depois de rever e explorar: foco volta ao botão de rever', await focado(p), 'rever-viagem');
+  },
+
+  // O fim, com os cursos do time, e as lições, uma por planeta
+  async licoes(p) {
+    await embarcar(p); await irPara(p, OFERECE - 1); igual('antes do fim, nenhum link na tela', [await id(p, 'viagem-cursos').count(), await p.locator('.viagem-voo a').count()], [0, 0]);
+    await irPara(p, OFERECE + 0.6); await capturar(p, 'fim'); verificar('a tela do fim fala só com o time', !/fale conosco|investir|antecipar|www\.b4\.com\.br/i.test(await id(p, 'viagem-cursos').innerHTML()));
+    const naOrdem = ['fidc', 'antifraude', 'credito', 'checagem', 'comercial', 'etica', 'conselho'].map((n) => CORPOS.find((c) => c.id === `curso-${n}`).customFields.curso.link);
+    igual('os sete cursos, com o link da aula, na ordem da trilha', await id(p, 'viagem-cursos').locator('ol a').evaluateAll((as) => as.map((a) => a.href)), naOrdem);
+    await id(p, 'ver-licoes').click(); await passo(p, 20, 1); await capturar(p, 'fim_licoes');
+    igual('as oito lições, na ordem da rota', await id(p, 'viagem-cursos').locator('ol button').evaluateAll((bs) => bs.map((b) => b.dataset.testid.slice(6))), Object.keys(LICOES));
+    // Cada lição toca só os capítulos dela, e no fim volta para a lista, com a próxima
+    for (const [planeta, trechos] of Object.entries(LICOES)) {
+      const dela = CAPITULOS.filter((x) => x.aula && x.episodio === planeta), lidos = [];
+      await abrirLicao(p, planeta);
+      for (const c of dela) { const f = c.fala[0]; await irPara(p, (f.t + f.fim) / 2); if (await id(p, 'viagem-area').locator('span').innerText() === c.titulo) lidos.push(c.id); }
+      igual(`lição ${planeta}: passa por todos os capítulos dela`, lidos, dela.map((c) => c.id));
+      if (planeta === 'Mars') { igual('na lição não há paradas, e há a volta para a história', [await id(p, 'viagem-lista').count(), await id(p, 'voltar-a-historia').count()], [0, 1]); await capturar(p, 'licao_marte'); }
+      await passo(p, 1000 * (duracao(trechos) - noPrograma(trechos, p.t)) + 50, 2); await id(p, 'viagem-voo').waitFor({ state: 'detached' });
+      const seguinte = await id(p, 'proxima-licao').count() ? await id(p, 'proxima-licao').innerText() : '';
+      verificar(`lição ${planeta}: no fim, a lista volta com a próxima`, planeta === 'Earth' ? !seguinte : /^Próxima lição: .+ · \d:\d\d$/.test(seguinte), seguinte);
+      if (planeta === 'Mars') await capturar(p, 'fim_da_licao');
+    }
+    await id(p, 'explorar-planetas').click();
   },
 
   async lista(p) {
     await abrirLista(p);
     igual('a lista tem todos os corpos do arquivo', (await itens(p)).sort(), TODOS);
     for (const c of CORPOS) {
-      const m = c.customFields, antes = await foto3d(p), nome = `${c.name} (${m.moduleName || 'sem módulo'})`;
-      const item = id(p, `sidebar-item-${c.sceneKey}`);
-      verificar(`${nome}: item mostra nome e módulo`, (await item.innerText()).includes(c.name) && (await item.innerText()).includes(m.moduleName || ''));
+      const m = c.customFields, antes = await foto3d(p), nome = nomeNaB4(c), item = id(p, `sidebar-item-${c.sceneKey}`);
+      igual(`${nome}: item mostra o nome e a área`, (await item.innerText()).split('\n').filter(Boolean), [c.name, m.moduleName].filter(Boolean));
       await item.click(); await passo(p, 400, 5);
       const ficha = await p.evaluate(() => {
-        const f = document.querySelector('[data-ficha]'); if (!f) return null;
-        const linha = (x) => f.querySelector(`[data-testid="modulo-${x}"] p`)?.textContent ?? null;
-        const rotulo = [...f.querySelectorAll('label')].find((l) => l.textContent === 'Nome do Módulo');
-        return { titulo: f.querySelector('h2').textContent, aria: f.getAttribute('aria-label'), modulo: rotulo?.nextElementSibling.textContent.trim() ?? null, bloco: f.innerText.toUpperCase().includes('INFORMAÇÕES DO MÓDULO'), rotulos: [...f.querySelectorAll('[data-testid^="modulo-"] h4')].map((h) => h.textContent), papel: linha('papel'), esteira: linha('esteira'), ligacao: linha('ligacao'),
-          cursos: [...f.querySelectorAll('[data-testid="modulo-cursos"] > ul > li')].map((l) => [...l.children].map((s) => s.textContent)), texto: f.innerText };
+        const f = document.querySelector('[data-ficha]'), texto = (q) => f.querySelector(q)?.textContent ?? null; if (!f) return null;
+        return { titulo: texto('h2'), aria: f.getAttribute('aria-label'), ferramenta: texto('[data-testid=modulo-ferramenta] p'), aulas: f.querySelectorAll('[data-testid=curso-titulos] li').length, papel: texto('[data-testid=modulo-papel]'), astro: texto('[data-testid=ficha-astro]'),
+          etapas: [...f.querySelectorAll('[data-testid=modulo-etapas] details')].map((d) => d.dataset.testid.slice(5)), cursos: [...f.querySelectorAll('[data-testid=fazer-curso]')].map((a) => a.getAttribute('href')) };
       });
-      igual(`${nome}: ficha igual ao corpos.json`, ficha && { titulo: ficha.titulo, aria: ficha.aria, modulo: ficha.modulo, papel: ficha.papel, esteira: ficha.esteira, ligacao: ficha.ligacao },
-        { titulo: c.name, aria: c.name, modulo: c.type === 'curso' ? null : m.moduleName ?? null, papel: m.papel ?? null, esteira: m.esteira ?? null, ligacao: m.ligacao ?? null });
-      igual(`${nome}: bloco de módulo só para quem tem módulo`, ficha?.bloco, Boolean(m.moduleName) && c.type !== 'curso');
-      if (c.type === 'curso') verificar(`${nome}: a ficha leva à aula`, await p.locator(`[data-ficha] a[href="${m.curso.link}"][target=_blank]`).count() === 1);
-      igual(`${nome}: rótulos das linhas`, ficha?.rotulos, [...(m.papel ? ['O que faz', 'Área e etapa', 'Ligação com o FX'] : []), ...(c.type !== 'curso' && cursosEsperados(c).length ? ['Cursos'] : [])]);
-      verificar(`${nome}: descrição na ficha`, ficha?.texto.includes(c.description));
-      igual(`${nome}: cursos`, ficha?.cursos, cursosEsperados(c).map((k) => [k.nome, `${k.modulos} módulos · ${k.grupo}`, k.pergunta, ...(c.type === 'curso' ? [k.titulos.join('')] : []), 'Fazer o curso ']));
+      igual(`${nome}: ficha igual ao corpos.json`, ficha, { titulo: nome, aria: nome, ferramenta: m.ferramenta ?? null, aulas: m.curso?.titulos?.length ?? 0, papel: m.papel ?? null, astro: c.description,
+        etapas: [...ESTEIRA, ...APOIO].map((g) => g.id).filter((g) => m.gates?.includes(g)), cursos: cursosEsperados(c).map((k) => k.link) });
       verificar(`${nome}: a câmera vai até o corpo`, longe(antes, await foto3d(p)) > 0.5);
       if (['Sun', 'Saturn', 'Aurora 7', 'Parker Solar Probe', 'Curso Antifraude', 'Mars'].includes(c.sceneKey)) await capturar(p, `ficha_${c.sceneKey.replace(/\W+/g, '_')}`);
-      // O texto do arquivo cita gates: têm de ser os mesmos que filtram a esteira
-      const citados = (m.esteira || '').match(/G\d+(\.\d)?/g) || [];
-      if (m.gates) igual(`${nome}: gates do texto são os do filtro`, [...new Set(citados)].sort(), m.gates.flatMap((g) => g.split('-')).sort());
     }
     await fecharFicha(p);
     verificar('fechar a ficha', !(await p.locator(FICHA).count()));
   },
 
   async esteira(p) {
-    await abrirLista(p); await id(p, 'sidebar-search').fill('');
-    igual('são 15 etapas, na ordem do arquivo', await p.$$eval('[data-testid^="gate-G"]', (b) => b.map((x) => x.textContent)), ESTEIRA.map((g) => g.rotulo));
-    igual('são 15 etapas', ESTEIRA.length, 15);
-    for (const g of ESTEIRA) {
-      const botao = id(p, `gate-${g.id}`);
-      await botao.click();
-      const esperados = chaves(CORPOS.filter((c) => c.customFields.gates?.includes(g.id)));
-      igual(`${g.rotulo}: filtra os corpos certos`, (await itens(p)).sort(), esperados);
-      const texto = await id(p, 'gate-ativo').innerText();
-      const conta = esperados.length ? `${esperados.length} ${esperados.length === 1 ? 'corpo entra' : 'corpos entram'} nesta etapa` : 'Esta etapa não tem planeta próprio no mapa';
-      verificar(`${g.rotulo}: nome, área, texto e contagem`, [`${g.rotulo} · ${g.nome}`, g.area, g.texto, conta].every((x) => texto.includes(x)), texto);
-      igual(`${g.rotulo}: só ele marcado`, await p.$$eval('[data-testid^="gate-G"][aria-pressed="true"]', (b) => b.map((x) => x.dataset.testid)), [`gate-${g.id}`]);
-      if (['G5', 'G8'].includes(g.id)) await capturar(p, `esteira_${g.id}`);
-      if (ESTEIRA.indexOf(g) % 2) { // metade desliga antes da próxima; a outra metade troca direto de etapa
-        await botao.click();
-        igual(`${g.rotulo}: desligar restaura tudo`, (await itens(p)).sort(), TODOS);
-        verificar(`${g.rotulo}: texto da etapa some`, !(await id(p, 'gate-ativo').count()));
+    await abrirLista(p); await id(p, 'sidebar-search').fill(''); await fecharFicha(p);
+    igual('são 15 etapas e 6 áreas de apoio', [ESTEIRA.length, APOIO.length], [15, 6]);
+    const paineis = p.locator('[data-testid=sidebar] [data-testid=esteira]');
+    igual('dois painéis, fechados', await paineis.evaluateAll((l) => l.map((d) => [d.open, d.querySelector('h2').textContent])), [[false, 'As 15 etapas da operação'], [false, 'Áreas de apoio']]);
+    for (const [n, lista] of [[0, ESTEIRA], [1, APOIO]]) {
+      await paineis.nth(n).locator('summary').first().click();
+      for (const g of lista) {
+        const etapa = paineis.nth(n).locator(`[data-testid="gate-${g.id}"]`); await etapa.locator('summary').click();
+        igual(`${g.rotulo}: nome grande, código miúdo, texto e onde fica`, (await etapa.innerText()).split('\n').filter(Boolean),
+          [...(n ? [g.rotulo] : [g.nome, g.rotulo]), g.texto, ...CORPOS.filter((c) => c.customFields.gates?.includes(g.id)).map(nomeNaB4)]);
+        await etapa.locator('summary').click();
       }
     }
-    await id(p, `gate-${ESTEIRA.at(-1).id}`).click();
-    igual('última etapa: desligar restaura tudo', (await itens(p)).sort(), TODOS);
-    await id(p, 'gate-G2').click(); await id(p, 'sidebar-search').fill('biro');
-    igual('etapa e busca juntas', await itens(p), ['Moon']);
-    await id(p, 'sidebar-search').fill(''); await id(p, 'gate-G2').click();
+    await paineis.nth(1).locator('summary').first().click();
+    const g5 = paineis.nth(0).locator('[data-testid="gate-G5"]'); await g5.locator('summary').click(); await capturar(p, 'esteira_G5');
+    await g5.getByRole('button', { name: 'Marte · Checagem' }).click(); await passo(p, 400, 5);
+    igual('a etapa leva ao planeta', await p.locator(FICHA).getAttribute('aria-label'), 'Marte · Checagem');
+    await fecharFicha(p); await paineis.nth(0).locator('summary').first().click();
   },
 
   async busca(p) {
@@ -253,84 +289,80 @@ const BLOCOS = {
     verificar('nome sem acento acha o corpo', !perdidos.length, `sem resultado: ${perdidos.join(', ')}`);
     const espacos = await achar(' Saturno ');
     verificar('espaço sobrando não atrapalha', espacos.includes('Saturn'), 'busca " Saturno " não achou nada');
-    igual('G1 não traz G10 nem G14', (await achar('G1')).sort(), ['Enceladus', 'Mercury']);
+    const etapasAchadas = () => p.$$eval('[data-testid=sidebar] [data-testid^="gate-"]', (l) => l.map((d) => d.dataset.testid.slice(5)));
+    await achar('G1'); igual('G1 não traz G10 nem G14', await etapasAchadas(), ['G0-G1']);
+    for (const [q, e] of [['Marketing', 'area-marketing'], ['Financeiro', 'area-financeiro'], ['RH', 'area-rh'], ['Tecnologia', 'area-ti'], ['Liquidação', 'G8'], ['Recuperação', 'G12']]) { await achar(q); verificar(`"${q}" acha a etapa ou a área`, (await etapasAchadas()).includes(e)); }
+    await achar('tranche'); await id(p, 'busca-pergunta').first().waitFor(); igual('a pergunta do curso aparece', await id(p, 'busca-pergunta').first().innerText(), 'O que é a tranche?\nLua · curso Normativo de Crédito');
     igual('sem resultado: lista vazia', await achar('zzzz'), []);
-    verificar('sem resultado: a tela avisa', await visivel(p, 'busca-vazia') && (await id(p, 'busca-vazia').innerText()).includes('zzzz'));
+    verificar('sem resultado: a tela avisa', (await id(p, 'busca-status').innerText()).includes('Nada encontrado para “zzzz”'));
     await capturar(p, 'busca_sem_resultado');
-    await achar('Sol'); verificar('com resultado, o aviso some', !(await id(p, 'busca-vazia').count()));
-    await achar('   '); verificar('só espaços: lista inteira, sem aviso', (await itens(p)).length === TODOS.length && !(await id(p, 'busca-vazia').count()));
+    await achar('Sol'); verificar('com resultado, o aviso some', !(await id(p, 'busca-status').textContent()).includes('Nada'));
+    await achar('   '); verificar('só espaços: lista inteira, sem aviso', (await itens(p)).length === TODOS.length && !(await id(p, 'busca-status').textContent()));
     igual('apagar a busca restaura tudo', (await achar('')).sort(), TODOS);
   },
 
   async botoes(p) {
     await fecharFicha(p); await fecharLista(p); await passo(p, 50, 2);
+    if (await id(p, 'ver-tudo').count()) { await id(p, 'ver-tudo').click(); await passo(p, 400, 8); } // fechar a ficha deixa a câmera no planeta: a vista geral volta por este botão
     const clicar = async (nome, ms = 400) => { const a = await foto3d(p); await id(p, nome).click(); await passo(p, ms, 4); return [a, await foto3d(p)]; };
-    const vel = () => id(p, 'speed-display').innerText();
-    igual('velocidade começa em 1.0x', await vel(), '1.0x');
-    await clicar('speed-up'); igual('aumentar', await vel(), '1.5x');
-    await clicar('speed-down'); igual('diminuir', await vel(), '1.0x');
-    for (let i = 0; i < 10; i += 1) await id(p, 'speed-up').click();
-    igual('teto de 5.0x', await vel(), '5.0x');
-    for (let i = 0; i < 12; i += 1) await id(p, 'speed-down').click();
-    igual('piso de 0.1x', await vel(), '0.1x');
-    await id(p, 'speed-up').click(); await id(p, 'speed-up').click();
-    igual('do piso, subir dois degraus volta a 1.0x', await vel(), '1.0x');
+    const dist = (f) => Math.hypot(...f.pos), nomes = () => p.$$eval('[data-testid=controls-panel] button', (l) => l.map((x) => x.getAttribute('aria-label') || x.textContent));
+    const claro = await claridade(p); verificar('a cena aparece, sem nada por cima dela', claro > 120, `o ponto mais claro: ${claro}`);
+    igual('quatro comandos e o Mais', await nomes(), ['Pausar', 'Nomes', 'Aproximar', 'Afastar', 'Mais']);
     let [a, b] = await clicar('play-pause');
-    verificar('pausar para a cena', Math.abs(b.giro - a.giro) < 1e-9 && await id(p, 'play-pause').getAttribute('aria-label') === 'Reproduzir', `giro ${a.giro} > ${b.giro}`);
+    verificar('pausar para a cena', Math.abs(b.giro - a.giro) < 1e-9 && await id(p, 'play-pause').innerText() === 'Continuar', `giro ${a.giro} > ${b.giro}`);
     [a, b] = await clicar('play-pause');
-    verificar('reproduzir solta a cena', b.giro > a.giro && await id(p, 'play-pause').getAttribute('aria-label') === 'Pausar');
+    verificar('continuar solta a cena', b.giro > a.giro && await id(p, 'play-pause').innerText() === 'Pausar');
+    [a, b] = await clicar('toggle-labels'); verificar('ocultar os nomes', a.rotulos > 0 && b.rotulos === 0, `${a.rotulos} > ${b.rotulos}`);
+    [, b] = await clicar('toggle-labels'); verificar('mostrar os nomes', b.rotulos > 0, b.rotulos);
+    const gesto = async (fazer) => { const antes = await foto3d(p); await fazer(); await passo(p, 16, 18); return [antes, await foto3d(p)]; };
+    [a, b] = await gesto(() => id(p, 'aproximar').click()); verificar('aproximar', dist(b) < dist(a) * 0.8, `${dist(a)} > ${dist(b)}`);
+    [a, b] = await gesto(() => id(p, 'afastar').click()); verificar('afastar', dist(b) > dist(a) * 1.2, `${dist(a)} > ${dist(b)}`);
+    await id(p, 'mais').click(); await capturar(p, 'botoes_mais');
+    for (const lado of ['esquerda', 'direita', 'cima', 'baixo']) { [a, b] = await gesto(() => id(p, `girar-${lado}`).click()); verificar(`girar: ${lado}`, longe(a, b) > 5 && Math.abs(dist(a) - dist(b)) < 1, `andou ${longe(a, b)}`); }
+    await p.locator('main > div').focus();
+    for (const tecla of ['ArrowLeft', 'ArrowUp', '+', '-']) { [a, b] = await gesto(() => p.keyboard.press(tecla)); verificar(`tecla ${tecla} move a cena`, longe(a, b) > 5, `andou ${longe(a, b)}`); }
     [a, b] = await clicar('toggle-orbits'); verificar('ocultar órbitas', a.orbitas > 0 && b.orbitas === 0, `${a.orbitas} > ${b.orbitas}`);
     [, b] = await clicar('toggle-orbits'); igual('mostrar órbitas', b.orbitas, a.orbitas);
-    [a, b] = await clicar('toggle-labels'); verificar('ocultar rótulos', a.rotulos > 0 && b.rotulos === 0, `${a.rotulos} > ${b.rotulos}`);
-    [, b] = await clicar('toggle-labels'); igual('mostrar rótulos', b.rotulos, a.rotulos);
-    [a, b] = await clicar('cross-section'); verificar('corte do Sol liga e desliga peças', a.visiveis !== b.visiveis);
-    await capturar(p, 'botoes_sol_inteiro');
-    await clicar('cross-section');
-    [, b] = await clicar('view-mode'); verificar('2D: vista de cima', b.pos[1] > 200 && await id(p, 'view-mode').getAttribute('aria-label') === 'Modo 3D', b.pos.join());
-    await capturar(p, 'botoes_2d');
-    await clicar('view-mode'); igual('volta ao 3D', await id(p, 'view-mode').getAttribute('aria-label'), 'Modo 2D');
-    const presets = ['sun-focus', 'earth-focus', 'satellite-ring', 'top-view', 'olho-de-deus', 'overview'];
-    const paradas = [];
-    for (const n of presets) {
-      [a, b] = await clicar(`preset-${n}`); paradas.push(b.pos.map(Math.round).join());
-      verificar(`câmera ${n}: move e fica marcada`, longe(a, b) > 1 && /bg-\[#F3AE3E\]/.test(await id(p, `preset-${n}`).getAttribute('class')), `andou ${longe(a, b)}`);
-      if (['satellite-ring', 'earth-focus'].includes(n)) await capturar(p, `botoes_${n}`);
-    }
-    igual('as 6 câmeras param em lugares diferentes', new Set(paradas).size, 6);
-    await clicar('preset-satellite-ring'); [a, b] = await clicar('preset-satellite-ring');
-    verificar('anel: cada clique leva ao satélite seguinte', longe(a, b) > 1);
-    await clicar('preset-overview');
+    [a, b] = await clicar('cross-section'); verificar('corte do Sol liga e desliga peças', a.visiveis !== b.visiveis); await clicar('cross-section');
+    [, b] = await clicar('vista-de-cima'); verificar('vista de cima', b.pos[1] > 200 && await id(p, 'vista-de-cima').getAttribute('aria-pressed') === 'true', b.pos.join());
+    [, b] = await clicar('vista-de-cima'); verificar('e volta à vista geral', b.pos[1] < 120, b.pos.join());
+    await id(p, 'mais').click();
 
     // topo
-    await id(p, 'sidebar-toggle').click(); verificar('menu abre a lista', await visivel(p, 'sidebar'));
-    await id(p, 'sidebar-toggle').click(); verificar('menu fecha a lista', !(await id(p, 'sidebar').count()));
-    const [baixado] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }).catch(() => null), id(p, 'export-btn').click()]);
-    if (verificar('exportar baixa um arquivo .json', baixado?.suggestedFilename().endsWith('.json'))) {
-      const j = JSON.parse(readFileSync(await baixado.path(), 'utf8'));
-      igual('JSON exportado traz os corpos iguais ao arquivo', j.objects, CORPOS);
-      verificar('JSON exportado traz a data', !Number.isNaN(Date.parse(j.exportedAt)));
-    }
-    await id(p, 'fullscreen-btn').click(); await p.waitForTimeout(1000);
+    await id(p, 'sidebar-toggle').click(); verificar('o botão abre a lista', await visivel(p, 'sidebar'));
+    await id(p, 'sidebar-toggle').click(); verificar('o botão fecha a lista', !(await id(p, 'sidebar').count()));
+    await id(p, 'mais').click(); await id(p, 'fullscreen-btn').click(); await p.waitForTimeout(1000);
     const cheia = await p.evaluate(() => !!document.fullscreenElement);
-    verificar('tela cheia entra e o botão muda', cheia && await id(p, 'fullscreen-btn').getAttribute('title') === 'Sair da tela cheia', `fullscreenElement: ${cheia}`);
+    verificar('tela cheia entra e o botão muda', cheia && await id(p, 'fullscreen-btn').getAttribute('aria-pressed') === 'true', `fullscreenElement: ${cheia}`);
     if (cheia) { await id(p, 'fullscreen-btn').click(); await p.waitForTimeout(1000); verificar('tela cheia sai', await p.evaluate(() => !document.fullscreenElement)); }
-    // todo botão do topo e do painel tem nome para leitor de tela
     igual('todo botão tem nome', await p.$$eval('header button, [data-testid=controls-panel] button', (bs) => bs.filter((x) => !(x.getAttribute('aria-label') || x.title || x.textContent.trim())).length), 0);
-    // clicar num corpo da cena abre a ficha: a Terra em foco fica no meio da tela
-    await clicar('preset-earth-focus'); await passo(p, 400, 6);
-    const q = await p.locator('[data-testid="solar-system-canvas"] canvas').boundingBox();
-    const abriu = async () => { await p.mouse.click(q.x + q.width / 2, q.y + q.height / 2); return p.locator(FICHA).getAttribute('aria-label', { timeout: 5000 }).catch(() => null); };
-    let ficha = await abriu();
-    for (let n = 0; n < 5 && ficha !== 'Terra'; n++) { if (ficha) await fecharFicha(p); await clicar('preset-earth-focus'); await passo(p, 1500, 4); ficha = await abriu(); } // um satélite de curso pode estar passando na frente dela
-    igual('clicar no planeta na cena abre a ficha dele', ficha, 'Terra');
-    await fecharFicha(p); await clicar('preset-overview');
+    await id(p, 'mais').click();
+
+    // De longe, cada planeta vale 24 px em volta: o nome aparece ao apontar, e o toque abre a ficha. Quem está à vista, e longe dos outros, depende da hora em que a página abriu: aponta para até quatro
+    await passo(p, 50, 2);
+    const naTela = await p.evaluate((chaves) => {
+      const { cena } = window.__teste, c = window.__teste.camera(), q = document.querySelector('[data-testid="solar-system-canvas"] canvas').getBoundingClientRect(), v = c.position.clone();
+      const todos = chaves.map((n) => { const no = cena.scene.getObjectByName(n); if (!no) return null; no.getWorldPosition(v).project(c); return { n, frente: v.z < 1, x: q.left + ((v.x + 1) / 2) * q.width, y: q.top + ((1 - v.y) / 2) * q.height }; }).filter((o) => o?.frente);
+      const livre = ({ n, x, y }) => document.elementFromPoint(x + 14, y + 8)?.tagName === 'CANVAS' && document.elementFromPoint(x - 12, y + 10)?.tagName === 'CANVAS' && !todos.some((o) => o.n !== n && Math.hypot(o.x - x, o.y - y) < 45);
+      return todos.filter(({ n }) => ['Mars', 'Venus', 'Mercury', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'].includes(n)).filter(livre).slice(0, 4);
+    }, CORPOS.filter((c) => c.type !== 'curso').map((c) => c.sceneKey)); // de longe, o satélite de um curso não rouba o toque do planeta
+    verificar('há planeta à vista, longe dos outros', naTela.length > 0, naTela.map(({ n }) => n).join());
+    const nomeDe = (n) => nomeNaB4(CORPOS.find((c) => c.sceneKey === n));
+    for (const [i, { n, x, y }] of naTela.entries()) {
+      await p.mouse.move(x + 14, y + 8); await p.waitForTimeout(80); await passo(p, 33, 2); /* o Chrome entrega o mouse no quadro seguinte dele, e a cena vê quem está embaixo uma vez por quadro */ igual(`apontar a 16 px de ${n} mostra o nome`, await id(p, 'nome-apontado').innerText(), nomeDe(n));
+      if (!i) await capturar(p, 'botoes_nome_apontado');
+    }
+    await p.mouse.click(naTela[0].x - 12, naTela[0].y + 10); await passo(p, 400, 6);
+    igual('tocar a 16 px do planeta abre a ficha dele', await p.locator(FICHA).getAttribute('aria-label'), nomeDe(naTela[0].n));
+    verificar('perto de um planeta, aparece "Ver o sistema inteiro"', await visivel(p, 'ver-tudo')); await capturar(p, 'botoes_perto');
+    [, b] = await clicar('ver-tudo'); verificar('e ele devolve a vista geral, com a ficha fechada', dist(b) > 100 && !(await p.locator(FICHA).count()) && !(await id(p, 'ver-tudo').count()), b.pos.join());
   },
 
   async links(p) {
     await abrirLista(p);
     const links = await p.$$eval('a', (as) => as.map((a) => ({ texto: a.textContent.trim(), href: a.getAttribute('href'), alvo: a.target, rel: a.rel })));
-    igual('são 5 links (topo, lista e rodapé)', links.length, 5);
-    for (const l of links) {
+    igual('links: site da B4, créditos e as duas licenças do painel', [...new Set(links.map((l) => l.href))], ['https://www.b4.com.br', '#creditos', 'https://www.solarsystemscope.com/textures/', 'https://creativecommons.org/licenses/by/4.0/'].sort((a, b) => links.findIndex((l) => l.href === a) - links.findIndex((l) => l.href === b)));
+    for (const l of links.filter((x) => !x.href.startsWith('#'))) {
       let ok = false; try { ok = ['http:', 'https:'].includes(new URL(l.href).protocol); } catch { /* fica falso */ }
       verificar(`link "${l.texto}": href válido`, ok, l.href);
       if (l.alvo === '_blank') verificar(`link "${l.texto}": rel seguro`, l.rel.split(' ').includes('noopener'), l.rel);
@@ -369,24 +401,25 @@ const BLOCOS = {
     verificar('Tab chega ao botão do menu', await ate('sidebar-toggle'));
     await capturar(p, 'teclado_foco_menu');
     await p.keyboard.press('Enter'); verificar('Enter abre a lista', await visivel(p, 'sidebar'));
-    verificar('Tab chega à etapa G5', await ate('gate-G5'));
-    await capturar(p, 'teclado_foco_etapa');
-    await p.keyboard.press('Space'); igual('Espaço escolhe a etapa', await id(p, 'gate-G5').getAttribute('aria-pressed'), 'true');
+    const naLista = () => p.evaluate(() => document.activeElement.closest('details')?.querySelector('summary').textContent);
+    for (let i = 0; i < 90 && !(await naLista())?.startsWith('As 15'); i += 1) await p.keyboard.press('Tab');
+    await p.keyboard.press('Enter'); verificar('Enter abre as etapas', await p.locator('[data-testid=sidebar] [data-testid=esteira]').first().evaluate((d) => d.open));
+    await capturar(p, 'teclado_foco_etapa'); await p.keyboard.press('Enter');
     verificar('Tab chega ao item Marte', await ate('sidebar-item-Mars'));
     await capturar(p, 'teclado_foco_item');
     await p.keyboard.press('Enter'); await p.locator(FICHA).waitFor();
-    igual('Enter abre a ficha e o foco vai para ela', await focado(p), 'Marte');
+    igual('Enter abre a ficha e o foco vai para ela', await focado(p), 'Marte · Checagem');
     verificar('Tab chega ao botão de fechar', await ate('Fechar ficha'));
     await capturar(p, 'teclado_foco_fechar');
     await p.keyboard.press('Enter');
     verificar('Enter fecha a ficha', !(await p.locator(FICHA).count()));
     igual('o foco volta ao item que abriu', await focado(p), 'sidebar-item-Mars');
     await p.keyboard.press('Enter'); await p.locator(FICHA).waitFor(); await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-    if (await p.locator(FICHA).count()) anotar('Esc não fecha a ficha (só o botão de fechar)');
-    await fecharFicha(p); await id(p, 'gate-G5').click(); await fecharLista(p);
-    verificar('Tab chega ao painel de controles', await ate('preset-overview'));
+    verificar('Esc fecha a ficha', !(await p.locator(FICHA).count()));
+    await fecharLista(p);
+    verificar('Tab chega à barra', await ate('play-pause'));
     await capturar(p, 'teclado_foco_controle_ativo');
-    verificar('Tab passa por todo o painel', await ate('preset-olho-de-deus'));
+    verificar('Tab passa por toda a barra', await ate('mais'));
     verificar('foco visível em toda parada do Tab', !semFoco.length, `sem marca de foco: ${semFoco.join(', ')}`);
   }
 };
@@ -400,57 +433,52 @@ async function larguras(navegador, telas, celular) {
   for (const [w, h] of telas) {
     const nome = `${w}x${h}`;
     await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(600); await passo(p, 30, 2);
-    if (!(await id(p, 'viagem-convite').count())) { await fecharFicha(p); await id(p, 'rever-viagem').click(); }
-    // convite: se não couber, tem de rolar até o fim
-    const convite = await medir(p, ['.viagem-cartao'], { rola: true });
-    conferirMedida(`${nome} convite`, convite);
-    await p.locator('.viagem-convite').evaluate((e) => { e.scrollTop = 0; });
-    const topo = await p.locator('.viagem-cartao').evaluate((e) => e.getBoundingClientRect().top);
-    await capturar(p, `tela_${nome}_convite`);
-    await p.locator('.viagem-convite').evaluate((e) => { e.scrollTop = 1e4; });
-    const base = await p.locator('.viagem-cartao').evaluate((e) => e.getBoundingClientRect().bottom);
-    verificar(`${nome} convite: topo e fim alcançáveis`, topo >= -1 && base <= h + 1, `topo ${topo}, fim ${base}`);
-    const rolou = await p.locator('.viagem-convite').evaluate((e) => e.scrollTop);
-    if (rolou > 0) anotar(`${nome} convite não cabe inteiro: rola ${Math.round(rolou)} px`);
+    await fecharFicha(p); await naAbertura(p); await p.waitForTimeout(400);
+    conferirMedida(`${nome} abertura`, await medir(p, ['.jornada-topo', '.jornada-texto', '.jornada-dica'])); await capturar(p, `tela_${nome}_abertura`);
+    const apertados = [];
+    for (const { corpo } of JORNADA.paradas) { // em cada mundo, o texto cabe, não encosta no índice nem nas cápsulas, e tudo se toca
+      await p.keyboard.press('ArrowDown'); await passo(p, 100, 18); await p.waitForTimeout(700); // a página pinta o texto no tempo dela
+      const m = await medir(p, ['.jornada-topo', '.jornada-texto']), choca = await p.evaluate(() => {
+        const r = (s) => { const e = document.querySelector(s); return e && getComputedStyle(e).display !== 'none' ? e.getBoundingClientRect() : null; }, [texto, indice, topo] = ['.jornada-texto', '.jornada-indice', '.jornada-topo'].map(r);
+        return [indice, topo].map((q) => Boolean(q) && texto.right > q.left && texto.left < q.right && texto.bottom > q.top && texto.top < q.bottom);
+      });
+      const queixas = [...m.fora, ...m.cortado, ...m.coberto, ...m.pequeno, ...(choca[0] ? ['texto sobre o índice'] : []), ...(choca[1] ? ['texto sobre as cápsulas'] : [])]; if (queixas.length) apertados.push(`${corpo}: ${queixas.join(', ')}`);
+      if (['Moon', 'Mars'].includes(corpo)) await capturar(p, `tela_${nome}_${corpo}`);
+    }
+    verificar(`${nome} jornada: os doze textos cabem, sem encostar em nada`, !apertados.length, apertados.join(' | '));
 
     await embarcar(p);
-    for (const cap of ['chegada', 'cabine', 'credito', 'entrega', 'monitoramento', 'academia', 'livre']) {
+    for (const cap of ['chegada', 'cabine', 'credito', 'entrega', 'monitoramento', 'academia', 'livre'].sort((a, b) => CAPITULOS.findIndex((x) => x.id === a) - CAPITULOS.findIndex((x) => x.id === b))) {
       // a fala mais longa do capítulo; no da cabine, a primeira, que é dita com a cabine na tela
       const c = CAPITULOS.find((x) => x.id === cap), f = cap === 'cabine' ? c.fala[0] : c.fala.reduce((a, b) => (b.texto.length > a.texto.length ? b : a));
       await irPara(p, (f.t + f.fim) / 2);
-      if (cap === 'academia') await p.waitForTimeout(1400);
-      if (cap === 'cabine') igual(`${nome} viagem: texto do botão de sair`, (await id(p, 'viagem-sair').innerText()).trim(), w <= 640 && h > w ? 'Pular' : 'Pular viagem');
       // Dentro da nave a legenda é desenhada na cabine; a da página fica escondida, só para o leitor de tela
       await p.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* animação sem fim */ } })); // o painel ainda pode estar entrando
-      const naCabine = await p.locator('.viagem-voo.legenda-na-cena').count() === 1, painel = await p.locator('.viagem-cursos').count() === 1;
+      const naCabine = await p.locator('.viagem-voo.legenda-na-cena').count() === 1, painel = await p.locator('.viagem-fim').count() === 1;
       if (['chegada', 'cabine'].includes(cap)) igual(`${nome} viagem/${cap}: legenda na cabine`, naCabine, cap === 'cabine');
-      conferirMedida(`${nome} viagem/${cap}`, await medir(p, ['.viagem-area', ...(naCabine ? [] : ['.viagem-legenda']), ...(painel ? ['.viagem-cursos'] : []), '.viagem-comandos']));
+      conferirMedida(`${nome} viagem/${cap}`, await medir(p, ['.viagem-area', ...(naCabine ? [] : ['.viagem-legenda']), ...(painel ? ['.viagem-fim'] : []), '.viagem-comandos']));
       const choque = await p.evaluate(() => {
         const r = (s) => { const f = document.createRange(); f.selectNodeContents(document.querySelector(s)); return f.getBoundingClientRect(); };
         const area = r('.viagem-area'), cmd = document.querySelector('.viagem-comandos').getBoundingClientRect(), leg = r('.viagem-legenda'), caixa = document.querySelector('.viagem-legenda').getBoundingClientRect();
         const alta = parseFloat(getComputedStyle(document.querySelector('.viagem-tarja')).borderTopWidth);
-        const painel = document.querySelector('.viagem-cursos > div')?.getBoundingClientRect(), sobre = painel && leg.width > 2 && leg.right > painel.left + 1 && leg.left < painel.right && leg.bottom > painel.top && leg.top < painel.bottom - 1;
+        const painel = document.querySelector('.viagem-fim')?.getBoundingClientRect(), sobre = painel && leg.width > 2 && leg.right > painel.left + 1 && leg.left < painel.right && leg.bottom > painel.top && leg.top < painel.bottom - 1;
         return { sobPainel: Boolean(sobre), area: area.right > cmd.left + 1, areaAlta: area.bottom > alta + 1 || area.top < -1, legenda: leg.top < caixa.top - 1 || leg.bottom > caixa.bottom + 1 };
       });
       verificar(`${nome} viagem/${cap}: área, comandos e legenda não se chocam nem vazam da tarja`, !choque.area && !choque.areaAlta && (naCabine || (!choque.legenda && !choque.sobPainel)), JSON.stringify(choque));
-      if (['cabine', 'entrega', 'academia', 'livre'].includes(cap)) await capturar(p, `tela_${nome}_viagem_${cap}`);
+      if (['cabine', 'credito', 'entrega', 'livre'].includes(cap)) await capturar(p, `tela_${nome}_viagem_${cap}`);
     }
     await id(p, 'viagem-sair').click(); await passo(p, 50, 2);
     if (SO_A_VIAGEM.includes(nome)) continue;
+    await explorar(p);
     await p.waitForTimeout(400); await passo(p, 50, 2); // o topo volta, a tela muda de tamanho e só o quadro seguinte a repinta
-    conferirMedida(`${nome} dica do fim`, await medir(p, ['.viagem-dica']));
-    await capturar(p, `tela_${nome}_dica`);
-    // Quem não toca no "Entendi" e abre a lista ou uma ficha: a dica, que agora fica, não pode tapar o que ele abriu
-    await abrirLista(p); await p.waitForTimeout(700); await passo(p, 50, 2);
-    const tapado = await p.evaluate(() => { const d = document.querySelector('[data-testid=viagem-dica]'); return !d ? [] : ['sidebar-search', 'gate-G0-G1', 'gate-G5', 'gate-G14'].filter((n) => { const q = document.querySelector(`[data-testid="${n}"]`).getBoundingClientRect(); return d.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)); }); });
-    verificar(`${nome} dica: não tapa a lista aberta`, !tapado.length, `tapa ${tapado.join(', ')}`);
-    if (tapado.length) await capturar(p, `tela_${nome}_dica_sobre_lista`);
-    await fecharLista(p); await p.waitForTimeout(500); await passo(p, 50, 2);
-    if (await id(p, 'viagem-dica').count()) await p.getByRole('button', { name: 'Entendi' }).click();
-    igual(`${nome} topo: exportar só fora do celular`, await visivel(p, 'export-btn'), w >= 640);
+    if (await id(p, 'dica').count()) { // a dica não tapa a lista que ela mesma abre, e sai quando a lista abre por ela
+      conferirMedida(`${nome} dica`, await medir(p, ['[data-testid=dica]'])); await capturar(p, `tela_${nome}_dica`);
+      if (await id(p, 'dica-lista').count()) { await id(p, 'dica-lista').click(); verificar(`${nome} dica: abre a lista e sai`, await visivel(p, 'sidebar') && !(await id(p, 'dica').count())); await fecharLista(p); await p.waitForTimeout(400); await passo(p, 50, 2); }
+    }
+    verificar(`${nome} topo: as quatro cápsulas à vista`, (await Promise.all(['topo-som', 'topo-filme', 'rever-viagem', 'sidebar-toggle'].map((b) => visivel(p, b)))).every(Boolean));
     conferirMedida(`${nome} topo e controles`, await medir(p, ['[data-testid=app-header]', '[data-testid=controls-panel]', 'footer']));
     await capturar(p, `tela_${nome}_cena`);
-    const logo = await id(p, 'header-logo').evaluate((e) => (e.clientWidth / e.clientHeight) / (e.naturalWidth / e.naturalHeight));
+    const logo = await id(p, 'header-logo').evaluate((e) => { const c = getComputedStyle(e), n = (v) => parseFloat(v); return ((e.clientWidth - n(c.paddingLeft) - n(c.paddingRight)) / (e.clientHeight - n(c.paddingTop) - n(c.paddingBottom))) / (e.naturalWidth / e.naturalHeight); });
     verificar(`${nome} topo: logo sem deformar`, Math.abs(logo - 1) < 0.05, `largura em ${Math.round(logo * 100)}% da proporção certa`);
 
     await abrirLista(p); await p.waitForTimeout(700); await passo(p, 50, 2);
@@ -470,12 +498,12 @@ async function larguras(navegador, telas, celular) {
     await ultimo.scrollIntoViewIfNeeded(); await p.waitForTimeout(200);
     verificar(`${nome} lista: dá para rolar e tocar no último item`, await ultimo.evaluate((e) => { const q = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)); }));
     await id(p, 'sidebar-item-Aurora 7').click(); await p.locator(FICHA).waitFor(); await p.waitForTimeout(500); await passo(p, 400, 4);
-    if (w < 768) verificar(`${nome} ficha: a gaveta fecha ao escolher`, !(await id(p, 'sidebar').count()));
+    if (w < 768 || h < 500) verificar(`${nome} ficha: a gaveta fecha ao escolher`, !(await id(p, 'sidebar').count()));
     conferirMedida(`${nome} ficha`, await medir(p, [FICHA]));
-    if (w < 640) verificar(`${nome} ficha: a barra de controles sai`, !(await visivel(p, 'controls-panel')));
+    if (w < 640 || h < 500) verificar(`${nome} ficha: a barra de controles sai`, !(await visivel(p, 'controls-panel')));
     conferirMedida(`${nome} em volta da ficha`, await medir(p, ['[data-testid=controls-panel]', '[data-testid=app-header]', 'footer']));
     await capturar(p, `tela_${nome}_ficha`);
-    const util = await p.evaluate(() => { const v = document.querySelector('[data-ficha] [data-radix-scroll-area-viewport]'); v.scrollTop = 1e5; const f = v.querySelector('.p-4').getBoundingClientRect(), q = v.getBoundingClientRect(); return { altura: Math.round(q.height), fim: f.bottom <= q.bottom + 1 }; });
+    const util = await p.evaluate(() => { const v = document.querySelector('[data-testid=ficha-rolo]'); v.scrollTop = 1e5; const f = v.lastElementChild.getBoundingClientRect(), q = v.getBoundingClientRect(); return { altura: Math.round(q.height), fim: f.bottom <= q.bottom + 1 }; });
     verificar(`${nome} ficha: rola até o fim`, util.fim); 
     if (util.altura < 140) anotar(`${nome} ficha: só ${util.altura} px de altura para ler`);
     await fecharFicha(p); await fecharLista(p);
@@ -485,77 +513,119 @@ async function larguras(navegador, telas, celular) {
   await p.context().close();
 }
 
+// Abre uma lição pela tela do fim, já com a lista delas à vista
+async function abrirLicao(p, planeta) { await partir(p, `licao-${planeta}`); p.trechos = LICOES[planeta]; [[p.t]] = p.trechos; }
+// Todos os capítulos, com a viagem já no programa de cada um: a história e, depois dela, as lições
+const seco = (x = '') => x.replace(/[:\s]+/g, ' ').trim().toLowerCase();
+async function* porTodoORoteiro(p) {
+  await embarcar(p); for (const c of CAPITULOS.filter((x) => !x.aula)) yield c;
+  await irPara(p, OFERECE + 1); await id(p, 'ver-licoes').click();
+  for (const planeta of Object.keys(LICOES)) { await abrirLicao(p, planeta); for (const c of CAPITULOS.filter((x) => x.aula && x.episodio === planeta)) yield c; await id(p, 'viagem-sair').click(); }
+}
+
 const PROPRIOS = {
   celular: (n) => larguras(n, TELAS_CELULAR, true),
   telas: (n) => larguras(n, TELAS_GRANDES, false),
-  // Segura a cabine para ver o convite antes de a nave chegar
+  // Segura a cabine para ver o endereço direto antes de a nave chegar
   async preparo(n) {
     let soltar; const espera = new Promise((ok) => { soltar = ok; });
-    const p = await abrirPagina(n, { antes: (pg) => pg.route('**/viagem/cabine.glb', async (rota) => { await espera; await rota.continue(); }) });
+    const p = await abrirPagina(n, { antes: (pg) => pg.route('**/viagem/cabine.glb*', async (rota) => { await espera; await rota.continue(); }) });
     await id(p, 'viagem-convite').waitFor({ timeout: 240000 }); await p.waitForTimeout(3000);
     igual('antes da nave: "Preparando a nave…" e embarque desligado', [await id(p, 'embarcar-com-som').innerText(), await id(p, 'embarcar-com-som').isDisabled(), await id(p, 'embarcar-sem-som').isDisabled(), await id(p, 'pular-viagem').isDisabled()], ['Preparando a nave…', true, true, false]);
-    igual('antes da nave: foco no pop-up', await focado(p), 'viagem-convite');
-    await p.keyboard.press('Tab'); igual('antes da nave: Tab não sai do convite', await focado(p), 'pular-viagem');
-    await capturar(p, 'convite_preparando');
+    await id(p, 'jornada-menu').focus(); await capturar(p, 'abertura_preparando');
     soltar();
     await p.waitForSelector('[data-testid=embarcar-com-som]:not(:disabled)', { timeout: 240000 }); await p.waitForTimeout(500);
-    igual('nave pronta: embarque ligado, e o foco não sai de onde o visitante o deixou', [await id(p, 'embarcar-com-som').innerText(), await focado(p)], ['Embarcar com som', 'pular-viagem']);
+    igual('nave pronta: embarque ligado, e o foco não sai de onde o visitante o deixou', [await id(p, 'embarcar-com-som').innerText(), await focado(p)], [`Assistir ao filme · ${Math.round(duracao(HISTORIA) / 60)} min`, 'jornada-menu']);
     await semErro(p, 'preparo');
     await p.context().close();
   },
-  // Notebook, com as barras do navegador e do sistema comendo a altura: o painel dos cursos cabe inteiro acima da tarja
+  // Cada quadro da narração, com tudo aceso, em cada tela: nada fora dela, nada atrás das tarjas, nada por cima da legenda. Aqui a placa não desenha
+  async quadros(n) {
+    for (const [w, h] of [[1920, 1080], [1536, 695], [1366, 657], [1280, 720], [1024, 768], [844, 390], [640, 360], [768, 1024], [390, 844], [360, 640]]) {
+      const p = await abrirPagina(n, { w, h, celular: Math.min(w, h) < 600 });
+      await p.evaluate(() => { const g = WebGL2RenderingContext.prototype; ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'].forEach((f) => { g[f] = () => {}; }); });
+      const ruins = []; let vistos = 0;
+      for await (const c of porTodoORoteiro(p)) for (const q of c.quadros || []) {
+        const ultima = Math.max(q.n, ...q.itens.map((i) => i.n)), depois = c.fala[ultima + 1]?.t ?? c.fim, sai = q.sai ? c.fala[ultima].frases.find((f) => f.texto.startsWith(q.sai)).t - 0.35 : Infinity; // o quadro pode sair no meio da fala
+        await irPara(p, Math.min(c.fala[ultima].fim + 0.3, depois - 0.55, sai - 0.25)); // com tudo aceso, a legenda da fala ainda na tela e o quadro antes de sair
+        const r = await p.evaluate(() => {
+          const f = document.querySelector('.vq'), hora = document.querySelector('.viagem-tempo b')?.textContent; if (!f) return { hora }; const titulo = f.querySelector('h3').textContent;
+          const beira = getComputedStyle(document.querySelector('.viagem-tarja')), alto = parseFloat(beira.borderTopWidth), baixo = window.innerHeight - parseFloat(beira.borderBottomWidth);
+          let [a, b, c, d] = [1e4, 1e4, -1e4, -1e4]; f.querySelectorAll('h3, li, p, b, span, text, rect, circle, path, em').forEach((e) => { const x = e.getBoundingClientRect(); if (!x.width && !x.height) return; a = Math.min(a, x.left); b = Math.min(b, x.top); c = Math.max(c, x.right); d = Math.max(d, x.bottom); });
+          const menor = Math.min(...[...f.querySelectorAll('b, span, p, text')].filter((e) => e.textContent.trim()).map((e) => parseFloat(getComputedStyle(e).fontSize) * (e.ownerSVGElement ? e.ownerSVGElement.getBoundingClientRect().width / e.ownerSVGElement.viewBox.baseVal.width : 1)));
+          return { titulo, hora, sobra: [a, b - alto, window.innerWidth - c, baixo - d].map(Math.round), menor: Math.round(menor * 10) / 10 };
+        });
+        vistos += 1;
+        if (seco(r.titulo) !== seco(q.titulo) || r.sobra.some((x) => x < -1) || r.menor < 9) ruins.push(`${c.id}-${q.n}: ${JSON.stringify(r)}`);
+      }
+      verificar(`${w}x${h}: os ${vistos} quadros cabem e se leem`, vistos > 50 && !ruins.length, ruins.join(' | '));
+      await semErro(p, `quadros ${w}x${h}`); await p.context().close();
+    }
+  },
+  // As frases mais compridas, em cada tela: a legenda cabe na tarja de baixo, sem linha cortada
+  async legendas(n) {
+    const longas = CAPITULOS.flatMap((c) => c.fala.flatMap((f) => f.frases)).filter((q) => q.texto.length > 84);
+    for (const [w, h] of [[1280, 720], [1440, 900], [1920, 1080], [2560, 1440], [844, 390], [390, 844], [360, 640]]) {
+      const p = await abrirPagina(n, { w, h, celular: Math.min(w, h) < 600 }), ruins = []; let vistas = 0;
+      await p.evaluate(() => { const g = WebGL2RenderingContext.prototype; ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'].forEach((f) => { g[f] = () => {}; }); });
+      for await (const c of porTodoORoteiro(p)) for (const q of c.fala.flatMap((f) => f.frases).filter((x) => longas.includes(x))) {
+        await irPara(p, q.t + 0.4); if (await p.locator('.legenda-na-cena').count()) continue;
+        const r = await p.evaluate(() => { const e = document.querySelector('.viagem-legenda > span'), f = document.createRange(); f.selectNodeContents(e); const t = f.getBoundingClientRect(), topo = window.innerHeight - parseFloat(getComputedStyle(document.querySelector('.viagem-tarja')).borderBottomWidth); return { diz: e.textContent.length, sobra: [t.top - topo, window.innerHeight - t.bottom, t.left, window.innerWidth - t.right].map(Math.round) }; });
+        vistas += 1; if (r.diz < 80 || r.sobra.some((x) => x < -1)) ruins.push(`${q.t}: ${JSON.stringify(r)}`);
+      }
+      verificar(`${w}x${h}: as ${vistas} legendas mais compridas cabem na tarja`, vistas > 15 && !ruins.length, ruins.join(' | '));
+      await semErro(p, `legendas ${w}x${h}`); await p.context().close();
+    }
+  },
+  // Notebook, com as barras do navegador e do sistema comendo a altura: o cartão dos cursos cabe inteiro acima da tarja
   async notebook(n) {
     const p = await abrirPagina(n, { w: 1536, h: 730 });
-    await embarcar(p);
-    for (const [cap, qual, desde, mais] of [['comercial', 1, 'fim', 1.4], ['mesa', 0, 't', 3.2], ['academia', 0, 't', 3.2]]) { // no Comercial, o painel entra depois da visita à fábrica
-      const { fala } = CAPITULOS.find((x) => x.id === cap); await irPara(p, fala[qual][desde] + mais);
-      for (const [w, h] of [[1536, 730], [1536, 695], [1366, 768], [1366, 657], [1280, 720], [1920, 969]]) {
-        await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(250);
-        const r = await p.evaluate(() => {
-          document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* animação sem fim */ } });
-          return { fim: Math.round(document.querySelector('.viagem-cursos > div').getBoundingClientRect().bottom), tarja: Math.round(window.innerHeight - parseFloat(getComputedStyle(document.querySelector('.viagem-tarja')).borderBottomWidth)) };
-        });
-        verificar(`${w}x${h} ${cap}: o painel dos cursos cabe acima da tarja`, r.fim <= r.tarja + 2, `termina em ${r.fim}, a tarja começa em ${r.tarja}`);
-        if (cap === 'academia' && h === 730) await capturar(p, 'notebook_academia');
-      }
+    await embarcar(p); await irPara(p, OFERECE + 1);
+    for (const [w, h] of [[1536, 730], [1536, 695], [1366, 768], [1366, 657], [1280, 720], [1920, 969]]) {
+      await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(250);
+      const r = await p.locator('.viagem-fim').evaluate((e) => ({ fim: Math.round(e.getBoundingClientRect().bottom), rola: e.scrollHeight - e.clientHeight, tarja: Math.round(window.innerHeight - parseFloat(getComputedStyle(document.querySelector('.viagem-tarja')).borderBottomWidth)) }));
+      verificar(`${w}x${h}: o cartão dos cursos cabe acima da tarja, sem rolar`, r.fim <= r.tarja + 2 && r.rola <= 1, JSON.stringify(r));
     }
+    await capturar(p, 'notebook_cursos');
     await semErro(p, 'notebook');
     await p.context().close();
   },
   async reduzido(n) {
     const p = await abrirPagina(n, { reduzido: true });
     const mexendo = () => p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().duration > 0).map((a) => a.animationName || a.transitionProperty));
-    verificar('convite aparece sem animação', !(await mexendo()).length, (await mexendo()).join());
+    verificar('a abertura aparece sem animação', !(await mexendo()).length, (await mexendo()).join());
+    await p.keyboard.press('ArrowDown'); await passo(p, 16, 4); const parado = await foto3d(p); igual('a passagem é um corte: já está no mundo seguinte', await id(p, 'jornada').getAttribute('data-mundo'), JORNADA.paradas[0].corpo);
+    await passo(p, 500, 4); verificar('e a câmera não deriva', longe(parado, await foto3d(p)) < 1e-3, String(longe(parado, await foto3d(p))));
     await embarcar(p); await irPara(p, 22);
     verificar('voo: tarjas e nome sem animação', !(await mexendo()).length);
     // cada plano é uma foto: a câmera fica parada dentro dele e só muda no corte
-    const c = CAPITULOS.find((x) => x.id === 'comercial');
-    await irPara(p, c.fala[0].t + 0.4); const foto = await foto3d(p); await irPara(p, c.fala[0].t + 1.6); const mesma = await foto3d(p);
+    const c = CAPITULOS.find((x) => x.id === 'mercado');
+    await irPara(p, c.fala[0].t + 0.4); const foto = await foto3d(p); await irPara(p, c.fala[0].t + 1.9); const mesma = await foto3d(p);
     verificar('voo: a câmera não anda dentro do plano', longe(foto, mesma) < 1e-3, `andou ${longe(foto, mesma)}`);
     await irPara(p, c.fala[1].t + 0.5); verificar('voo: e muda no corte', longe(mesma, await foto3d(p)) > 0.05);
     await irPara(p, c.fala[1].t + 1);
-    igual('voo: legenda segue certa', await legenda(p), c.fala[1].texto);
+    igual('voo: legenda segue certa', await legenda(p), fraseEm(c.fala[1].t + 1));
     await capturar(p, 'reduzido_viagem');
-    await p.keyboard.press('Escape'); await passo(p, 30, 2);
+    await p.keyboard.press('Escape'); await explorar(p);
     const giro = async () => (await foto3d(p)).giro, g0 = await giro(); await passo(p, 500, 3);
-    verificar('começa com os planetas parados', await id(p, 'play-pause').getAttribute('aria-label') === 'Reproduzir' && Math.abs(await giro() - g0) < 1e-9);
+    verificar('começa com os planetas parados', await id(p, 'play-pause').innerText() === 'Continuar' && Math.abs(await giro() - g0) < 1e-9);
     await id(p, 'play-pause').click(); await passo(p, 500, 3);
     verificar('dá para soltar os planetas', await giro() > g0); await id(p, 'play-pause').click();
-    await id(p, 'preset-top-view').click(); await passo(p, 16, 1);
+    await id(p, 'mais').click(); await id(p, 'vista-de-cima').click(); await passo(p, 16, 1);
     verificar('câmera troca de lugar sem percurso', (await foto3d(p)).pos[1] > 200, (await foto3d(p)).pos.join());
-    await id(p, 'preset-overview').click(); await passo(p, 16, 1);
-    await id(p, 'sidebar-toggle').click(); await p.waitForTimeout(30);
-    const entrada = await p.locator('aside').evaluate((e) => getComputedStyle(e).animationName);
+    await id(p, 'vista-de-cima').click(); await passo(p, 16, 1); await id(p, 'mais').click();
+    await abrirLista(p);
+    const entrada = await id(p, 'sidebar').evaluate((e) => getComputedStyle(e).animationName);
     await id(p, 'sidebar-item-Mars').click(); await passo(p, 16, 2);
     const a = await foto3d(p); await passo(p, 16, 1); const b = await foto3d(p);
     verificar('foco num corpo é imediato', longe(a, b) < 1, `andou ${longe(a, b)}`);
     const daFicha = await p.locator(FICHA).evaluate((e) => getComputedStyle(e).animationName);
     verificar('lista e ficha entram sem deslizar', entrada === 'none' && daFicha === 'none', `lista: ${entrada}; ficha: ${daFicha}`);
     await capturar(p, 'reduzido_ficha');
-    // Quem quer o filme inteiro mesmo assim liga o movimento no convite
-    await fecharFicha(p); await fecharLista(p); await id(p, 'rever-viagem').click(); await id(p, 'com-movimento').check();
+    // Quem quer o filme inteiro mesmo assim liga o movimento na abertura
+    await fecharFicha(p); await fecharLista(p); await naAbertura(p); await id(p, 'com-movimento').check();
     await embarcar(p); await irPara(p, c.fala[0].t + 0.4); const antes = await foto3d(p); await irPara(p, c.fala[0].t + 1.6);
-    verificar('com o movimento ligado no convite, a câmera anda', longe(antes, await foto3d(p)) > 0.01);
+    verificar('com o movimento ligado na abertura, a câmera anda', longe(antes, await foto3d(p)) > 0.01);
     await p.keyboard.press('Escape');
     await semErro(p, 'movimento reduzido');
     await p.context().close();
@@ -566,7 +636,7 @@ const PROPRIOS = {
     await embarcar(p); await irPara(p, 40);
     await p.evaluate(() => window.__teste.cena.renderer.forceContextLoss());
     await id(p, 'abrir-mais-leve').waitFor();
-    verificar('a viagem para, sem convite nem dica por cima do aviso', !(await id(p, 'viagem-voo').count()) && !(await id(p, 'viagem-convite').count()) && !(await id(p, 'viagem-dica').count()));
+    verificar('a viagem para, sem convite por cima do aviso', !(await id(p, 'viagem-voo').count()) && !(await id(p, 'viagem-convite').count()));
     await capturar(p, 'semmemoria');
     await abrirLista(p); igual('a lista continua inteira', (await itens(p)).sort(), TODOS);
     p.on('request', (r) => pedidas.push(r.url().split('/').pop()));
@@ -577,18 +647,70 @@ const PROPRIOS = {
     await semErro(p, 'sem memória');
     await p.context().close();
   },
+  // O filme pronto no lugar do 3D: na máquina fraca, sem WebGL e pelo botão. O vídeo é de mentira, com 6 s, em VP9: o Chromium de teste não traz H.264
+  async filme(n) {
+    const video = path.join(tmpdir(), 'filme_de_teste.mp4');
+    if (!existsSync(video)) execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=24:duration=6', '-f', 'lavfi', '-i', 'sine=frequency=220:duration=6', '-c:v', 'libvpx-vp9', '-b:v', '200k', '-g', '24', '-c:a', 'libopus', '-movflags', '+faststart', video]);
+    const fraca = (pg) => pg.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { value: 2 })); // em qualquer máquina, a página se reconhece fraca
+    const comVideo = (pg) => pg.route('**/viagem/filme/*', (rota) => {
+      if (!rota.request().url().includes('.mp4')) return rota.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>' });
+      const tudo = readFileSync(video), pedido = /bytes=(\d+)-(\d*)/.exec(rota.request().headers().range || 'bytes=0-'), de = Number(pedido[1]), ate = Math.min(Number(pedido[2] || tudo.length - 1), tudo.length - 1);
+      return rota.fulfill({ status: 206, contentType: 'video/mp4', headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${de}-${ate}/${tudo.length}` }, body: tudo.subarray(de, ate + 1) });
+    });
+    const doVideo = (p) => id(p, 'viagem-filme').evaluate((v) => ({ tempo: v.currentTime, parado: v.paused, mudo: v.muted, arquivo: v.currentSrc.split('/').pop().split('?')[0] })), desenhou = (p) => p.evaluate(() => window.__teste.cena.renderer.info.render.frame);
+    const p = await abrirPagina(n, { endereco: '', antes: async (pg) => { await fraca(pg); await comVideo(pg); } });
+    await p.waitForSelector('[data-testid=embarcar-com-som]:not(:disabled)', { timeout: 240000 });
+    await capturar(p, 'filme_abertura'); await id(p, 'embarcar-com-som').click(); await p.waitForTimeout(2500);
+    const v = await doVideo(p); verificar('máquina fraca: o filme da história toca, com som', v.arquivo === 'historia.mp4' && v.tempo > 0.5 && !v.parado && !v.mudo, JSON.stringify(v));
+    igual('no filme, o que já vem desenhado nele sai da página, e os comandos ficam', [await id(p, 'viagem-area').count(), await id(p, 'viagem-quadro').count(), await p.locator('.viagem-tarja').count(), await id(p, 'viagem-pausa').count(), await id(p, 'viagem-barra').count()], [0, 0, 0, 1, 1]);
+    const antes = await desenhou(p); await p.waitForTimeout(1200); igual('a cena 3D não desenha por trás do filme', await desenhou(p) - antes, 0);
+    await capturar(p, 'filme_voo'); await id(p, 'viagem-pausa').click(); await p.waitForTimeout(200); verificar('pausar para o filme', (await doVideo(p)).parado); await id(p, 'viagem-pausa').click();
+    await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(400); verificar('10 s para trás volta o filme', (await doVideo(p)).tempo < 1.5, JSON.stringify(await doVideo(p)));
+    const segundo = async () => { const [m, s] = (await p.locator('.viagem-tempo b').innerText()).split(':').map(Number); return m * 60 + s; }, noFilme = await segundo();
+    await id(p, 'viagem-qualidade').click(); await id(p, 'viagem-area').waitFor(); await p.waitForFunction(() => !document.querySelector('.viagem-veu'), null, { timeout: 240000 }); // as peças do 3D só vêm agora
+    verificar('Qualidade: volta ao 3D ao vivo no mesmo ponto, e a cena desenha de novo', await segundo() - noFilme < 90 && await id(p, 'viagem-filme').count() === 0 && await desenhou(p) > antes, `${noFilme} > ${await segundo()}`);
+    await id(p, 'viagem-qualidade').click(); await p.locator('.viagem-filme.na-tela').waitFor({ timeout: 60000 }); verificar('Qualidade: e de volta ao filme', !(await id(p, 'viagem-area').count()));
+    await id(p, 'viagem-sair').click(); await id(p, 'viagem-convite').waitFor(); igual('sair do filme devolve a abertura', await id(p, 'viagem-filme').count(), 0);
+    await semErro(p, 'filme'); await p.context().close();
+    // Sem o arquivo do filme, tudo segue em 3D
+    const q = await abrirPagina(n, { endereco: '', antes: async (pg) => { await fraca(pg); await pg.route('**/viagem/filme/*', (rota) => rota.fulfill({ contentType: 'text/html', body: '<!doctype html>' })); } }); // na Vercel, arquivo que não existe responde a página
+    await q.waitForSelector('[data-testid=embarcar-com-som]:not(:disabled)', { timeout: 240000 }); await embarcar(q); await id(q, 'viagem-area').waitFor();
+    igual('sem o arquivo: 3D ao vivo, e nenhum botão de qualidade', [await id(q, 'viagem-filme').count(), await id(q, 'viagem-qualidade').count()], [0, 0]); await q.context().close();
+    const cego = await abrirNavegador({ semWebGL: true });
+    try {
+      const r = await abrirPagina(cego, { semWebGL: true, endereco: '?licao=marte', antes: comVideo });
+      await id(r, 'viagem-convite').waitFor(); verificar('sem WebGL: o endereço da lição abre, com o filme dela', /lição de marte/i.test(await id(r, 'viagem-convite').innerText())); await capturar(r, 'filme_sem_webgl');
+      await id(r, 'embarcar-sem-som').click(); await r.waitForTimeout(1500); const w = await doVideo(r); verificar('sem WebGL: o filme da lição toca', w.arquivo === 'mars.mp4' && w.tempo > 0.3 && w.mudo, JSON.stringify(w));
+    } finally { await cego.close(); }
+  },
+  // Dentro de outra página, como na web part Inserir do SharePoint: outra origem, sem lugar para guardar nada e sem tela cheia
+  async moldura(n) {
+    const porta = 4193, site = new URL('?licao=marte&ao-vivo=1', URL_DO_SITE);
+    const fora = createServer((_, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(`<!doctype html><body style="margin:0;background:#fff"><h1>Intranet</h1><iframe title="Planetas" src="${site}" style="width:1180px;height:664px;border:0"></iframe>`); }).listen(porta);
+    try {
+      const p = await abrirPagina(n, { w: 1280, h: 860, endereco: `http://127.0.0.1:${porta}/`, antes: (pg) => pg.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('proibido', 'SecurityError'); } })) });
+      const f = p.frameLocator('iframe'), em = (nome) => f.locator(`[data-testid="${nome}"]`);
+      await f.locator('[data-testid=embarcar-sem-som]:not(:disabled)').waitFor({ timeout: 240000 }); verificar('na moldura: a lição, no mundo dela', (await em('viagem-convite').innerText()).includes('Lição de Marte') && await em('jornada').getAttribute('data-mundo') === 'Mars'); await capturar(p, 'moldura_abertura');
+      await em('embarcar-sem-som').click(); await em('viagem-voo').waitFor(); await em('viagem-tela-cheia').click();
+      verificar('tela cheia proibida: aviso com a saída', await f.getByText('Aqui não dá para abrir em tela cheia.').waitFor({ timeout: 15000 }).then(() => true, () => false) && await f.getByRole('button', { name: 'Abrir em outra aba' }).count() === 1); await capturar(p, 'moldura_voo');
+      await em('viagem-sair').click(); await em('jornada').waitFor(); igual('sair: o mundo da lição, com a jornada inteira a um toque, e a página de fora continua', [await em('jornada').getAttribute('data-mundo'), await em('jornada-licao').count(), await p.locator('h1').first().innerText()], ['Mars', 1, 'Intranet']);
+      p.erros = p.erros.filter((e) => !/fullscreen is not allowed/i.test(e)); // o navegador avisa que a página de fora não deixa: é o que se quer aqui
+      await semErro(p, 'moldura'); await p.context().close();
+    } finally { fora.close(); }
+  },
   async semwebgl() {
     const n = await abrirNavegador({ semWebGL: true });
     try {
       const p = await abrirPagina(n, { semWebGL: true });
       await id(p, 'aviso-sem-webgl').waitFor();
       verificar('aviso visível', await visivel(p, 'aviso-sem-webgl'));
-      verificar('sem convite e sem tela de carregamento', !(await id(p, 'viagem-convite').count()) && !(await p.locator('.cin-overlay').count()));
+      verificar('sem jornada e sem tela de carregamento', !(await id(p, 'viagem-convite').count()) && !(await p.locator('.cin-overlay').count()));
       await capturar(p, 'semwebgl');
       await abrirLista(p); igual('lista completa', (await itens(p)).sort(), TODOS);
-      await id(p, 'gate-G6').click(); igual('etapa filtra', await itens(p), ['Jupiter']); await id(p, 'gate-G6').click();
+      await id(p, 'esteira').first().locator('summary').first().click(); await id(p, 'gate-G6').locator('summary').click(); await id(p, 'gate-G6').getByRole('button', { name: /^Júpiter/ }).click();
+      igual('a etapa abre a ficha do planeta', await p.locator(FICHA).getAttribute('aria-label'), nomeNaB4(CORPOS.find((c) => c.sceneKey === 'Jupiter')));
       await id(p, 'sidebar-item-Saturn').click();
-      igual('ficha abre', await p.locator(FICHA).getAttribute('aria-label'), 'Saturno');
+      igual('ficha abre', await p.locator(FICHA).getAttribute('aria-label'), nomeNaB4(CORPOS.find((c) => c.sceneKey === 'Saturn')));
       await capturar(p, 'semwebgl_ficha'); await fecharFicha(p);
       for (const b of await p.locator('[data-testid=controls-panel] button').all()) await b.click();
       verificar('controles não derrubam a página', await visivel(p, 'sidebar'));
@@ -617,13 +739,13 @@ try {
   const comuns = Object.keys(BLOCOS).filter(quer);
   if (comuns.length) {
     let p = await abrirPagina(navegador);
-    if (!quer('convite')) await id(p, 'pular-viagem').click();
+    if (!quer('abertura')) await explorar(p);
     for (const b of comuns) {
       const antes = placar.falhas.length;
       await rodar(b, () => BLOCOS[b](p), p);
       await semErro(p, b);
       // Bloco que parou no meio deixa a página em estado incerto: o próximo começa de uma nova
-      if (placar.falhas.slice(antes).some((f) => f.includes('foi até o fim'))) { await p.context().close(); p = await abrirPagina(navegador); await id(p, 'pular-viagem').click(); }
+      if (placar.falhas.slice(antes).some((f) => f.includes('foi até o fim'))) { await p.context().close(); p = await abrirPagina(navegador); await explorar(p); }
     }
     abrirBloco('endereços de fora'); verificar('o site não busca nada em outro endereço', !p.externos.size, [...p.externos].join(', '));
     await p.context().close();

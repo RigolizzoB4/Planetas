@@ -2,6 +2,7 @@
 // matéria que representa: o dourado vira manta térmica amassada, o azulado vira célula solar com a malha de contatos, o
 // cinza vira metal pintado e usado. Todos refletem o mesmo estúdio, virado para o Sol de onde a peça estiver.
 import * as THREE from 'three';
+import { Pass } from 'three/examples/jsm/postprocessing/Pass';
 
 // O grão do filme, no último passo da imagem: quebra os degraus de 8 bits no preto do espaço. Na exploração vale 0
 export const grao = { uGrao: { value: 0 }, uQuadro: { value: 0 } };
@@ -11,6 +12,46 @@ export function comGrao(saida) {
     .replace('void main() {', 'uniform float uGrao, uQuadro; float sorte(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }\nvoid main() {')
     .replace(/\}\s*$/, 'vec2 onde = gl_FragCoord.xy + mod(uQuadro * vec2(37.0, 71.0), vec2(911.0, 733.0)); gl_FragColor.rgb += uGrao * (sorte(onde) + sorte(onde + 19.7) - 1.0);\n}');
   return saida;
+}
+
+// A cor do filme: vinheta, sombras (uLift), gama e ganho. No mesmo passo que leva a imagem à tela, é um desenho de tela cheia a menos por quadro
+export function comFiltro(saida, filtro) {
+  Object.assign(saida.uniforms, filtro);
+  saida.material.fragmentShader = saida.material.fragmentShader
+    .replace('void main() {', 'uniform vec3 uLift, uGain; uniform float uGamma;\nvoid main() {')
+    .replace('gl_FragColor = texture2D( tDiffuse, vUv );', `gl_FragColor = texture2D( tDiffuse, vUv );
+      gl_FragColor.rgb = pow(max(gl_FragColor.rgb + uLift, 0.0), vec3(uGamma)) * uGain * mix(1.0, 0.65, smoothstep(0.2, 1.0, distance(vUv, vec2(0.5))));`);
+  return saida;
+}
+
+// Num mundo (./mundos), o lado escuro de um planeta termina num céu claro que só é pintado depois: na cena, os dois são pretos, e o SMAA não veria a beira. Ela está no alfa
+export function verAlfa(smaa) {
+  smaa.materialEdges.fragmentShader = smaa.materialEdges.fragmentShader.replace(/texture2D\( colorTex, ([^)]+?) \)\.rgb/g, 'comAlfa( texture2D( colorTex, $1 ) )')
+    .replace('vec4 SMAAColorEdgeDetectionPS', 'vec3 comAlfa(vec4 c) { return c.rgb + c.a; }\n vec4 SMAAColorEdgeDetectionPS');
+  return smaa;
+}
+
+// No filme, a cena é desenhada com quatro amostras por ponto, e o SMAA cuida do que sobra: a beira de um planeta claro no preto não vira escada. As
+// amostras só servem à cena. O passe que sai daqui entra logo depois dela e, dele em diante, o alvo volta a guardar um valor por ponto: o brilho e a cor
+// gravavam quatro iguais, 8 dos 20 ms de um quadro numa placa Intel integrada. O three escolhe o que usar pelo valor de samples, a cada passe; e, ao juntar
+// as amostras, juntaria também as da profundidade, que ninguém lê depois
+export function criarAmostras(renderer, alvo) {
+  const passe = new Pass();
+  let quantas = 0;
+  passe.needsSwap = false;
+  passe.render = () => { alvo.samples = 0; };
+  return {
+    passe,
+    ligadas: () => quantas > 0,
+    ligar(sim) { if ((quantas > 0) === sim) return; quantas = sim ? 4 : 0; alvo.dispose(); }, // refeito, com ou sem elas, no próximo quadro
+    comecarQuadro() { alvo.samples = quantas; if (quantas) renderer.properties.get(alvo).__ignoreDepthValues = true; },
+    // A cabine é desenhada por cima da cena, em outro passe: as amostras são juntadas uma vez só, depois dela. O three as junta no fim de cada desenho se samples não for 0
+    juntarDepoisDe(outro, cena) {
+      const desenhar = outro.render.bind(outro);
+      cena.onBeforeRender = () => { if (outro.enabled && renderer.getRenderTarget() === alvo) alvo.samples = 0; };
+      outro.render = (...a) => { alvo.samples = quantas; desenhar(...a); };
+    }
+  };
 }
 
 // O estúdio, com a luz principal no +x: branca e dura; por trás, a contraluz quente; por baixo, o que o planeta devolve
@@ -165,11 +206,16 @@ const PANO = ['#include <color_fragment>', `#include <color_fragment>
   float trama = 0.5 + 0.25 * (sin(daTrama.x * 6.2832) + sin(daTrama.y * 6.2832)), bolinha = 1.0 - smoothstep(0.24, 0.36, length(fract(daBolinha) - 0.5));
   diffuseColor.rgb *= 1.0 - 0.09 * trama * (1.0 - smoothstep(0.10, 0.28, ponto / 0.0034));
   diffuseColor.rgb *= 1.0 - luva * (0.16 + 0.17 * bolinha * (1.0 - smoothstep(0.25, 0.70, ponto / 0.0088)));`];
+const comTrama = (shader, material) => {
+  shader.uniforms.uMetro = { value: material.userData.metro || 1 };
+  shader.vertexShader = `varying vec3 vPano, vPanoN; uniform float uMetro;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPano = position * uMetro; vPanoN = normal;');
+  shader.fragmentShader = `varying vec3 vPano, vPanoN;\n${shader.fragmentShader}`;
+};
 export function segurarBrilho(material) {
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uContraluz: beiraDoTraje, uDoSol: ondeEstaOSol, uDaTerra: beiraDaTerra, uTerra: ondeEstaATerra, uChave: chaveDoTraje, uPenumbra: penumbraDoTraje, uDireta: diretaDoTraje, uMetro: { value: material.userData.metro || 1 }, uNaMao: luzNoVisor.onde, uNaMaoCor: luzNoVisor.cor });
-    shader.vertexShader = `varying vec3 vPano, vPanoN; uniform float uMetro;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPano = position * uMetro; vPanoN = normal;');
-    shader.fragmentShader = `varying vec3 vPano, vPanoN; uniform vec3 uContraluz, uDoSol, uDaTerra, uTerra, uChave; uniform float uPenumbra, uDireta;\n${shader.fragmentShader}`
+    comTrama(shader, material);
+    Object.assign(shader.uniforms, { uContraluz: beiraDoTraje, uDoSol: ondeEstaOSol, uDaTerra: beiraDaTerra, uTerra: ondeEstaATerra, uChave: chaveDoTraje, uPenumbra: penumbraDoTraje, uDireta: diretaDoTraje, uNaMao: luzNoVisor.onde, uNaMaoCor: luzNoVisor.cor });
+    shader.fragmentShader = `uniform vec3 uContraluz, uDoSol, uDaTerra, uTerra, uChave; uniform float uPenumbra, uDireta;\n${shader.fragmentShader}`
       .replace(...TETO).replace(...VERSO).replace(...BEIRA).replace(...SOMBRA);
     if (material.name === 'Traje') shader.fragmentShader = `uniform vec3 uNaMao, uNaMaoCor;\n${shader.fragmentShader}`.replace(...PANO).replace(...NOS_DEDOS).replace(...SEM_PONTOS);
     if (material.name === 'Visor') { // e as lâmpadas da cena, que ninguém vê, não deixam pontinhos no vidro
@@ -178,6 +224,13 @@ export function segurarBrilho(material) {
   };
   material.customProgramCacheKey = () => `traje ${['Traje', 'Visor'].indexOf(material.name)}`;
 }
+// O mesmo pano na cabine, onde ele enche a tela e não há Sol nem Terra que acendam a beira: sem o brilho, que em pano fosco não se vê, nem o verso, custa menos da metade
+export function panoFosco({ name, map, normalMap, normalScale, userData }) {
+  const pano = Object.assign(new THREE.MeshLambertMaterial({ name, map, normalMap, normalScale }), { userData });
+  pano.onBeforeCompile = (shader) => { comTrama(shader, pano); shader.fragmentShader = shader.fragmentShader.replace(...PANO); };
+  pano.customProgramCacheKey = () => 'pano fosco';
+  return pano;
+}
 
 const MODOS = { cor: 0, manta: 1, casco: 2, prata: 3, liso: 4, celula: 5, pano: 6 };
 const pronto = new WeakSet();
@@ -185,14 +238,17 @@ const pronto = new WeakSet();
 // modelo: já na cena ou não, na escala que for. modoDe(material) -> 'cor' (descobre pela cor), 'manta', 'prata', 'celula', 'casco', 'pano' ou 'liso'
 export function darAcabamento(modelo, estudio, { modoDe = () => 'cor', celulas = 46, dobras = 34, azul = 1.16, rede = 0, reflexo = 1 } = {}) {
   modelo.updateWorldMatrix(true, true);
-  const caixa = new THREE.Box3(), inversa = modelo.matrixWorld.clone().invert(), m = new THREE.Matrix4(), v = new THREE.Vector3(), malhas = [];
+  const caixa = new THREE.Box3(), inversa = modelo.matrixWorld.clone().invert(), m = new THREE.Matrix4(), malhas = [];
   modelo.traverse((no) => { if (no.isMesh) malhas.push(no); });
   malhas.forEach((no) => { no.geometry.computeBoundingBox(); caixa.union(no.geometry.boundingBox.clone().applyMatrix4(m.copy(inversa).multiply(no.matrixWorld))); });
   const tamanho = Math.max(...caixa.getSize(new THREE.Vector3()).toArray()) || 1;
   malhas.forEach((no) => {
     if (!no.geometry.getAttribute('aPeca')) { // onde o ponto fica no modelo inteiro, em tamanhos dele: o desenho não muda de escala de peça para peça
-      const p = no.geometry.getAttribute('position'), a = new Float32Array(p.count * 3); m.copy(inversa).multiply(no.matrixWorld);
-      for (let n = 0; n < p.count; n++) v.fromBufferAttribute(p, n).applyMatrix4(m).divideScalar(tamanho).toArray(a, n * 3);
+      const p = no.geometry.getAttribute('position'), a = new Float32Array(p.count * 3), e = m.copy(inversa).multiply(no.matrixWorld).elements;
+      for (let n = 0; n < p.count; n++) { // a conta por extenso: há modelo com 130 mil pontos, e pelos vetores do three a página parava
+        const x = p.getX(n), y = p.getY(n), z = p.getZ(n);
+        for (let k = 0; k < 3; k++) a[n * 3 + k] = (e[k] * x + e[4 + k] * y + e[8 + k] * z + e[12 + k]) / tamanho;
+      }
       no.geometry.setAttribute('aPeca', new THREE.BufferAttribute(a, 3));
     }
     [].concat(no.material).forEach((material) => {
@@ -212,6 +268,7 @@ export function darAcabamento(modelo, estudio, { modoDe = () => 'cor', celulas =
           .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${BRILHO}`)
           .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${METAL}`)
           .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${RELEVO}`)
+          .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a *= 0.998;') // a marca de quem passa na frente de um planeta (./mundos)
           .replace(...TETO)
           .replace(...VERSO)
           .replace(...BEIRA);

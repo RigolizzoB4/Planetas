@@ -4,47 +4,58 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils';
+import { arquivo } from '../../../lib/arquivo';
+import { criarFolego } from '../../../lib/respiro';
 import { semAnimacao } from '../../../lib/tela';
 import { virarOEstudio, segurarBrilho } from '../acabamento';
+import { abrirFoto, soltarImagens } from '../texturasLeves';
 import { ASTRONAUTA, referencial } from './voo';
 import { CAPITULOS } from './capitulos';
-import { BERCO, LUZ_FALSA, curvaEntre } from './planos';
+import { BERCO, LUGARES, curvaEntre } from './planos';
 import { criarPiloto } from './piloto';
 import { redondo, brilho, criarFita, batidaDoAlerta } from './brilho';
 import { arredondar } from './arredondar';
 import { criarCaixaDoPeito, criarLanternas, criarVedacaoDoVisor } from './caixaDoPeito';
 import { telaPequena } from './telas';
 
-const PASTA = `${process.env.PUBLIC_URL || ''}/viagem`;
+const PASTA = '/viagem';
 const { lerp, smoothstep, smootherstep } = THREE.MathUtils;
 const CIMA = new THREE.Vector3(0, 1, 0);
+// No fim, ele cabe no vão da porta: a altura dele, em pé, e o ponto da malha que toca a soleira, atrás das coxas
+const SENTADO = { altura: 0.42, apoio: new THREE.Vector3(0, -0.205, 0.10), inclina: 0.10 };
 const REFLEXO_DA_TERRA = 0.75; // quanto a Terra fica de lado, em radianos, no reflexo do visor
 export const CAMADA_DA_NAVE = 3; // da cápsula e do comandante: a câmera deixa de vê-los quando está dentro da nave
 
 export async function carregarAstronauta() {
   // A pintura que fica atrás dele no contraplano. Sem esperar por ela: enquanto não chega, ou se não chegar, é preta
-  const atrasDele = new THREE.TextureLoader().load(`${PASTA}/fundo_do_piloto.webp`);
-  atrasDele.colorSpace = THREE.SRGBColorSpace;
-  const { scene: modelo } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${PASTA}/astronauta.glb`);
+  const atrasDele = new THREE.Texture(), folego = criarFolego();
+  atrasDele.colorSpace = THREE.SRGBColorSpace; abrirFoto(arquivo(`${PASTA}/fundo_do_piloto.webp`), true).then(({ image, flipY, onUpdate }) => Object.assign(atrasDele, { image, flipY, onUpdate, needsUpdate: true })).catch(() => {});
+  const { scene: modelo } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(arquivo(`${PASTA}/astronauta.glb`));
+  soltarImagens(modelo); await folego();
   // A medida do traje em pé, antes de tools/viagem/pernas_soltas.mjs: é com ela que os pontos medidos na malha valem
   const medida = new THREE.Box3(new THREE.Vector3(-0.3976, -0.9678, -0.5206), new THREE.Vector3(0.3976, 0.9678, 0.6344)), grupo = new THREE.Group();
   const doTraje = (nome) => { let m = null; modelo.traverse((no) => { if (no.isMesh && no.material.name === nome) m = no; }); return m; };
-  doTraje('Traje')?.parent.add(criarCaixaDoPeito(doTraje('Ombro')?.material), criarLanternas(), criarVedacaoDoVisor());
+  // As peças feitas aqui foram medidas na malha de um arquivo antigo; a cada compressão, a escala da malha muda, e elas iriam parar em cima do capacete
+  const pecas = new THREE.Group(); pecas.position.set(0.0004, 0.0083, 0.0569); pecas.scale.setScalar(0.9595);
+  modelo.add(pecas.add(criarCaixaDoPeito(doTraje('Ombro')?.material), criarLanternas(), criarVedacaoDoVisor()));
   modelo.position.sub(medida.getCenter(new THREE.Vector3()));
   modelo.updateMatrixWorld(true);
   const escala = new THREE.Group();
   escala.add(modelo); escala.scale.setScalar(ASTRONAUTA.altura / medida.getSize(new THREE.Vector3()).y);
   grupo.add(escala); grupo.visible = false;
-  modelo.traverse((no) => {
-    if (!no.isMesh) return;
-    if (!telaPequena() && !no.material.userData.cor) no.geometry = arredondar(no.geometry); // as peças feitas aqui já nascem lisas
+  const malhas = []; modelo.traverse((no) => { if (no.isMesh) malhas.push(no); });
+  for (const no of malhas) if (!telaPequena() && !no.material.userData.cor) { await folego(); no.geometry = await arredondar(no.geometry, folego); } // as peças feitas aqui já nascem lisas
+  malhas.forEach((no) => {
     no.raycast = () => {}; no.frustumCulled = false;
     no.material.userData.metro = no.getWorldScale(new THREE.Vector3()).x / escala.scale.x; // quanto vale, em metros do traje, uma unidade da malha
     segurarBrilho(no.material);
     if (no.material.map) no.material.map.anisotropy = 8;
     no.material.envMapIntensity = no.material.name === 'Visor' ? 2.2 : 0.35;
   });
-  let reflexo = null;
+  let reflexo = null, noVidro = 0; // noVidro: quanto o reflexo gira, fora o que ele mesmo vira
+  const visor = []; modelo.traverse((no) => { if (no.isMesh && no.material.name === 'Visor') visor.push(no); });
+  const formas = []; modelo.traverse((no) => { if (no.morphTargetInfluences) formas.push(no.morphTargetInfluences); }); // as de tools/viagem: [braço baixo, sentado, aceno]
+  const apoio = SENTADO.apoio.clone().sub(medida.getCenter(new THREE.Vector3())).multiplyScalar(escala.scale.x);
   return {
     grupo,
     // O traje recebe a luz do mesmo estúdio que a nave, como numa foto: branca e dura de um lado, o azul da Terra por
@@ -62,10 +73,20 @@ export async function carregarAstronauta() {
     },
     // Uma segunda cópia dele, para a cadeira da cabine
     pilotar: () => criarPiloto(modelo, medida, atrasDele),
-    // Flutua devagar perto da escotilha, com a carga na palma da mão
-    atualizar(centro, t, visivel) {
+    // Flutua devagar perto da escotilha, com a carga na palma da mão. sentado: { soleira, olha, aceno }: no fim, na porta, virado para a câmera, com a outra mão de um lado (-1) ao outro (1)
+    atualizar(centro, t, visivel, sentado = null) {
       grupo.visible = visivel;
       if (!visivel) return;
+      formas.forEach((f) => { f[1] = sentado ? 1 : 0; f[2] = sentado ? sentado.aceno : 0; });
+      grupo.scale.setScalar(sentado ? SENTADO.altura / ASTRONAUTA.altura : 1);
+      if (sentado) {
+        const { soleira, olha, aceno } = sentado, para = olha.clone().sub(soleira);
+        grupo.rotation.set(SENTADO.inclina + Math.sin(t * 0.9) * 0.006, Math.atan2(para.x, para.z), aceno * 0.025, 'YXZ');
+        visor.forEach(({ material }) => material.envMapRotation.set(0, noVidro + grupo.rotation.y, 0)); // a Terra continua no vidro, para onde quer que ele olhe
+        grupo.position.copy(soleira).sub(apoio.clone().multiply(grupo.scale).applyQuaternion(grupo.quaternion));
+        grupo.updateMatrixWorld(true);
+        return;
+      }
       const { f, r } = referencial(centro), [a, b, c] = ASTRONAUTA.lugar, [ff, fr] = ASTRONAUTA.frente;
       grupo.position.copy(centro).addScaledVector(f, a).addScaledVector(r, b).add(new THREE.Vector3(0, c + Math.sin(t * 0.5) * 0.012, 0));
       const frente = f.clone().multiplyScalar(ff).addScaledVector(r, fr).normalize();
@@ -75,8 +96,6 @@ export async function carregarAstronauta() {
     },
     // O visor espelha a cena de verdade: a Terra, o Sol e a nave, fotografados uma vez do lugar dele
     refletir(renderer, cena, terra) {
-      const visor = [];
-      modelo.traverse((no) => { if (no.isMesh && no.material.name === 'Visor') visor.push(no); });
       if (!visor.length) return;
       const alvo = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType }), olho = new THREE.CubeCamera(0.02, 600, alvo);
       grupo.getWorldPosition(olho.position); olho.position.y += ASTRONAUTA.altura * 0.36;
@@ -95,7 +114,7 @@ export async function carregarAstronauta() {
       gerador.dispose(); alvo.dispose();
       // Licença de cinema: no reflexo, a Terra vem para a frente dele, um pouco de lado; onde ela está de verdade, o visor ficaria preto
       const azimute = (v) => Math.atan2(v.x, v.z), daTerra = terra.clone().sub(grupo.position), [ff, fr] = ASTRONAUTA.frente;
-      const vira = azimute(f.clone().multiplyScalar(ff).addScaledVector(r, fr)) + REFLEXO_DA_TERRA - azimute(daTerra);
+      noVidro = REFLEXO_DA_TERRA - azimute(daTerra); const vira = azimute(f.clone().multiplyScalar(ff).addScaledVector(r, fr)) + noVidro;
       visor.forEach(({ material }) => {
         material.envMap = pronto.texture; material.envMapIntensity = 2.3; material.roughness = 0.03; material.envMapRotation.set(0, vira, 0);
         material.needsUpdate = true;
@@ -134,7 +153,8 @@ const BOCAL = -0.495, JATO = {
     #include <logdepthbuf_fragment>
       float x = vOnde.x * vOnde.x, v = vOnde.y;
       vec3 cor = vec3(0.26, 0.50, 1.0) * 1.5 * exp(-x * 4.5) * (1.0 - x) * exp(-v * 3.4) * (1.0 - v) + vec3(1.0, 1.12, 1.30) * 2.6 * exp(-x * 26.0) * exp(-v * 8.0);
-      gl_FragColor = vec4(cor * smoothstep(0.10, 0.75, vDeLado) * smoothstep(0.0, 0.03, v), 1.0); // vista pela ponta, quem aparece é o clarão do bocal
+      cor *= smoothstep(0.10, 0.75, vDeLado) * smoothstep(0.0, 0.03, v); // vista pela ponta, quem aparece é o clarão do bocal
+      float forte = clamp(max(cor.r, max(cor.g, cor.b)) * 1.4, 0.0, 1.0); gl_FragColor = vec4(cor / max(forte, 0.001), forte); // o alfa diz ao mundo (../mundos) o que o jato cobre: sem ele, contra um céu claro, saía preto
     }`
 };
 function criarJato() {
@@ -198,7 +218,7 @@ export function criarCarga() {
   return {
     grupo,
     // base: o corpo com que ela anda. A cauda é o caminho dela em volta dele; no espaço, seria o da órbita. forca: 0 = apagada;
-    // fria: 1 = a falsa, desmascarada; porCima: nada a tapa, para o clarão no Sol não sair cortado pela beira dele
+    // fria: 1 = a falsa, desmascarada; porCima: a que chega a Júpiter, no céu claro dele: nada a tapa, para o clarão não sair cortado pela beira
     atualizar(lugar, { t, base, tamanho, valor, pulso, camera, forca = 1, fria = 0, porCima = false } = {}) {
       grupo.visible = Boolean(lugar);
       if (!lugar) { solta = false; return; }
@@ -211,17 +231,19 @@ export function criarCarga() {
       for (let k = 1; k <= passos; k++) rastro.unshift(rastro.pop().copy(anterior).lerp(aqui, k / passos));
       if (!passos) rastro[0].copy(aqui);
       else antes = passos < CAUDA ? Math.min(t, antes + passos / POR_SEGUNDO) : t; // o resto fica para o próximo quadro
-      const cor = new THREE.Color(lerp(0.90, 1, valor), lerp(0.86, 0.62, valor), lerp(0.80, 0.18, valor)).lerp(FRIA, fria), vivo = (1 + pulso * 1.4) * forca * tremula(t);
+      const cor = porCima ? new THREE.Color(1, 0.46, 0.05) : new THREE.Color(lerp(0.90, 1, valor), lerp(0.86, 0.62, valor), lerp(0.80, 0.18, valor)).lerp(FRIA, fria); // contra um céu claro, o ouro precisa ser mais fundo para não sair branco
+      const vivo = (1 + pulso * 1.4) * tremula(t); // ela se apaga pelo alfa, que tapa o céu claro: só a cor escurecendo, ficaria uma mancha preta
       cauda.atualizar(rastro, olho.copy(camera.position).sub(base), (0.34 * tamanho) / lugar.distanceTo(camera.position));
       const andou = smoothstep(aqui.distanceTo(rastro[CAUDA - 1]), tamanho, tamanho * 4); // quase parada, a fita dobra sobre si e vira um risco
-      cauda.cor.copy(cor).multiplyScalar(lerp(0.7, 1.7, valor) * forca * andou);
+      cauda.cor.copy(cor).multiplyScalar(lerp(0.7, 1.7, valor)); cauda.forca.value = forca * andou;
       cauda.malha.visible = !semAnimacao(); // de uma foto para a outra o tempo salta, e a fita ligaria os dois lugares
-      [halo, nucleo, risco].forEach((s) => { s.position.copy(aqui); s.material.depthTest = !porCima; });
+      [halo, nucleo, risco, cauda.malha].forEach((s) => { s.material.blending = valor > 0.5 ? THREE.CustomBlending : THREE.AdditiveBlending; });
+      [halo, nucleo, risco].forEach((s) => { s.position.copy(aqui); s.material.depthTest = !porCima; s.material.opacity = forca; });
       risco.material.color.copy(cor).multiplyScalar(lerp(0.34, 0.6, valor) * vivo); risco.scale.set(tamanho * (6.5 + pulso * 4), tamanho * 0.13, 1);
-      halo.material.color.copy(cor).multiplyScalar(lerp(0.55, 1.3, valor) * vivo);
-      halo.scale.setScalar(tamanho * (2.6 + pulso * 3));
+      halo.material.color.copy(cor).multiplyScalar((porCima ? 0.85 : lerp(0.55, 1.3, valor)) * vivo);
+      halo.scale.setScalar(tamanho * (2.6 + pulso * 3) * (porCima ? 1.6 : 1));
       nucleo.material.color.setRGB(lerp(2.2, 2.4, valor), lerp(2.15, 2.0, valor), lerp(2.05, 1.3, valor)).lerp(MIOLO_FRIO, fria).multiplyScalar(lerp(0.7, 1.3, valor) * vivo);
-      nucleo.scale.setScalar(tamanho * 0.8 * (1 + pulso * 1.4));
+      nucleo.scale.setScalar(tamanho * (porCima ? 0.5 : 0.8) * (1 + pulso * 1.4));
     },
     descartar() { grupo.removeFromParent(); [halo, nucleo, risco].forEach((s) => s.material.dispose()); cauda.descartar(); }
   };
@@ -251,10 +273,11 @@ function criarEngaste() {
   return mergeGeometries([new THREE.LatheGeometry(perfil.reverse(), 72), ...emVolta(3, garra), ...emVolta(6, parafuso)]);
 }
 
-// A luz pousada no painel da nave: um berço pequeno, no alto da viseira do painel, com ela flutuando em cima
+// As três luzes pousadas no painel da nave, cada uma num berço, no alto da viseira do painel: a maior no meio, a menor e a falsa dos lados
+const PROPORCAO = [1, 0.64, 0.64]; // o tamanho de cada uma, e o do berço dela
 export function criarLuzDoPainel() {
   const grupo = new THREE.Group(), luz = () => [brilho(0xffffff, 1), brilho(0xffffff, 1), brilho(0xffffff, 1)]; // cada uma, um halo, um miolo e o risco na lente
-  const nossa = luz(), dinheiro = luz(), falsa = luz(), chao = brilho(0xffffff, 1);
+  const cargas = LUGARES.map(luz), dinheiro = luz(), chao = brilho(0xffffff, 1);
   const BRANCA = new THREE.Color(0.90, 0.88, 0.84), MIOLO = new THREE.Color(2.2, 2.15, 2.05); // a venda a receber: branca de verdade, para a virada em ouro se ver
   const OURO = new THREE.Color(1, 0.60, 0.16), MIOLO_DE_OURO = new THREE.Color(3, 2.2, 1.0); // o dinheiro
   const RUBRA = new THREE.Color(1.5, 0.07, 0.03), MIOLO_RUBRO = new THREE.Color(3, 0.75, 0.5); // a venda atrasada
@@ -262,19 +285,26 @@ export function criarLuzDoPainel() {
   const SAIDA = new THREE.Vector3(-1.7, 1.7, -1.9); // por onde o dinheiro deixa a janela
   const CURVA_DO_FUNDO = new THREE.Vector3(-0.35, 0.55, -3.4); // por onde ele faz a curva, lá fora
   // O berço: o engaste, escuro, o aro em cima dele e, no fundo, a lente, que acende com a luz
-  const espelho = metalPolido(), metal = new THREE.MeshMatcapMaterial({ matcap: espelho, color: 0x33353a }), aro = new THREE.MeshMatcapMaterial({ matcap: espelho }), lente = new THREE.MeshBasicMaterial();
-  const pe = new THREE.Mesh(criarEngaste(), metal), anel = new THREE.Mesh(new THREE.TorusGeometry(RAIO_DO_ARO, 0.0032, 16, 72), aro), fundo = new THREE.Mesh(new THREE.CircleGeometry(0.026, 40), lente);
-  pe.position.copy(BERCO).add(new THREE.Vector3(0, -0.080, 0));
-  anel.position.copy(pe.position).add(new THREE.Vector3(0, ALTO_DO_ARO, 0)); fundo.position.copy(pe.position).add(new THREE.Vector3(0, 0.0032, 0)); anel.rotation.x = Math.PI / 2; fundo.rotation.x = -Math.PI / 2;
+  const espelho = metalPolido(), metal = new THREE.MeshMatcapMaterial({ matcap: espelho, color: 0x33353a });
+  const engaste = criarEngaste(), argola = new THREE.TorusGeometry(RAIO_DO_ARO, 0.0032, 16, 72), disco = new THREE.CircleGeometry(0.026, 40);
+  const bercos = LUGARES.map((onde, n) => {
+    const berco = new THREE.Group(), aro = new THREE.MeshMatcapMaterial({ matcap: espelho }), lente = new THREE.MeshBasicMaterial();
+    const anel = new THREE.Mesh(argola, aro), fundo = new THREE.Mesh(disco, lente);
+    anel.position.y = ALTO_DO_ARO; fundo.position.y = 0.0032; anel.rotation.x = Math.PI / 2; fundo.rotation.x = -Math.PI / 2;
+    berco.add(new THREE.Mesh(engaste, metal), anel, fundo); berco.scale.setScalar(PROPORCAO[n]);
+    berco.position.copy(onde).add(new THREE.Vector3(0, -0.080 * lerp(1, PROPORCAO[n], 0.6), 0));
+    grupo.add(berco);
+    return { aro, lente };
+  });
   chao.position.copy(BERCO).add(new THREE.Vector3(0, -0.055, 0.03)); chao.scale.set(0.52, 0.13, 1);
-  const luzes = [...nossa, ...dinheiro, ...falsa, chao];
+  const luzes = [...cargas.flat(), ...dinheiro, chao];
   luzes.forEach((x) => { x.renderOrder = 4; });
-  grupo.add(pe, anel, fundo, ...luzes);
-  // ouro: 0 = branca, 1 = dourada; vermelha: 1 = atrasada; tamanho: o do halo
-  function mostrar([halo, miolo, risco], onde, { ouro = 0, vermelha = 0, fria = 0, forca, tamanho }) {
-    halo.visible = miolo.visible = risco.visible = Boolean(onde) && forca > 0;
+  grupo.add(...luzes);
+  // ouro: 0 = branca, 1 = dourada; vermelha: 1 = atrasada; fria: 1 = a falsa, desmascarada; acesa: de 0 a 1, pelo alfa, como em criarCarga; tamanho: o do halo
+  function mostrar([halo, miolo, risco], onde, { ouro = 0, vermelha = 0, fria = 0, forca = 1, acesa, tamanho }) {
+    halo.visible = miolo.visible = risco.visible = Boolean(onde) && acesa > 0;
     if (!halo.visible) return;
-    [halo, miolo, risco].forEach((s) => s.position.copy(onde));
+    [halo, miolo, risco].forEach((s) => { s.position.copy(onde); s.material.opacity = acesa; });
     halo.material.color.copy(BRANCA).lerp(OURO, ouro).lerp(FRIA, fria).lerp(RUBRA, vermelha).multiplyScalar(lerp(0.62, 1.5, Math.max(ouro, fria, vermelha)) * forca);
     halo.scale.setScalar(tamanho);
     risco.material.color.copy(halo.material.color).multiplyScalar(0.42); risco.scale.set(tamanho * 2.6, tamanho * 0.045, 1);
@@ -283,32 +313,35 @@ export function criarLuzDoPainel() {
   }
   return {
     grupo,
-    // chega: 0 = ainda atrás do piloto, 1 = pousada; vendida: 1 = é do fundo, e o aro fica dourado
-    // parte: o dinheiro que sai de Júpiter, na direção doFundo, e passa por cima da nave; vermelha: 1 = atrasada; vira: 1 = virou dinheiro; vai: e se apaga
-    // imita: o brilho da luz falsa, ao lado, do lado de fora; fria: quanto ela já perdeu a cor da nossa; colada: a câmera está a um palmo, e o clarão encolhe para não tomar o quadro
-    atualizar({ t, chega, pulso, vendida, parte, doFundo, vermelha, vira, vai, imita, fria, colada }) {
-      const u = smootherstep(chega, 0, 1), vivo = (1 + pulso * 2.2) * tremula(t) * (1 + vermelha * (0.7 * batidaDoAlerta(t) - 0.35));
-      // Vem de trás e da direita, num arco, e fica boiando em cima do berço
-      const altura = lerp(-0.10, 0, u) + Math.sin(Math.PI * u) * 0.10 + Math.sin(t * 1.3) * 0.003;
-      const lugar = new THREE.Vector3(lerp(0.34, 0, u), altura, lerp(1.6, 0, u)).add(BERCO);
-      const tamanho = (0.34 + pulso * 0.34) * (colada ? 0.55 : 1) * lerp(1, 1.5, vira);
-      mostrar(nossa, u > 0 && vai < 1 ? lugar : null, { ouro: vira, vermelha, forca: vivo * lerp(1, 0.55, vira) * (1 - vai), tamanho });
-      // Pousada, o clarão passa por cima de tudo, como numa lente: cortado pelo pé do berço, ele parecia de vidro
-      [...nossa, chao].forEach((x) => { x.material.depthTest = u < 1; });
-      chao.material.color.copy(BRANCA).lerp(OURO, vira).lerp(RUBRA, vermelha).multiplyScalar(0.30 * u * vivo * (1 - vai));
+    // chega: 0 = ainda atrás do piloto, 1 = pousadas; vendida: 1 = são do fundo, e o aro fica dourado
+    // parte: o dinheiro que sai de Júpiter, na direção doFundo, e passa por cima da nave
+    // cargas: a maior, a menor e a falsa, cada qual com vermelha (atrasada), calma (o vermelho para de bater), vira (virou dinheiro), vai (e se apaga), fria (perdeu a cor das nossas), acesa e pulso
+    // colada: a câmera está a um palmo, e o clarão encolhe para não tomar o quadro
+    atualizar({ t, chega, vendida, parte, doFundo, cargas: estados, colada }) {
+      estados.forEach(({ vermelha = 0, calma = 0, vira = 0, vai = 0, fria = 0, acesa = 1, pulso = 0 }, n) => {
+        const u = smootherstep(chega - n * 0.12, 0, 1), viva = (1 + pulso * 2.2) * tremula(t + n * 1.7) * (1 + vermelha * (1 - calma) * (0.7 * batidaDoAlerta(t) - 0.35)), fica = acesa * (1 - vai);
+        // Vêm de trás e da direita, em arco, uma atrás da outra, e ficam boiando em cima dos berços
+        const altura = lerp(-0.10, 0, u) + Math.sin(Math.PI * u) * 0.10 + Math.sin(t * 1.3 + n * 2.1) * 0.003;
+        const lugar = new THREE.Vector3(lerp(0.34, 0, u), altura, lerp(1.6, 0, u)).add(LUGARES[n]);
+        const tamanho = (0.34 + pulso * 0.34) * PROPORCAO[n] * (colada ? 0.55 : 1) * lerp(1, 1.5, vira);
+        mostrar(cargas[n], u > 0 ? lugar : null, { ouro: vira, vermelha, fria, forca: viva * lerp(1, 0.55, vira), acesa: fica, tamanho });
+        // Pousada, o clarão passa por cima de tudo, como numa lente: cortado pelo pé do berço, ele parecia de vidro
+        cargas[n].forEach((x) => { x.material.depthTest = u < 1; });
+        const { aro, lente } = bercos[n], brilha = u * viva * fica;
+        aro.color.copy(ACO).lerp(DOURADO, n < 2 ? vendida : 0).multiplyScalar(lerp(0.5, 1, u) * (1 + pulso) * (colada ? 0.4 : 1)); // e o aro pega a luz que está em cima dele
+        lente.color.copy(BRANCA).lerp(OURO, Math.max(vira, vendida * 0.6)).lerp(FRIA, fria).lerp(RUBRA, vermelha).multiplyScalar(0.03 + (colada ? 0.05 : 0.30) * brilha);
+        if (n) return;
+        chao.material.depthTest = u < 1;
+        chao.material.color.copy(BRANCA).lerp(OURO, vira).lerp(RUBRA, vermelha).multiplyScalar(0.30 * brilha);
+      });
       if (parte > 0 && parte < 1) { // o do fundo: cresce lá fora, em curva, e some atrás da moldura da janela
         const e = parte ** 1.5, caminho = curvaEntre(doFundo.clone().multiplyScalar(7), CURVA_DO_FUNDO, SAIDA, e);
-        mostrar(dinheiro, caminho, { ouro: 1, forca: smoothstep(parte, 0, 0.15), tamanho: lerp(0.75, 1.15, e) });
+        mostrar(dinheiro, caminho, { ouro: 1, acesa: smoothstep(parte, 0, 0.15), tamanho: lerp(0.75, 1.15, e) });
       } else mostrar(dinheiro, null, {});
-      const aFalsa = imita > 0 ? LUZ_FALSA.clone().setY(LUZ_FALSA.y + Math.sin(t * 1.1) * 0.006) : null; // boia, como a nossa
-      mostrar(falsa, aFalsa, { forca: imita, fria, tamanho: 0.40 + 0.22 * fria });
-      aro.color.copy(ACO).lerp(DOURADO, vendida).multiplyScalar(lerp(0.5, 1, u) * (1 + pulso) * (colada ? 0.4 : 1)); // e o aro pega a luz que está em cima dele
-      lente.color.copy(BRANCA).lerp(OURO, Math.max(vira, vendida * 0.6)).lerp(RUBRA, vermelha).multiplyScalar(0.03 + (colada ? 0.05 : 0.30) * u * vivo * (1 - vai));
     },
     descartar() {
       luzes.forEach((x) => x.material.dispose());
-      [pe, anel, fundo].forEach((x) => x.geometry.dispose());
-      [metal, aro, lente, espelho].forEach((x) => x.dispose());
+      [engaste, argola, disco, metal, espelho, ...bercos.flatMap(({ aro, lente }) => [aro, lente])].forEach((x) => x.dispose());
     }
   };
 }
@@ -316,30 +349,32 @@ export function criarLuzDoPainel() {
 const PONTO_DE_LUZ = {
   vertexShader: `#include <common>
     #include <logdepthbuf_pars_vertex>
-    attribute float aTam; attribute vec3 aCor; uniform float uAltura, uMenor, uMaior; varying vec3 vCor;
+    attribute float aTam; attribute vec3 aCor; uniform float uAltura, uMenor, uMaior, uClaro; varying vec3 vCor;
     void main(){ vCor = aCor; vec4 v = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * v;
-      gl_PointSize = aTam > 0.0 ? clamp(aTam * uAltura * projectionMatrix[1][1] / max(-v.z, 0.01), uMenor, uMaior) : 0.0;
+      gl_PointSize = aTam > 0.0 ? clamp(aTam * (1.0 + 1.4 * uClaro) * uAltura * projectionMatrix[1][1] / max(-v.z, 0.01), uMenor * (1.0 + 3.0 * uClaro), uMaior) : 0.0;
     #include <logdepthbuf_vertex>
     }`,
   fragmentShader: `#include <common>
     #include <logdepthbuf_pars_fragment>
-    uniform sampler2D tPonto; varying vec3 vCor; void main(){
+    uniform sampler2D tPonto; uniform float uClaro; uniform vec3 uEmVolta; varying vec3 vCor; void main(){
     #include <logdepthbuf_fragment>
-    gl_FragColor = vec4(vCor, texture2D(tPonto, gl_PointCoord).a); }`
+      vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q), some = 1.0 - smoothstep(0.64, 1.0, d), aura = 0.42 * exp(-d * 4.0) * some;
+      float acesa = max(exp(-d * 26.0), 0.7 * exp(-abs(q.y) * 30.0 - q.x * q.x * 4.0) * some); // o miolo e o risco na lente, como as três da nave
+      gl_FragColor = mix(vec4(vCor * texture2D(tPonto, gl_PointCoord).a, 0.0), vec4(mix(uEmVolta * aura, vec3(1.8), acesa), max(acesa, aura)), uClaro); } // no escuro, ela soma; num céu claro, só se vê branca com uma sombra em volta`
 };
 function pontosDeLuz(quantos, menor, maior) {
   const g = new THREE.BufferGeometry();
   [['position', 3], ['aCor', 3], ['aTam', 1]].forEach(([nome, n]) => g.setAttribute(nome, new THREE.BufferAttribute(new Float32Array(quantos * n), n)));
   // uAltura: meia altura da tela, em pontos; uMenor e uMaior: os limites do tamanho de cada luz, também em pontos
-  const uniforms = { tPonto: { value: redondo() }, uAltura: { value: 900 }, uMenor: { value: menor }, uMaior: { value: maior } };
-  const m = new THREE.ShaderMaterial({ ...PONTO_DE_LUZ, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms });
+  const uniforms = { tPonto: { value: redondo() }, uClaro: { value: 0 }, uEmVolta: { value: new THREE.Color() }, uAltura: { value: 900 }, uMenor: { value: menor }, uMaior: { value: maior } };
+  const m = new THREE.ShaderMaterial({ ...PONTO_DE_LUZ, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms });
   const malha = new THREE.Points(g, m);
   malha.frustumCulled = false; malha.raycast = () => {}; malha.visible = false;
   return malha;
 }
 
 // A carteira: as outras vendas, cada uma uma luz em volta do planeta. Todas em dia: a que atrasa é a nossa, na cabine
-const LUZES = 90;
+const LUZES = 64;
 export function criarCarteira() {
   const malha = pontosDeLuz(LUZES, 2, 90), { position, aCor, aTam } = malha.geometry.attributes;
   // Quatro números ao acaso por luz, sempre os mesmos: onde começa, a que distância, altura e velocidade, e o brilho
@@ -348,9 +383,11 @@ export function criarCarteira() {
   const p = new THREE.Vector3(), cor = new THREE.Color();
   return {
     malha,
-    atualizar(visivel, { t, centro, raio, altura }) {
+    // claro: quanto o céu do mundo cobre o preto; sombra: a cor escura dele
+    atualizar(visivel, { t, centro, raio, altura, claro = 0, sombra }) {
       malha.visible = visivel;
       if (!visivel) return;
+      malha.material.uniforms.uClaro.value = claro; if (sombra) malha.material.uniforms.uEmVolta.value.set(sombra);
       malha.material.uniforms.uAltura.value = altura / 2;
       for (let n = 0; n < LUZES; n++) {
         const [a, b, c, d] = sorte.slice(n * 4, n * 4 + 4), r = raio * (1.5 + b * 2.3), giro = a * 6.283 + t * (0.05 + 0.05 * c);

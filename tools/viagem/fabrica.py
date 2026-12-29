@@ -1,8 +1,8 @@
 """A fábrica do filme, de noite, pintada em camadas de luz. De perto, do pátio: uma imagem com tudo apagado e o luar, três só com
 as luzes dela (o meio, os vizinhos, o resto) e duas com a luz dourada que chega, no alto e perto do telhado. De longe, para a
 abertura: o luar e a luz branca que sai dela, no telhado e já no alto. No fim, do mesmo lugar: o luar, as janelas acesas e o
-amanhecer. E dois quadros de objetos: a visita do Comercial (um capacete e os documentos) e a doca do comprador (o celular e o
-comprovante). O site soma as camadas no tempo certo (fabrica.js). É uma fábrica inventada, e ninguém aparece nela.
+amanhecer. E os quadros de objetos: a visita do Comercial (um capacete e os documentos), a assinatura do contrato num tablet, as três notas,
+a doca do comprador (o celular e o comprovante) e a mesa das provas (o tablet, a nota, o comprovante e o celular). E o caminhão parado na estrada. O site soma as camadas no tempo certo (fabrica.js). É uma fábrica inventada, e ninguém aparece nela.
 Uso: PAPEIS=<pasta de papeis.py> blender -b -P fabrica.py -- <pasta de saída> [largura] [amostras] [só estas camadas]"""
 import bpy, math, os, random, sys
 from bpy_extras.object_utils import world_to_camera_view
@@ -38,7 +38,7 @@ malha('chao', [(-400, -200, 0), (400, -200, 0), (400, 500, 0), (-400, 500, 0)], 
 for k in range(9): caixa(f'faixa{k}', (-30 + k * 7.5, -16, .006), (.16, 11, .012), BRANCO)
 
 # luzes, por grupo: 1 o galpão do meio, 2 os vizinhos, 3 o resto do pátio
-QUENTE = (1, .60, .27); VIDROS = {}; LAMPADAS = {n: [] for n in range(1, 14)}
+QUENTE = (1, .60, .27); VIDROS = {}; LAMPADAS = {n: [] for n in range(1, 17)}
 class No:  # contas com nós: a * 2 + b monta a árvore do material
     def __init__(self, nt, sai): self.nt, self.sai = nt, sai
     def conta(self, op, *q):
@@ -130,7 +130,42 @@ AZUL, PNEU, ARO, PARABRISA, FAROL = mat('azul', (.035, .07, .13), .28, .3), mat(
 PARABRISA.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0  # fosco: a lua, batendo nele, acendia o vidro como se fosse uma tela
 BAU = chapa('bau', (.42, .43, .43), 5.2)
 def arredondar(o, raio, partes=3): m = o.modifiers.new('b', 'BEVEL'); m.width = raio; m.segments = partes; m.limit_method = 'ANGLE'; o.data.shade_smooth(); w = o.modifiers.new('n', 'WEIGHTED_NORMAL'); return o
-def caminhao(x, y, a):
+def suja(nome, cor, rug, metal=.2):  # chapa pintada de quem anda na estrada: a poeira escorre com a chuva, e o brilho falha onde ela ficou
+    m = mat(nome, cor, rug, metal); nt = m.node_tree; b = nt.nodes['Principled BSDF']; g = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (7, 7, .55); nt.links.new(g.outputs['Object'], mp.inputs[0])
+    n = nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1.6; n.inputs['Detail'].default_value = 8; n.inputs['Roughness'].default_value = .68; nt.links.new(mp.outputs[0], n.inputs[0]); r = nt.nodes.new('ShaderNodeValToRGB')
+    r.color_ramp.elements[0].position, r.color_ramp.elements[1].position = .34, .62; r.color_ramp.elements[0].color, r.color_ramp.elements[1].color = (*(c * .42 for c in cor), 1), (*cor, 1); nt.links.new(n.outputs[0], r.inputs[0]); nt.links.new(r.outputs[0], b.inputs['Base Color'])
+    q = nt.nodes.new('ShaderNodeMapRange'); q.inputs['From Min'].default_value, q.inputs['From Max'].default_value, q.inputs['To Min'].default_value, q.inputs['To Max'].default_value = .35, .65, rug + .32, rug - .10; nt.links.new(n.outputs[0], q.inputs[0]); nt.links.new(q.outputs[0], b.inputs['Roughness']); return m
+PORTA, ACO, BORRACHA = suja('porta', (.46, .47, .47), .36), suja('aco', (.20, .20, .21), .40, .7), mat('borracha', (.012, .012, .013), .75)
+REFLETE = [mat('reflete_vermelho', (.42, .012, .010), .22), mat('reflete_branco', (.62, .62, .60), .22)]; PISCA = mat('pisca', (.35, .12, .02), .3, 0, (1, .34, .04), 0); POSICAO = mat('posicao', (.30, .008, .006), .18, 0, (1, .03, .015), 0); PLACA = mat('placa', (.42, .42, .40), .45)
+FUNDO_DO_BAU = 4.70  # a traseira do baú, a partir do meio do caminhão
+def traseira(por):
+    """O que se vê de um baú por trás: o quadro, as duas folhas, os varões com as travas, as dobradiças, as faixas refletivas, as lanternas, o para-choque zebrado e os para-barros. É a parte de um caminhão que é mesmo uma caixa."""
+    F = FUNDO_DO_BAU
+    for z, a in ((3.83, .15), (1.22, .18)): arredondar(por(caixa('travessa', (0, F + .04, z), (2.52, .12, a), ACO)), .012, 2)
+    for lado in (-1, 1):
+        arredondar(por(caixa('coluna', (lado * 1.205, F + .04, 2.52), (.11, .11, 2.50), ACO)), .012, 2); arredondar(por(caixa('folha_da_porta', (lado * .574, F + .015, 2.525), (1.132, .07, 2.44), PORTA)), .016, 2)
+        por(caixa('borracha', (lado * .012, F + .052, 2.525), (.020, .012, 2.42), BORRACHA))
+        for x in (.155, .78):
+            por(cilindro('varao', (lado * x, F + .105, 1.20), .0165, 2.68, ARO, n=12))
+            for z in (1.52, 2.18, 2.86, 3.54): arredondar(por(caixa('mancal', (lado * x, F + .085, z), (.085, .075, .062), ACO)), .010, 2)
+            for z in (1.235, 3.815): arredondar(por(caixa('trava', (lado * x, F + .115, z), (.115, .055, .080), ARO)), .012, 2)
+            arredondar(por(caixa('punho', (lado * (x + (.17 if x < .5 else -.17)), F + .128, 1.98), (.36, .022, .042), ARO)), .010, 2); por(caixa('engate', (lado * (x + (.30 if x < .5 else -.30)), F + .10, 1.98), (.06, .07, .12), ACO))
+        for z in (1.62, 2.24, 2.86, 3.48): arredondar(por(caixa('dobradica', (lado * 1.10, F + .075, z), (.24, .032, .075), ARO)), .008, 2)
+        for k in range(8): por(caixa('faixa_da_coluna', (lado * 1.205, F + .098, 1.46 + k * .30), (.052, .004, .27), REFLETE[k % 2]))
+        for k in range(12): por(caixa('faixa_do_lado', (lado * 1.284, -2.42 + k * .62, 1.30), (.004, .30, .052), REFLETE[k % 2]))
+        # a lanterna: posição, pisca e ré, numa caixa só
+        arredondar(por(caixa('lanterna', (lado * .93, F + .02, .955), (.54, .10, .19), BORRACHA)), .018, 2)
+        for x, l, m in ((1.095, .17, POSICAO), (.915, .16, PISCA), (.755, .12, REFLETE[1])): arredondar(por(caixa('lente', (lado * x, F + .075, .955), (l, .035, .135), m)), .012, 2)
+        por(caixa('do_alto', (lado * 1.06, F + .105, 3.83), (.13, .03, .060), POSICAO))
+        arredondar(por(caixa('para_barro', (lado * 1.01, 4.30, .52), (.56, .018, .66), BORRACHA)), .006, 1); por(caixa('suporte', (lado * .52, F - .10, .80), (.09, .11, .34), ACO))
+        for z in (.60, .90): por(caixa('protetor', (lado * 1.17, -.75, z), (.035, 3.9, .11), ACO))
+        for y in (-2.3, -.75, .8): por(caixa('do_protetor', (lado * 1.13, y, .82), (.05, .07, .60), ACO))
+    for k in range(7): por(caixa('faixa_de_baixo', (-.90 + k * .30, F + .098, 1.20), (.27, .004, .052), REFLETE[(k + 1) % 2]))
+    arredondar(por(caixa('para_choque_de_tras', (0, F - .02, .57), (2.36, .13, .17), ACO)), .014, 2); d, h = .17, .076
+    for k in range(13):  # as listras, inclinadas
+        a, b = -1.17 + k * .18, min(-1.17 + (k + 1) * .18, 1.17); por(malha('listra', [(a, F + .047, .57 - h), (b, F + .047, .57 - h), (min(b + .10, 1.17), F + .047, .57 + h), (min(a + .10, 1.17), F + .047, .57 + h)], [(3, 2, 1, 0)], REFLETE[k % 2]))
+    arredondar(por(caixa('placa', (0, F + .055, .90), (.42, .016, .14), PLACA)), .008, 2); por(caixa('sem_letras', (0, F + .064, .90), (.33, .004, .058), BORRACHA)); por(caixa('eixo', (0, 2.98, .52), (1.7, 1.3, .16), BORRACHA))
+def caminhao(x, y, a, por_tras=False):
     pai = bpy.data.objects.new('caminhao', None); pai.location = (x, y, 0); pai.rotation_euler[2] = a; casa.objects.link(pai); pecas = []
     def por(o): o.parent = pai; pecas.append(o); return o
     arredondar(por(caixa('bau', (0, 1.0, 2.52), (2.5, 7.4, 2.75), BAU)), .05); por(caixa('longarina', (0, -.6, .95), (.9, 10.6, .22), FERRO))
@@ -147,6 +182,7 @@ def caminhao(x, y, a):
             f = por(cilindro('calota', (0, 0, 0), .27, .32 + .28 * dupla, ARO, n=24)); f.rotation_euler = (0, math.pi / 2, 0); f.location = (lado * 1.06 - (.16 + .28 * dupla if lado > 0 else .16), dy, .52)
         por(caixa('paralama', (lado * 1.02, 2.98, 1.12), (.46, 2.5, .06), PNEU))
     por(caixa('grade', (0, -6.03, 1.22), (1.3, .05, .34), FERRO)); arredondar(por(caixa('parachoque', (0, -6.08, .66), (2.4, .22, .34), FERRO)), .05)
+    if por_tras: traseira(por)
 caminhao(-15.5, -10.5, .02); caminhao(17.5, -8.0, -.03)
 # os objetos que contam a visita e a entrega. Ninguém aparece: há um capacete, papéis e um celular, cada um no lugar em que alguém os deixou
 def vazio(nome, lugar, giro=(0, 0, 0)): o = bpy.data.objects.new(nome, None); o.location = lugar; o.rotation_euler = giro; casa.objects.link(o); return o
@@ -250,10 +286,34 @@ for dx, giro in ((-.31, .03), (.29, -.04)):
 caixa('estrado', (PX, PY, .07), (1.25, .60, .14), mat('madeira', (.20, .13, .07), .85))
 pacote(PX - DX - .115, PY - .058, TAMPO, .19, .115, .10, .0025); pacote(PX - DX + .255, PY + .145, TAMPO, .30, .235, -.08, .003)  # as duas em que eles se apoiam
 por_em(CENAS['visita'][-1], arredondar(caixa('caixinha', (0, 0, .11), (.34, .20, .22), PAPELAO), .003), caixa('fita', (0, 0, .11), (.050, .2016, .2212), FITA))
+# a assinatura: no lugar da prancheta da visita, um tablet; o contrato, a assinatura e o selo, quem os desenha na tela é fabrica.js
+def tablet(lugar, giro): return por_em(vazio('tablet', lugar, giro), arredondar(placa('tablet', .190, .262, .014, .0075, mat('tablet', (.020, .020, .022), .30, .6)), .0018), placa('vidro_t', .184, .256, .0120, .0004, mat('vidro_tablet', (.004, .004, .005), .10), .0005))
+CENAS['assina'] = [q for q in CENAS['visita'] if not q.name.startswith('prancheta')] + [tablet((VX + .185, VY - .040, ALTO + .122), (math.radians(66), 0, -.12))]
+# duas mesas vistas de cima, cada objeto na luz dele: as três notas que a fábrica emite; e, no fim, o que cada parada guardou
+NX, RX, TAMPA = 1200, 1240, .75
+for cx in (NX, RX):
+    for k in range(9): arredondar(caixa('t', (cx, -.80 + k * .20, TAMPA - .015), (3.2, .192, .03), MADEIRA), .003)
+def nota(n, lugar, giro): a = placa(f'nota{n}', .210, .297, .001, .0004, com_imagem(f'nota_{n}', f'nota_{n}'), .0011); b = placa('verso', .210, .297, .001, .0004, mat('papel', (.80, .78, .73), .8), .0004); b.rotation_euler[2] = .03; return por_em(vazio('nota', lugar, (0, 0, giro)), a, b)
+CENAS['notas'] = [nota(n, (NX + x, y, TAMPA), giro) for n, x, y, giro in ((4011, -.292, -.012, .055), (4012, 0, .020, -.012), (4013, .292, -.010, -.060))]
+CENAS['provas'] = [tablet((RX - .325, 0, TAMPA + .010), (0, 0, .05)), nota(4012, (RX - .078, .012, TAMPA), -.03), prancheta((RX + .180, -.004, TAMPA + .006), (0, 0, .035), 'comprovante'), celular((RX + .386, -.012, TAMPA + .010), (0, 0, -.06), {})]
+for grupo, cx, xs in ((14, NX, (-.292, 0, .292)), (15, RX, (-.325, -.078, .180, .386))):
+    for x in xs: lampada(grupo, (cx + x + .10, .30, TAMPA + .95), 34, .05, 'SPOT', (cx + x, -.01, TAMPA), .50, NEUTRA)
+    lampada(grupo, (cx - 1.1, -1.2, TAMPA + 1.3), 9, .5, 'SPOT', (cx, 0, TAMPA), 1.4, FRIA)
 CENAS['doca'] = [celular((PX - .135, PY - .190, TAMPO + .0775), (math.radians(74), 0, .06), {11: 'pagamento', 12: 'chamada'}), prancheta((PX + .205, PY - .050, TAMPO + .152), (math.radians(64), 0, -.14), 'comprovante')]
 for lugar, forca, raio, cor, mira in (((DX + 2.2, 3.0, 4.4), 200, .35, NEUTRA, (DX + .4, 3, 1.2)), ((DX + 1.5, -1.5, 2.6), 150, .10, NEUTRA, (PX, PY, TAMPO + .1)), ((DX - 2.0, -1.9, 2.3), 70, .12, FRIA, (PX, PY, TAMPO + .1)), ((DX - 1.1, -5.4, 2.3), 52, .45, NEUTRA, (PX, PY, TAMPO + .1))): lampada(10, lugar, forca, raio, 'SPOT', mira, 1.1, cor)
 lampada(10, (DX + .4, 2.7, 3.3), 105, .3, 'SPOT', (DX + .4, 5, 1.9), 1.6, NEUTRA)  # e uma na boca do baú
 lampada(11, (PX - .135, PY - .29, TAMPO + .12), 4, .02); lampada(12, (PX - .135, PY - .29, TAMPO + .12), .25, .03, cor=FRIA)  # o que a tela do celular clareia em volta: o dinheiro, quando sai dela, e a ligação
+# a fila que a greve parou, vista por quem chega atrás dela: de noite, no acostamento de uma estrada molhada, com o pisca-alerta ligado e o triângulo no chão
+EX = -1100
+for k, y in enumerate((-1.4, 16.4, 35, 55, 77, 101)):
+    a = math.pi + (.010, -.012, .014, 0, .01, -.01)[k]; x = EX + 4.6 + (0, .22, -.10, .18, 0, .1)[k]; caminhao(x, y, a, True)
+    for lado in (-1, 1): lampada(16, (x + lado * .92, y - FUNDO_DO_BAU - .30, .955), 120, .07, cor=(1, .34, .04))
+for k in range(3):  # o triângulo, de pé
+    a, b = (math.radians(90 + 120 * q) for q in (k, k + 1)); R, r = .30, .17; malha('triangulo', [(EX + 3.7 + math.cos(q) * p, -10.6, .19 + math.sin(q) * p) for q, p in ((a, R), (b, R), (b, r), (a, r))], [(0, 1, 2, 3)], mat('triangulo', (.55, .02, .012), .25, 0, (1, .04, .02), .10))
+malha('asfalto', [(EX - 5.2, -60, 0), (EX + 7.4, -60, 0), (EX + 7.4, 900, 0), (EX - 5.2, 900, 0)], [(0, 1, 2, 3)], CHAO); malha('beira', [(EX - 400, -60, -.04), (EX + 400, -60, -.04), (EX + 400, 900, -.04), (EX - 400, 900, -.04)], [(0, 1, 2, 3)], mat('beira', (.030, .036, .022), 1))
+for y in range(-24, 260, 9): caixa('tracejado', (EX - .9, y, .004), (.14, 4, .008), BRANCO)
+for x in (-4.7, 2.9): caixa('faixa_da_beira', (EX + x, 400, .004), (.13, 920, .008), BRANCO)
+for k in range(46): cilindro('mourao', (EX + (-7.6 if k % 2 else 9.6), -10 + k * 5, 0), .07, 1.25, FERRO, n=8)
 # postes e cerca do primeiro plano
 for x, y in ((-33, -20), (-7.5, -24), (27, -22), (46, -14)):
     cilindro('poste', (x, y, 0), .11, 9.4, FERRO, .07, 16); caixa('braco', (x, y + .9, 9.35), (.1, 1.9, .1), FERRO); caixa('cabeca', (x, y + 1.75, 9.28), (.34, .8, .14), mat('lente', (.02, .02, .02), .3)); lampada(3, (x, y + 1.75, 9.1), 1500, .12, 'SPOT', (x, y + 3.2, 0), 2.3)
@@ -271,6 +331,11 @@ copa = copa_de_folhas(9000, random.Random(5)); copa.hide_render = True
 for k in range(60):  # cada árvore, um monte de copas
     x, y, h = random.uniform(-190, 210), random.uniform(80, 130), random.uniform(7, 15)
     for j in range(8): t = bpy.data.objects.new('arv', copa.data); r = h * random.uniform(.24, .46); t.location = (x + random.uniform(-.45, .45) * h, y + random.uniform(-.3, .3) * h, h * random.uniform(.35, .85)); t.scale = (r, r, r * random.uniform(.7, 1)); t.rotation_euler = (random.random() * 6, random.random() * 6, 0); casa.objects.link(t)
+
+mata = random.Random(31)
+for k in range(64):  # e as da beira da estrada da greve, à parte: as da fábrica continuam onde estavam
+    lado = -1 if k % 2 else 1; x, y, h = EX + lado * mata.uniform(17, 60), mata.uniform(20, 330), mata.uniform(6, 13)
+    for j in range(7): t = bpy.data.objects.new('arv', copa.data); r = h * mata.uniform(.24, .46); t.location = (x + mata.uniform(-.45, .45) * h, y + mata.uniform(-.3, .3) * h, h * mata.uniform(.22, .85)); t.scale = (r, r, r * mata.uniform(.7, 1)); t.rotation_euler = (mata.random() * 6, mata.random() * 6, 0); casa.objects.link(t)
 
 # o que só a vista de longe mostra: o campo em volta, a estrada até o portão, uma linha de morros e a cidade pequena no horizonte
 SO_LONGE = []
@@ -294,18 +359,23 @@ cam = bpy.data.cameras.new('c'); cam.clip_end = 3000; o = bpy.data.objects.new('
 # de onde se olha: lente, câmera, mira, foco e abertura (sem foco: tudo nítido). De perto, da altura dos olhos de quem está no pátio
 VISTAS = {'perto': (29, (-31, -62, 1.62), (-1.0, 0, 12.2), 62, 1.1), 'longe': (74, (-215, -330, 13), (-49, 0, 27), None, None),
           'visita': (56, (VX - .16, VY - 2.02, 1.30), (VX + .03, VY, 1.105), 1.98, 2.0), 'folha': (112, (-215, -330, 13), (2, 6, 17), None, None),
-          'doca': (56, (PX - .17, PY - 1.56, 1.26), (PX + .015, PY, 1.180), 1.42, 6.3)}
+          'doca': (56, (PX - .17, PY - 1.56, 1.26), (PX + .015, PY, 1.180), 1.42, 6.3),
+          'assina': (72, (VX - .16, VY - 2.02, 1.30), (VX + .085, VY, 1.085), 1.98, 2.0), 'notas': (50, (NX, -.95, TAMPA + .98), (NX, .035, TAMPA), None, None),
+          'provas': (50, (RX + .012, -.99, TAMPA + 1.02), (RX + .012, .035, TAMPA), None, None), 'estrada': (40, (EX - 1.3, -21.5, 1.45), (EX + 1.05, 0, 2.05), None, None)}
 def olhar(vista):
     cam.lens, o.location, mira, foco, abre = VISTAS[vista]
     de_longe = vista in ('longe', 'folha')
     for q in SO_LONGE: q.hide_render = not de_longe or (vista == 'folha' and q.name.startswith('casa'))  # desta distância, as janelas da cidade viravam quadrados soltos
     bpy.data.objects['chao'].hide_render = de_longe
-    for qual, objetos in CENAS.items():
-        for q in objetos:
-            for parte in q.children: parte.hide_render = qual != vista
+    for q in [q for objetos in CENAS.values() for q in objetos]:
+        for parte in q.children: parte.hide_render = q not in CENAS.get(vista, [])
     o.rotation_euler = (Vector(mira) - o.location).to_track_quat('-Z', 'Y').to_euler(); cam.dof.use_dof = foco is not None
     if foco: cam.dof.focus_distance, cam.dof.aperture_fstop = foco, abre
-    bpy.context.view_layer.update(); print('na imagem', vista, [round(c, 3) for c in world_to_camera_view(cena, o, Vector((-6.6, 5, 12)))], 'horizonte', round(world_to_camera_view(cena, o, o.location + Vector((o.matrix_world.to_quaternion() @ Vector((0, 0, -1))).xy.to_3d().normalized()) * 2000).y, 3), flush=True)
+    bpy.context.view_layer.update()
+    for q in CENAS.get(vista, []):  # onde cada tela ficou na imagem, do pé, à esquerda, dando a volta: fabrica.js desenha nela
+        meia = {'tablet': (.086, .1189), 'celular': (.03525, .07425)}.get(q.name.split('.')[0])
+        if meia: print('tela', vista, q.name, [[round(c, 5) for c in world_to_camera_view(cena, o, q.matrix_world @ Vector((a * meia[0], b * meia[1], .0009)))[:2]] for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], flush=True)
+    print('na imagem', vista, [round(c, 3) for c in world_to_camera_view(cena, o, Vector((-6.6, 5, 12)))], 'horizonte', round(world_to_camera_view(cena, o, o.location + Vector((o.matrix_world.to_quaternion() @ Vector((0, 0, -1))).xy.to_3d().normalized()) * 2000).y, 3), flush=True)
 lua = bpy.data.lights.new('lua', 'SUN'); lua.angle = .03; lua.color = (.55, .70, 1.0); ol = bpy.data.objects.new('lua', lua); ol.rotation_euler = (math.radians(62), 0, math.radians(38)); casa.objects.link(ol)
 w = bpy.data.worlds.new('w'); cena.world = w; w.use_nodes = True; fundo = w.node_tree.nodes['Background']; nt = w.node_tree; mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.inputs['A'].default_value = (.10, .15, .27, 1); g = nt.nodes.new('ShaderNodeTexCoord'); sep = nt.nodes.new('ShaderNodeSeparateXYZ'); r = nt.nodes.new('ShaderNodeValToRGB')
 e = r.color_ramp.elements; e[0].position, e[0].color = 0, (1, .46, .16, 1); e[1].position, e[1].color = .62, (.03, .04, .07, 1); q = e.new(.16); q.color = (.52, .23, .16, 1)  # o céu do amanhecer: laranja no horizonte, azul no alto
@@ -323,7 +393,8 @@ def acender(grupos):  # sem nenhum: só o luar
     for g, ls in LAMPADAS.items():
         for l, e in ls: l.energy = e if g in grupos else 0
     for m, e in (('vigia', 1.3), ('cortina', .42), ('janelinha', 7)): bpy.data.materials[m].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0 if grupos else e
-CAMADAS = {'luar': (), 'luz1': (1,), 'luz2': (2,), 'luz3': (3,), 'ouro1': (4,), 'ouro2': (5,), 'longe_luar': (), 'longe_luz1': (6,), 'longe_luz2': (7,), 'visita_luar': (), 'visita_luz': (8,), 'folha_luar': (), 'folha_luz': (1, 2, 3), 'folha_dia': (13,), 'doca_luar': (), 'doca_luz': (10,), 'doca_ouro': (11,), 'doca_tela': (12,)}
+    PISCA.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 26 if 16 in grupos else 0; POSICAO.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0 if grupos else 1.6
+CAMADAS = {'luar': (), 'luz1': (1,), 'luz2': (2,), 'luz3': (3,), 'ouro1': (4,), 'ouro2': (5,), 'longe_luar': (), 'longe_luz1': (6,), 'longe_luz2': (7,), 'visita_luar': (), 'visita_luz': (8,), 'folha_luar': (), 'folha_luz': (1, 2, 3), 'folha_dia': (13,), 'doca_luar': (), 'doca_luz': (10,), 'doca_ouro': (11,), 'doca_tela': (12,), 'assina_luz': (8,), 'notas_luz': (14,), 'provas_luz': (15,), 'estrada_luar': (), 'estrada_pisca': (16,)}
 if os.environ.get('RECORTE'):  # refaz só um pedaço, em fração da imagem: esquerda, direita, embaixo, em cima
     r = cena.render; r.use_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = map(float, os.environ['RECORTE'].split(','))
 for nome, grupos in CAMADAS.items():

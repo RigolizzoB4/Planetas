@@ -1,13 +1,13 @@
 // Voo da câmera em função do tempo: pular quadros não muda o caminho. Só o lado de cada volta é lembrado, por quem chama.
 import * as THREE from 'three';
-import { CAPITULOS, INICIO, capituloEm } from './capitulos';
+import { CAPITULOS, INICIO, PARADAS } from './capitulos';
 
 const { smoothstep, smootherstep, degToRad, lerp, clamp } = THREE.MathUtils;
 const CIMA = new THREE.Vector3(0, 1, 0);
 const VIAGEM = 4.4; // segundos entre um corpo e o seguinte
 const PERTO_DO_SOL = 15;
 const SAIDA = 0.4; // a nave só sai no corte para a parada seguinte: antes disso, o planeta fugiria da janela
-const PRIMEIRO_VOO = CAPITULOS.findIndex(({ id }) => id === 'cabine') + 1, ULTIMA_PARADA = CAPITULOS.findIndex(({ id }) => id === 'ri'); // depois dela, tudo é visto de fora da nave (planos.js)
+const PRIMEIRO_VOO = PARADAS.findIndex(({ corpo }) => corpo === 'Sun') + 1, ULTIMA_PARADA = PARADAS.findIndex(({ corpo }) => corpo === 'Pluto'); // depois dela, tudo é visto de fora da nave (planos.js)
 export const TELA_EM_PE = 1.3; // no celular em pé a janela é mais estreita: a nave para mais longe
 export const JANELA = degToRad(13.5); // quanto o meio da janela fica acima do meio da tela
 
@@ -17,13 +17,16 @@ const olhar = (de, para) => new THREE.Quaternion().setFromRotationMatrix(vista.l
 // Enquadramento de cada parada. longe: 1 = o corpo ocupa metade da janela; sol: ângulo entre a nave e o Sol, visto do
 // corpo (perto de 0 = cheio, perto de 180 = contraluz); lado: graus fora do centro; alto: quanto a nave olha de cima.
 export const QUADROS = {
-  comercial: { longe: 1.3, sol: 58, lado: 6, alto: 0.16 },
-  credito: { longe: 0.9, sol: 84, lado: -6.5, alto: 0.1 },
-  checagem: { longe: 1.02, sol: 52, lado: 5, alto: 0.24 },
-  mesa: { longe: 0.78, sol: 60, lado: -1.5, alto: 0.12 },
-  entrega: { longe: 1, sol: 48, lado: 0, alto: 0.4 },
-  monitoramento: { longe: 0.98, sol: 70, lado: 5, alto: 0.2 },
-  ri: { longe: 1.15, sol: 108, lado: -5, alto: 0.1 } // luz de lado: o relevo de Plutão aparece
+  Mercury: { longe: 1.3, sol: 58, lado: 6, alto: 0.16 },
+  Moon: { longe: 0.9, sol: 84, lado: -6.5, alto: 0.1 },
+  Titan: { longe: 0.9, sol: 70, lado: 5, alto: 0.12 },
+  Venus: { longe: 0.98, sol: 62, lado: -4, alto: 0.14 },
+  Mars: { longe: 1.02, sol: 52, lado: 5, alto: 0.24 },
+  Jupiter: { longe: 0.78, sol: 60, lado: -1.5, alto: 0.12 },
+  Saturn: { longe: 1, sol: 48, lado: 0, alto: 0.4 },
+  Uranus: { longe: 0.98, sol: 70, lado: 5, alto: 0.2 },
+  Neptune: { longe: 0.98, sol: 74, lado: -4, alto: 0.14 },
+  Pluto: { longe: 1.15, sol: 72, lado: -5, alto: 0.1 } // luz de lado: o relevo de Plutão aparece
 };
 
 // Onde cada corpo está quando a viagem começa (ângulo na órbita, em radianos). A abertura é preta, então ninguém vê a
@@ -45,9 +48,9 @@ export const ABERTURA = { volante: INICIO.cabine - 4.6, porta: INICIO.cabine - 3
 export const eixoEm = (t) => LONGE * (1 - smootherstep(t, EMPURRA, SENTA));
 export const ATRAVESSA = (() => { let t = EMPURRA; while (eixoEm(t) > FUNDO + 0.07) t += 0.005; return t; })();
 
-// Referencial da cápsula: f sai dela, para longe do Sol; r é a direita de quem olha para a porta
-export function referencial(centro) {
-  const f = new THREE.Vector3(centro.x, 0, centro.z).normalize();
+// Referencial da cápsula: f sai dela, para longe do Sol; r é a direita de quem olha para a porta. vira: quantos graus a porta gira em volta dela
+export function referencial(centro, vira = 0) {
+  const f = new THREE.Vector3(centro.x, 0, centro.z).normalize().applyAxisAngle(CIMA, degToRad(vira));
   return { f, r: new THREE.Vector3(f.z, 0, -f.x) };
 }
 const lugarEm = (centro, { f, r }, [a, b, c]) => centro.clone().addScaledVector(f, a).addScaledVector(r, b).setY(centro.y + c);
@@ -59,7 +62,7 @@ const [, , VAZIO, B4] = CAPITULOS[0].falas, [LUZ, PRESSA] = CAPITULOS[1].falas;
 export const DESCE = VAZIO.t - 1.15; // corte: da fábrica, na Terra à noite, para o comandante
 export const ENTREGA = { solta: INICIO.cabine - 4.5, espera: INICIO.cabine - 2.4, entra: [INICIO.cabine - 1.9, INICIO.cabine - 0.7] }; // a luz deixa a mão dele, para diante da escotilha e passa por ela quando a porta abre
 export const NAVE_APARECE = B4.t + 1.4; // antes disso a cápsula cortaria o vazio
-export const AJUSTE_DO_VOO = process.env.REACT_APP_AJUSTE && typeof window !== 'undefined' ? window.__ajuste?.voo || {} : {};
+const AJUSTE_DO_VOO = process.env.REACT_APP_AJUSTE && typeof window !== 'undefined' ? window.__ajuste?.voo || {} : {};
 const TRILHO = AJUSTE_DO_VOO.trilho || [
   [DESCE, [-3.7, 0.12, -0.34], [1.25, 0.50, -0.02]],
   [VAZIO.fim - 0.2, [-3.0, 0.16, -0.24], [1.25, 0.42, 0.02]],
@@ -73,6 +76,8 @@ const TRILHO = AJUSTE_DO_VOO.trilho || [
 ];
 // O Sol nasce, e a Terra com ele, quando a Dora diz há quanto tempo o Grupo B4 faz essa travessia. Antes do vazio, a Terra é vista de noite
 export const amanhecerEm = (t) => (t < DESCE ? 1 : smoothstep(t, VAZIO.fim - 0.1, B4.t + 1.6));
+// Quanto da Terra se vê: ela sai do escuro devagar, durante o vazio, em vez de acender de uma vez no canto do quadro
+export const terraEm = (t) => (t < DESCE ? 1 : smoothstep(t, VAZIO.fim - 1.9, B4.t + 1.7) ** 2); // ao quadrado: para o olho, a luz sobe por igual
 // A lente: fechada no vazio, para a Terra não entrar pelo canto; a de sempre quando a câmera chega nele
 export const lenteDaAbertura = (t, normal) => lerp(Math.min(normal, 27), normal, smootherstep(t, VAZIO.fim - 0.4, B4.t + 2.2));
 // Passa por todos os pontos sem parar neles (Hermite, com a tangente dos vizinhos)
@@ -134,18 +139,13 @@ function entrada(t, corpo, emPe) {
 // De onde a nave olha cada corpo. Nunca para: do começo ao fim da parada o corpo cresce na janela
 function parada(capitulo, t, corpo, recuo) {
   const k = clamp((t - capitulo.inicio) / (capitulo.fim - capitulo.inicio), -0.2, 1.15); // andamento da parada
-  if (capitulo.id === 'cabine') { // sentado na cadeira, logo depois da porta, olhando o Sol
+  if (capitulo.corpo === 'Sun') { // sentado na cadeira, logo depois da porta, olhando o Sol
     const { centro } = corpo('Aurora 7');
     return { pos: lugarEm(centro, referencial(centro), [PORTA.fora - FUNDO / METROS, 0, PORTA.alto]), alvo: new THREE.Vector3() };
   }
-  if (capitulo.id === 'fx') {
-    const terra = corpo('Earth').centro, azimute = Math.atan2(terra.x, terra.z) + 0.55 - k * 0.42, raio = lerp(31, 19.5, k);
-    const pos = new THREE.Vector3(Math.sin(azimute) * raio, raio * 0.12, Math.cos(azimute) * raio).multiplyScalar(recuo);
-    return { pos, alvo: new THREE.Vector3() };
-  }
   const { centro, raio, extensao = raio } = corpo(capitulo.corpo);
   const paraOSol = new THREE.Vector3(-centro.x, 0, -centro.z).normalize();
-  const quadro = QUADROS[capitulo.id];
+  const quadro = QUADROS[capitulo.corpo];
   const abertura = degToRad(quadro.sol + 15 - 30 * k);
   const distancia = Math.max(raio * 6.2, extensao * 2.7) * quadro.longe * recuo * lerp(1.85, 0.98, 1 - (1 - clamp(k, 0, 1)) ** 1.5);
   const lado = new THREE.Vector3(-paraOSol.z, 0, paraOSol.x);
@@ -170,9 +170,6 @@ function contornar(a, b, e, lados, trecho) {
   return new THREE.Vector3(Math.sin(azimute) * raio, altura, Math.cos(azimute) * raio);
 }
 
-// Lado da cápsula onde fica a porta: oposto ao Sol. Entrando por ela, ele aparece na janela da frente
-export const ladoDaPorta = (centro) => referencial(centro).f;
-
 // Gira o pivô em pé até a normal dada (no mundo) apontar para a direção pedida. A cápsula anda presa à Terra, que
 // gira: sem isto a porta iria embora com ela, e a câmera entraria pelo casco.
 export function encarar(pivo, normal, direcao) {
@@ -185,11 +182,11 @@ export function encarar(pivo, normal, direcao) {
 // corpo(chave) -> { centro, raio, extensao }; lados -> {} por viagem
 export function vooEm(t, corpo, { lados = {}, recuo = 1 } = {}) {
   if (t < SENTA) return { ...entradaMacia(t, corpo, recuo > 1), rolagem: 0, velocidade: 0 };
-  const i = Math.min(capituloEm(t + SAIDA), ULTIMA_PARADA), capitulo = CAPITULOS[i];
+  const i = Math.min(PARADAS.findIndex(({ fim }) => t + SAIDA < fim) >>> 0, ULTIMA_PARADA), capitulo = PARADAS[i]; // passou de todas: a última
   const b = parada(capitulo, t, corpo, recuo);
   const u = i < PRIMEIRO_VOO ? 1 : (t - (capitulo.inicio - SAIDA)) / VIAGEM; // andamento do trecho, de 0 a 1
   if (u >= 1) return { pos: b.pos, giro: olhar(b.pos, b.alvo), rolagem: 0, velocidade: 0, janela: JANELA };
-  const a = parada(CAPITULOS[i - 1], t, corpo, recuo);
+  const a = parada(PARADAS[i - 1], t, corpo, recuo);
   const e = smootherstep(u, 0, 1), virada = smootherstep(u, 0, 0.72);
   // Chega de frente: mira um ponto atrás da parada, na linha de visada, e o corpo cresce no meio da janela
   const avanco = b.alvo.clone().sub(b.pos).normalize();
@@ -208,9 +205,9 @@ export function vooEm(t, corpo, { lados = {}, recuo = 1 } = {}) {
   };
 }
 
-// O último plano com ele: a câmera anda de um ponto a outro, de frente para o comandante, que flutua perto da nave
-export function vooDoComandante({ cam, mira, fov, emPe: noCelular }, u, centro, emPe) {
-  const ref = referencial(centro), [pos, para] = (emPe ? noCelular : [cam, mira]).map(([a, b]) => lugarEm(centro, ref, a.map((x, k) => lerp(x, b[k], u))));
+// O último plano com ele: a câmera anda de um ponto a outro, de frente para o comandante, sentado na porta aberta
+export function vooDoComandante({ cam, mira, fov, vira, emPe: noCelular }, u, centro, emPe) {
+  const ref = referencial(centro, vira), [pos, para] = (emPe ? noCelular : [cam, mira]).map(([a, b]) => lugarEm(centro, ref, a.map((x, k) => lerp(x, b[k], u))));
   return { pos, giro: olhar(pos, para), fov: emPe ? fov * 1.6 : fov };
 }
 

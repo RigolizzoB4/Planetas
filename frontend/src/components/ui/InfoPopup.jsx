@@ -1,23 +1,18 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { 
-  X, 
-  Upload, 
-  ExternalLink, 
-  Server,
-  Globe,
-  Edit3,
-  Check
-} from 'lucide-react';
+import { X, Upload, ExternalLink, Globe, Edit3, Check, Play } from 'lucide-react';
 import { Button } from './button';
 import { Input } from './input';
 import { Textarea } from './textarea';
 import { Badge } from './badge';
-import { ScrollArea } from './scroll-area';
-import { Separator } from './separator';
+import { Etapa } from './Esteira';
+import { assistirLicao } from './Viagem';
+import { EPISODIOS, HISTORIA, chamadaDaLicao, emMinutos, semSobra } from '../three/viagem/capitulos';
+import { MUNDOS } from '../three/mundos';
 import { useSolarSystemStore } from '../../store/solarSystemStore';
 import { cn } from '../../lib/utils';
-import { TIPO_PT, STATUS_PT, linhasDoModulo } from '../../lib/rotulos';
+import { STATUS_PT, nomeNaB4 } from '../../lib/rotulos';
 import { cursosDaFicha, cursosEmFila } from '../../lib/esteira';
+import { papelDe } from '../../lib/papel';
 import { toast } from 'sonner';
 
 // Corpos com foto própria em public/textures/fichas, tirada dos mesmos mapas da cena (tools/blender/fotos_das_fichas.py)
@@ -46,12 +41,16 @@ const changedFields = (saved, after) => {
   return customFields ? { ...rest, customFields: pickChanged(before.customFields, customFields) } : rest;
 };
 
+const Aviso = () => <span className="sr-only"> (abre em outra aba e pede o login da empresa)</span>;
+// Um dado da ficha: o nome dele à esquerda, o que ele diz à direita e um fio em cima
+const Item = ({ nome, children, ...resto }) => <section className="ficha-item" {...resto}><h3>{nome}</h3><div>{children}</div></section>;
+
 export default function InfoPopup() {
   const { 
-    objects, academia, focarObjeto,
+    objects, academia, esteira, focarObjeto, sem3D, soFilme, viagem,
     selectedObject, 
     infoPopupOpen, 
-    closeInfoPopup, sidebarOpen,
+    closeInfoPopup,
     updateObject,
     uploadImage,
     somenteLeitura
@@ -175,100 +174,84 @@ export default function InfoPopup() {
     ? (formData.imageUrl.startsWith('/') ? `${apiBaseUrl}${formData.imageUrl}` : formData.imageUrl)
     : COM_FOTO.includes(chave) ? `${process.env.PUBLIC_URL || ''}/textures/fichas/${chave}.webp` : null;
   const temFoto = Boolean(displayImage) && displayImage !== fotoQuebrada;
-  const campos = selectedObject.customFields || {};
-  const linhas = linhasDoModulo(campos);
-  const cursos = cursosDaFicha(objects, selectedObject), ehCurso = selectedObject.type === 'curso';
-  const ehModuloB4 = linhas.length > 0 || ehCurso;
+  const texto = (campo) => (typeof campo === 'string' ? campo : ''); // o arquivo de dados é editado à mão: o que não for texto fica de fora
+  const campos = selectedObject.customFields || {}, titulo = nomeNaB4(selectedObject), ferramenta = texto(campos.ferramenta), papel = texto(campos.papel);
+  const etapas = esteira.filter(({ id }) => Array.isArray(campos.gates) && campos.gates.includes(id));
+  // O que se assiste ali: na nave, o filme; no planeta que tem, a lição dele
+  const licao = (!sem3D || soFilme) && (chave === 'Aurora 7' ? HISTORIA : EPISODIOS.find(({ corpo }) => corpo === chave));
+  const [aLicao, tempo] = !licao ? [] : licao === HISTORIA ? ['Assistir ao filme', emMinutos(HISTORIA.duracao)] : semSobra(chamadaDaLicao(licao)).split(/\s·\s/);
+  // Curso sem link não é oferecido: não há para onde ir
+  const cursos = cursosDaFicha(objects, selectedObject).filter(({ link }) => link), curso = selectedObject.type === 'curso' ? cursos[0] : null;
   // Na ficha de um curso, o de antes e o de depois na ordem da viagem. O botão usado some na ponta da fila: o foco volta para a ficha
-  const irPara = (curso) => { focarObjeto(curso); dialogRef.current?.focus(); };
-  const fila = ehCurso ? cursosEmFila(objects).map((curso) => objects.find(({ id }) => id === curso.id)) : [];
+  const irPara = (outro) => { focarObjeto(outro); dialogRef.current?.focus(); };
+  const fila = curso ? cursosEmFila(objects).map((outro) => objects.find(({ id }) => id === outro.id)) : [];
   const aqui = fila.findIndex(({ id }) => id === selectedObject.id), anterior = fila[aqui - 1], proximo = fila[aqui + 1];
+  const todosOsCursos = <small>Os cursos pedem o login da empresa.{' '}{academia?.link && <a href={academia.link} target="_blank" rel="noopener noreferrer">Ver todos os cursos</a>}</small>;
+  // Aberta num mundo da jornada, ela é uma folha na cor dele: só o que o mundo ainda não disse, sem foto nem corpo celeste, que está ali, enorme
+  const folha = viagem === 'jornada' && MUNDOS[chave] ? papelDe(MUNDOS[chave]) : null;
 
-  // O que o corpo representa na B4 e a descrição do corpo celeste: dois blocos, na ordem escolhida mais abaixo
-  const blocoDoModulo = (
-    <div className="space-y-3">
-      <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-        <Server className="w-3 h-3" />
-        {ehCurso ? 'Curso da Academia B4' : 'Informações do Módulo'}
-      </h3>
-      
-      {/* Module Name */}
-      {!ehCurso && <div>
-        <label className="text-xs text-muted-foreground">Nome do Módulo</label>
-        {isEditing ? (
-          <Input
-            value={formData.customFields.moduleName}
-            onChange={(e) => handleCustomFieldChange('moduleName', e.target.value)}
-            placeholder="Ex: User Interface"
-            className="mt-1 h-8 bg-muted/50"
-          />
-        ) : (
-          <div className="mt-1 text-sm font-medium flex items-center gap-2">
-            {campos.moduleName || '-'}
-            {campos.exemplo && (
-              <Badge
-                variant="outline"
-                className="text-xs font-normal text-muted-foreground"
-                title="Nome ilustrativo: a lista real de módulos da B4 ainda não foi informada."
-                data-testid="modulo-exemplo"
-              >
-                exemplo
-              </Badge>
-            )}
-          </div>
+  // O que o corpo é na B4: o que acontece ali, a lição, a ferramenta, as etapas e o curso da área. O corpo celeste fica numa linha, no fim
+  const leitura = (
+    <>
+      {papel && <p data-testid="modulo-papel">{papel}</p>}
+      {curso?.pergunta && <p>{curso.pergunta}</p>}
+      {curso?.titulos.length > 0 && <ol className="ficha-titulos" data-testid="curso-titulos">{curso.titulos.map((t) => <li key={t}>{t}</li>)}</ol>}
+      {licao && <button type="button" onClick={() => assistirLicao(licao.id)} data-testid="ver-licao" className="ficha-acao"><Play aria-hidden="true" /><span>{aLicao}</span>{' '}<em>{tempo}</em></button>}
+
+      <div className="ficha-itens">
+        {ferramenta && <Item nome="Ferramenta" data-testid="modulo-ferramenta"><p>{ferramenta}</p></Item>}
+        {etapas.length > 0 && <Item nome={etapas.every(({ apoio }) => apoio) ? 'Áreas de apoio' : 'Na operação'} data-testid="modulo-etapas">{etapas.map((etapa) => <Etapa key={etapa.id} etapa={etapa} />)}</Item>}
+        {cursos.length > 0 && !curso && (
+          <Item nome={cursos.length === 1 ? 'Curso' : 'Cursos'} data-testid="modulo-cursos">
+            {cursos.map(({ nome, link }) => <a key={nome} href={link} target="_blank" rel="noopener noreferrer" data-testid="fazer-curso"><span>{nome}<Aviso /></span><ExternalLink aria-hidden="true" /></a>)}
+            {todosOsCursos}
+          </Item>
         )}
-      </div>}
-      
-      {/* O que o módulo faz, onde entra na esteira e como se liga ao FX: só as linhas que o registro traz */}
-      {linhas.map(([campo, rotulo]) => (
-        <div key={campo} data-testid={`modulo-${campo}`}>
-          <h4 className="text-xs text-muted-foreground">{rotulo}</h4>
-          <p className="mt-1 text-sm text-foreground/80 leading-relaxed">{campos[campo]}</p>
-        </div>
-      ))}
+      </div>
 
-      {/* Cursos da Academia B4: nome, quantidade de módulos, para quem é, a pergunta que o curso responde e o caminho até ele */}
-      {cursos.length > 0 && (
-        <div data-testid="modulo-cursos">
-          {!ehCurso && <h4 className="text-xs text-muted-foreground">Cursos</h4>}
-          <ul className="mt-1 space-y-3">
-            {cursos.map((curso) => (
-              <li key={curso.nome} className="text-sm leading-snug">
-                <span className="block font-medium">{curso.nome}</span>
-                <span className="block text-xs text-muted-foreground">
-                  {curso.modulos} módulos{curso.grupo ? ` · ${curso.grupo}` : ''}
-                </span>
-                {curso.pergunta && <span className="block text-xs text-foreground/70">{curso.pergunta}</span>}
-                {ehCurso && curso.titulos.length > 0 && (
-                  <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm marker:text-[#F3AE3E]" data-testid="curso-titulos">
-                    {curso.titulos.map((titulo) => <li key={titulo}>{titulo}</li>)}
-                  </ol>
-                )}
-                {curso.link && (
-                  <a href={curso.link} target="_blank" rel="noopener noreferrer" data-testid="fazer-curso" aria-label={`Fazer o curso ${curso.nome} (abre em outra aba e pede o login da empresa)`}
-                    className={ehCurso
-                      ? 'mt-4 flex h-11 items-center justify-center gap-2 rounded-md bg-[#F3AE3E] font-semibold text-[#17130a] hover:bg-[#ffc25c]'
-                      : 'mt-1 inline-flex min-h-[40px] items-center gap-1 text-[#F3AE3E] hover:underline'}>
-                    Fazer o curso <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                  </a>
-                )}
-              </li>
-            ))}
-          </ul>
-          {ehCurso && (
-            <nav className="mt-4 flex justify-between gap-3 text-sm" aria-label="Outros cursos">
-              {anterior && <button type="button" onClick={() => irPara(anterior)} data-testid="curso-anterior" className="min-h-[40px] text-left text-[#F3AE3E] hover:underline">← {anterior.name}</button>}
-              {proximo && <button type="button" onClick={() => irPara(proximo)} data-testid="curso-próximo" className="ml-auto min-h-[40px] text-right text-[#F3AE3E] hover:underline">{proximo.name} →</button>}
-            </nav>
-          )}
-          {academia?.link && (
-            <p className="mt-3 text-xs text-muted-foreground">
-              O portal da Academia pede o login da empresa. <a href={academia.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[40px] items-center text-[#F3AE3E] hover:underline">Ver todos os cursos</a>
-            </p>
-          )}
-        </div>
+      {curso && (
+        <section data-testid="modulo-cursos">
+          <a href={curso.link} target="_blank" rel="noopener noreferrer" data-testid="fazer-curso" className="ficha-acao"><span>Fazer o curso<Aviso /></span><ExternalLink aria-hidden="true" /></a>
+          <nav className="ficha-fila" aria-label="Outros cursos">
+            {anterior && <button type="button" onClick={() => irPara(anterior)} data-testid="curso-anterior">← {anterior.name}</button>}
+            {proximo && <button type="button" onClick={() => irPara(proximo)} data-testid="curso-próximo">{proximo.name} →</button>}
+          </nav>
+          {todosOsCursos}
+        </section>
       )}
 
+      {!folha && selectedObject.description && <p className={cn((papel || curso) && 'ficha-astro')} data-testid="ficha-astro">{selectedObject.description}</p>}
+    </>
+  );
+
+  // Com backend, a ficha também grava: nome, descrição, módulo e os dados da API
+  const edicao = (
+    <div className="space-y-3">
+      <div>
+        <label htmlFor="ficha-modulo" className="text-xs text-muted-foreground">Nome do módulo</label>
+        <Input
+          id="ficha-modulo"
+          value={formData.customFields.moduleName}
+          onChange={(e) => handleCustomFieldChange('moduleName', e.target.value)}
+          placeholder="Ex: User Interface"
+          className="mt-1 h-8 bg-muted/50"
+        />
+      </div>
+      <div>
+        <label htmlFor="ficha-descricao" className="text-xs text-muted-foreground">Descrição</label>
+        <Textarea
+          id="ficha-descricao"
+          value={formData.description}
+          onChange={(e) => handleInputChange('description', e.target.value)}
+          placeholder="Descrição do objeto…"
+          className="mt-1 min-h-[100px] bg-muted/50"
+        />
+      </div>
+    </div>
+  );
+
+  const dadosDaApi = (
+    <div className="space-y-3">
       {/* API Type: sem valor, só aparece para quem está editando */}
       {(isEditing || campos.apiType) && (
       <div>
@@ -338,222 +321,160 @@ export default function InfoPopup() {
     </div>
   );
 
-  const blocoDaDescricao = (
-    <div>
-      <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-        Descrição
-      </label>
-      {isEditing ? (
-        <Textarea
-          value={formData.description}
-          onChange={(e) => handleInputChange('description', e.target.value)}
-          placeholder="Descrição do objeto..."
-          className="mt-1 min-h-[100px] bg-muted/50"
-        />
-      ) : (
-        <p className="mt-1 text-sm text-foreground/80 leading-relaxed">
-          {selectedObject.description || 'Sem descrição disponível.'}
-        </p>
-      )}
-    </div>
-  );
-
   return (
     <div
       ref={dialogRef}
       role="dialog"
-      aria-label={selectedObject.name}
+      aria-label={titulo}
       tabIndex={-1}
       data-ficha
-      // No celular a ficha é uma folha na parte de baixo, no lugar dos controles: a cena continua visível em cima
-      // Com a lista também aberta, a barra de controles quebra em mais linhas: a ficha para acima dela
       onKeyDown={(e) => { if (e.key === 'Escape' && !isEditing) closeInfoPopup(); }}
-      className={`fixed left-2 right-2 bottom-10 h-[48vh] sm:left-auto sm:right-4 sm:top-20 sm:bottom-20 sm:w-96 sm:h-auto z-50 animate-slide-in ${sidebarOpen ? 'md:max-lg:bottom-56 lg:max-xl:bottom-40 [@media(max-height:560px)]:!bottom-10 [@media(max-height:560px)]:!top-16' : ''}`}
+      className={cn('ficha', folha && 'do-mundo')}
+      style={folha && { '--papel': `rgb(${folha.papel})`, '--tinta': `rgb(${folha.tinta})` }}
     >
-      <div className="glass-panel h-full flex flex-col overflow-hidden" style={{ background: 'hsl(var(--card) / 0.88)' }}>{/* com o Sol atrás, o vidro padrão deixava a letra miúda sem contraste */}
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-border/30">
-          <div className="flex items-center gap-3">
-            <div 
-              className="w-4 h-4 rounded-full"
-              style={{ 
-                backgroundColor: '#F3AE3E',
-                boxShadow: '0 0 10px #F3AE3E30'
-              }}
+      <header>
+        <div className="min-w-0 flex-1">
+          {isEditing ? (
+            <Input
+              value={formData.name}
+              onChange={(e) => handleInputChange('name', e.target.value)}
+              aria-label="Nome"
+              className="h-8 text-lg font-display font-semibold bg-muted/50"
             />
-            {isEditing ? (
-              <Input
-                value={formData.name}
-                onChange={(e) => handleInputChange('name', e.target.value)}
-                className="h-8 text-lg font-display font-semibold bg-muted/50"
-              />
-            ) : (
-              <h2 className="text-lg font-display font-semibold text-foreground">
-                {selectedObject.name}
-              </h2>
-            )}
-          </div>
-          
-          <div className="flex items-center gap-2">
-            {isEditing ? (
-              <Button 
-                variant="ghost" 
-                size="icon"
-                onClick={handleSave}
-                disabled={isSaving || isUploading}
-                className="control-btn w-10 h-10"
-                aria-label="Salvar alterações"
-              >
-                {isSaving ? (
-                  <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <Check className="w-4 h-4" style={{ color: '#F3AE3E' }} />
-                )}
-              </Button>
-            ) : !somenteLeitura && (
-              <Button 
-                variant="ghost" 
-                size="icon"
-                onClick={() => setIsEditing(true)}
-                className="control-btn w-10 h-10"
-                aria-label="Editar ficha"
-              >
-                <Edit3 className="w-4 h-4" />
-              </Button>
-            )}
+          ) : (
+            <>
+              <h2>{folha ? campos.moduleName || titulo : titulo}</h2>
+              {curso && <p className="ficha-astro">{campos.moduleName}</p>}
+              {campos.exemplo && <Badge variant="outline" className="mt-1 text-xs font-normal text-muted-foreground" title="Nome ilustrativo: a lista real de módulos da B4 ainda não foi informada." data-testid="modulo-exemplo">exemplo</Badge>}
+            </>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          {isEditing ? (
             <Button 
               variant="ghost" 
               size="icon"
-              onClick={closeInfoPopup}
-              className="control-btn w-10 h-10"
-              aria-label="Fechar ficha"
-            >
-              <X className="w-4 h-4" />
-            </Button>
-          </div>
-        </div>
-        
-        {/* Content */}
-        <ScrollArea className="flex-1 custom-scrollbar" viewportProps={{ tabIndex: 0 }}>
-          <div className="p-4 space-y-4">
-            {/* Foto do corpo. Sem foto (ou com a foto fora do ar) não sobra bloco vazio na leitura. No celular a foto sai
-                da ficha de leitura, para o módulo caber na folha. Na edição o bloco sempre aparece: é onde se envia a imagem */}
-            {(temFoto || isEditing) && (
-            <div
-              data-testid="ficha-foto"
-              className={cn("relative aspect-[3/1] sm:aspect-video rounded-lg overflow-hidden bg-muted/30", !isEditing && "hidden sm:block")}
-            >
-              {temFoto ? (
-                <img 
-                  src={displayImage} 
-                  alt={selectedObject.name}
-                  className="w-full h-full object-cover"
-                  onError={() => setFotoQuebrada(displayImage)}
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center">
-                  <Globe className="w-12 h-12 text-muted-foreground/50" />
-                </div>
-              )}
-              
-              {isEditing && (
-                <label className="absolute inset-0 flex items-center justify-center bg-black/50 cursor-pointer opacity-0 hover:opacity-100 transition-opacity">
-                  <div className="flex flex-col items-center gap-2 text-white">
-                    <Upload className="w-6 h-6" />
-                    <span className="text-sm">Enviar Imagem</span>
-                  </div>
-                  <input 
-                    type="file" 
-                    accept="image/*"
-                    onChange={handleImageUpload}
-                    className="sr-only"
-                  />
-                </label>
-              )}
-            </div>
-            )}
-
-            {/* Type Badge */}
-            <div className="flex items-center gap-2">
-              <Badge variant="outline">
-                {TIPO_PT[selectedObject.type] || selectedObject.type}
-              </Badge>
-              {selectedObject.customFields?.status && (
-                <Badge 
-                  variant="outline" 
-                  className={cn(
-                    selectedObject.customFields.status === 'active' 
-                      ? 'bg-[#F3AE3E]/20 text-[#F3AE3E] border-[#F3AE3E]/30'
-                      : 'bg-[#818181]/20 text-[#B4B4B4] border-[#818181]/30'
-                  )}
-                >
-                  {STATUS_PT[selectedObject.customFields.status] || selectedObject.customFields.status}
-                </Badge>
-              )}
-              {selectedObject.version && (
-                <Badge variant="outline" className="text-muted-foreground">
-                  v{selectedObject.version}
-                </Badge>
-              )}
-            </div>
-            
-            {/* Corpo que é módulo da B4 abre pelo módulo; os demais (as duas naves) abrem pela descrição */}
-            {ehModuloB4 ? blocoDoModulo : blocoDaDescricao}
-
-            <Separator className="bg-border/30" />
-
-            {ehModuloB4 ? blocoDaDescricao : (campos.moduleName || campos.endpoints?.length > 0 || isEditing) && blocoDoModulo}
-            
-            {/* Orbital Parameters */}
-            {selectedObject.orbitRadius && (
-              <div className="space-y-2">
-                <Separator className="bg-border/30" />
-                <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  Parâmetros Orbitais
-                </h3>
-                <div className="grid grid-cols-2 gap-2 text-sm">
-                  <div className="p-2 bg-muted/30 rounded">
-                    <span className="text-xs text-muted-foreground">Raio da Órbita</span>
-                    <p className="font-mono">{selectedObject.orbitRadius} AU</p>
-                  </div>
-                  <div className="p-2 bg-muted/30 rounded">
-                    <span className="text-xs text-muted-foreground">Velocidade</span>
-                    <p className="font-mono">{selectedObject.orbitSpeed || '-'}</p>
-                  </div>
-                  <div className="p-2 bg-muted/30 rounded">
-                    <span className="text-xs text-muted-foreground">Escala</span>
-                    <p className="font-mono">{selectedObject.scale || 1}x</p>
-                  </div>
-                  <div className="p-2 bg-muted/30 rounded">
-                    <span className="text-xs text-muted-foreground">Rotação</span>
-                    <p className="font-mono">{selectedObject.rotationSpeed || '-'}</p>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </ScrollArea>
-        
-        {/* Footer */}
-        {isEditing && (
-          <div className="p-4 border-t border-border/30 flex gap-2">
-            <Button 
-              variant="outline" 
-              className="flex-1"
-              onClick={handleCancel}
-            >
-              Cancelar
-            </Button>
-            <Button 
-              className="flex-1"
               onClick={handleSave}
               disabled={isSaving || isUploading}
+              className="control-btn w-10 h-10"
+              aria-label="Salvar alterações"
             >
-              {isUploading ? 'Enviando imagem...' : isSaving ? 'Salvando...' : 'Salvar Alterações'}
+              {isSaving ? (
+                <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <Check className="w-4 h-4" style={{ color: '#F3AE3E' }} />
+              )}
             </Button>
+          ) : !somenteLeitura && !folha && (
+            <Button 
+              variant="ghost" 
+              size="icon"
+              onClick={() => setIsEditing(true)}
+              className="control-btn w-10 h-10"
+              aria-label="Editar ficha"
+            >
+              <Edit3 className="w-4 h-4" />
+            </Button>
+          )}
+          <button type="button" onClick={closeInfoPopup} className="redondo" aria-label="Fechar ficha"><X aria-hidden="true" /></button>
+        </div>
+      </header>
+
+      <div className="ficha-rolo" tabIndex={0} data-testid="ficha-rolo">
+        {/* Foto do corpo. Sem foto (ou com a foto fora do ar) não sobra bloco vazio na leitura. No celular a foto sai
+            da ficha de leitura, para o módulo caber na folha. Na edição o bloco sempre aparece: é onde se envia a imagem */}
+        {((temFoto && !folha) || isEditing) && (
+        <div
+          data-testid="ficha-foto"
+          className={cn("relative aspect-[3/1] sm:aspect-[11/5] rounded-lg overflow-hidden bg-muted/30", !isEditing && "portrait:hidden [@media(max-height:500px)]:hidden")}
+        >
+          {temFoto ? (
+            <img 
+              src={displayImage} 
+              alt={selectedObject.name}
+              className="w-full h-full object-cover"
+              onError={() => setFotoQuebrada(displayImage)}
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center">
+              <Globe className="w-12 h-12 text-muted-foreground/50" />
+            </div>
+          )}
+
+          {isEditing && (
+            <label className="absolute inset-0 flex items-center justify-center bg-black/50 cursor-pointer opacity-0 hover:opacity-100 transition-opacity">
+              <div className="flex flex-col items-center gap-2 text-white">
+                <Upload className="w-6 h-6" />
+                <span className="text-sm">Enviar Imagem</span>
+              </div>
+              <input 
+                type="file" 
+                accept="image/*"
+                onChange={handleImageUpload}
+                className="sr-only"
+              />
+            </label>
+          )}
+        </div>
+        )}
+
+        {/* Só o que vem do backend */}
+        {!folha && (campos.status || selectedObject.version) && (
+          <div className="flex items-center gap-2">
+            {campos.status && <Badge variant="outline" className={campos.status === 'active' ? 'bg-[#F3AE3E]/20 text-[#F3AE3E] border-[#F3AE3E]/30' : 'bg-[#818181]/20 text-[#B4B4B4] border-[#818181]/30'}>{STATUS_PT[campos.status] || campos.status}</Badge>}
+            {selectedObject.version && <Badge variant="outline" className="text-muted-foreground">v{selectedObject.version}</Badge>}
+          </div>
+        )}
+
+        {isEditing ? edicao : leitura}
+        {(isEditing || (!folha && (campos.apiType || campos.endpoints?.length > 0))) && dadosDaApi}
+
+        {/* Orbital Parameters */}
+        {!folha && selectedObject.orbitRadius && (
+          <div className="space-y-2">
+            <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              Parâmetros Orbitais
+            </h3>
+            <div className="grid grid-cols-2 gap-2 text-sm">
+              <div className="p-2 bg-muted/30 rounded">
+                <span className="text-xs text-muted-foreground">Raio da Órbita</span>
+                <p className="font-mono">{selectedObject.orbitRadius} AU</p>
+              </div>
+              <div className="p-2 bg-muted/30 rounded">
+                <span className="text-xs text-muted-foreground">Velocidade</span>
+                <p className="font-mono">{selectedObject.orbitSpeed || '-'}</p>
+              </div>
+              <div className="p-2 bg-muted/30 rounded">
+                <span className="text-xs text-muted-foreground">Escala</span>
+                <p className="font-mono">{selectedObject.scale || 1}x</p>
+              </div>
+              <div className="p-2 bg-muted/30 rounded">
+                <span className="text-xs text-muted-foreground">Rotação</span>
+                <p className="font-mono">{selectedObject.rotationSpeed || '-'}</p>
+              </div>
+            </div>
           </div>
         )}
       </div>
+      {isEditing && (
+        <div className="p-4 border-t border-border/30 flex gap-2">
+          <Button 
+            variant="outline" 
+            className="flex-1"
+            onClick={handleCancel}
+          >
+            Cancelar
+          </Button>
+          <Button 
+            className="flex-1"
+            onClick={handleSave}
+            disabled={isSaving || isUploading}
+          >
+            {isUploading ? 'Enviando imagem...' : isSaving ? 'Salvando...' : 'Salvar Alterações'}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

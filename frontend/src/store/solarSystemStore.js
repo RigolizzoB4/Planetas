@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { telaPequena, semAnimacao } from '../lib/tela';
+import { rolagem, ABERTURA } from '../lib/rolagem';
 
 export const API_URL = process.env.REACT_APP_BACKEND_URL || '';
 
@@ -15,11 +16,13 @@ export const DADOS_URL = `${process.env.PUBLIC_URL || ''}/dados/corpos.json`;
 const lerArquivoDeDados = async () => {
   const response = await fetch(DADOS_URL);
   if (!response.ok) throw new Error(`${DADOS_URL} respondeu ${response.status}`);
-  const { corpos, esteira, academia } = (await response.json()) || {};
+  const { corpos, esteira, apoio, academia } = (await response.json()) || {}, validas = (lista) => (Array.isArray(lista) ? lista.filter((etapa) => etapa && typeof etapa.id === 'string') : []);
   if (!Array.isArray(corpos)) throw new Error(`${DADOS_URL} não traz a lista "corpos"`);
-  // A esteira é opcional: sem ela o painel das etapas não aparece
-  return { objects: corpos, esteira: Array.isArray(esteira) ? esteira.filter((etapa) => etapa && typeof etapa.id === 'string') : [], academia: academia || null };
+  // A esteira é opcional: sem ela o painel das etapas não aparece. As áreas de apoio entram depois das etapas, marcadas
+  return { objects: corpos, esteira: [...validas(esteira), ...validas(apoio).map((area) => ({ ...area, apoio: true }))], academia: academia || null };
 };
+
+const ondeParou = () => (rolagem.r.para === ABERTURA ? 'convite' : 'jornada'); // o mundo da jornada em que a pessoa estava
 
 export const useSolarSystemStore = create((set, get) => ({
   // Scene objects
@@ -68,14 +71,19 @@ export const useSolarSystemStore = create((set, get) => ({
   gateAtivo: null,
   setGateAtivo: (id) => set((state) => ({ gateAtivo: state.gateAtivo === id ? null : id })),
 
-  // Viagem guiada da Aurora 7: 'convite' (pop-up de embarque), 'voando' ou 'livre' (exploração)
+  // 'convite' (a abertura), 'jornada' (de mundo em mundo; lib/rolagem.js diz em qual), 'voando' (o filme ou uma lição) ou 'livre' (a exploração)
   viagem: 'convite',
-  navePronta: false, // a nave, a cabine e a escotilha já estão na cena
+  antesDoVoo: 'livre', // de onde se pediu o filme: é para lá que se volta
+  navePedida: false, // as peças do filme ao vivo, que pesam mais que o resto do site, só chegam quando alguém o pede
+  navePronta: false, // as peças estão na cena, e o primeiro quadro desta partida já foi arrumado atrás do véu
   sem3D: false,
-  comecarViagem: () => set({ viagem: 'voando', viewMode: '3D', cameraPreset: 'Overview', selectedObject: null, infoPopupOpen: false }),
-  // Ao desembarcar, a lista fica fechada: aberta, ela empurraria a cena bem na hora de assumir o comando
+  som: null, // o que a pessoa pediu, na jornada ou na exploração: true, com som; false, sem; null, ninguém mexeu
+  pedirNave: () => set({ navePedida: true, navePronta: false }), // a cada partida
+  comecarViagem: () => set(({ viagem, antesDoVoo }) => ({ viagem: 'voando', antesDoVoo: viagem === 'voando' ? antesDoVoo : viagem, viewMode: '3D', cameraPreset: 'Overview', selectedObject: null, infoPopupOpen: false })),
+  voltarDaViagem: () => set(({ antesDoVoo }) => ({ viagem: antesDoVoo === 'livre' ? 'livre' : ondeParou() })), // ao mesmo mundo
+  // Para a exploração. Ao desembarcar, a lista fica fechada: aberta, ela empurraria a cena bem na hora de assumir o comando
   terminarViagem: () => set((state) => ({ viagem: 'livre', sidebarOpen: state.viagem === 'voando' ? false : state.sidebarOpen })),
-  convidarParaViagem: () => set({ viagem: 'convite', selectedObject: null, infoPopupOpen: false }),
+  convidarParaViagem: () => set({ viagem: ondeParou(), selectedObject: null, infoPopupOpen: false }),
 
   // Actions
   setObjects: (objects) => set({ objects }),

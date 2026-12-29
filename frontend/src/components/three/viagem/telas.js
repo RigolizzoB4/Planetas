@@ -1,16 +1,16 @@
 // As três telas da cabine, desenhadas em canvas: navegação (esquerda), operação (centro) e prazo (direita).
 import * as THREE from 'three';
-import { CAPITULOS } from './capitulos';
-import { palavra, planoEm, DINHEIRO, TOQUE, VENCE, ATRASO, PASSA } from './planos';
+import { CAPITULOS, INICIO, falaDe } from './capitulos';
+import { palavra, DINHEIRO, TOQUE, VENCE, ATRASO, PASSA } from './planos';
 
-const { smoothstep, smootherstep, lerp, clamp } = THREE.MathUtils;
+const { smoothstep, lerp, clamp } = THREE.MathUtils;
 
 const AREIA = '#EDEDEA', SAFFRON = '#F3AE3E', FUNDO = '#0A0D12';
 const VERMELHO = '#FF4A33', APAGADO = '#2C323B', JA_FEITO = '#7A6030'; // nas barras de andamento: o que falta e o que já passou
 const FONTE = "'Space Grotesk', Arial, sans-serif", GRANDE = { peso: 700, fonte: "'Exo 2', Arial, sans-serif" };
 const ETAPAS = Array.from({ length: 15 }, (_, n) => `G${n}`);
 const etapasDe = (gates) => [...new Set(gates.flatMap((g) => g.split('-')).map((g) => g.split('.')[0]))]; // os comitês (G3.5) contam junto com a G3
-const ORBITAS = { Mercury: 1, Venus: 2, Earth: 3, Mars: 4, Jupiter: 5, Saturn: 6, Uranus: 7, Neptune: 8, Pluto: 9 };
+const ORBITAS = { Mercury: 1, Venus: 2, Earth: 3, Mars: 4, Jupiter: 5, Saturn: 6, Uranus: 7, Neptune: 8, Pluto: 9 }, PERTO_DE = { Moon: 'Earth', Titan: 'Saturn' }; // no mapa, a lua acende o planeta dela
 const DISTANCIAS = [0, 20, 28, 36, 48, 84, 116, 148, 180, 200]; // do Sol a cada órbita, na cena
 
 export const telaPequena = () => typeof window !== 'undefined' && window.innerWidth * (window.devicePixelRatio || 1) < 1300;
@@ -19,7 +19,7 @@ export const telaPequena = () => typeof window !== 'undefined' && window.innerWi
 function criar(w, h, nitidez) {
   const canvas = document.createElement('canvas');
   canvas.width = w * nitidez; canvas.height = h * nitidez;
-  canvas.getContext('2d').scale(nitidez, nitidez);
+  canvas.getContext('2d').setTransform(nitidez, 0, 0, nitidez * 0.95, 0, nitidez * 11); // a moldura cobre um pouco em cima e embaixo: o desenho fica para dentro, com respiro
   const textura = new THREE.CanvasTexture(canvas);
   textura.colorSpace = THREE.SRGBColorSpace;
   textura.anisotropy = 16;
@@ -39,26 +39,29 @@ function queCabe(ctx, palavras, largura, tam, { peso = 500, fonte = FONTE } = {}
 const MARGEM = 56;
 function fundo({ ctx, w, h }, nome, menor) {
   ctx.globalAlpha = 1;
-  ctx.fillStyle = FUNDO; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = FUNDO; ctx.fillRect(0, -20, w, h + 50); // a folha inteira, também o respiro
   const x = menor ? MARGEM : 26; // a do prazo é vista de lado: rente à beira, a moldura comia a primeira letra
   texto(ctx, nome, x, menor ? 46 : 58, queCabe(ctx, [nome], w - 2 * x, menor ? 50 : 66, { peso: 600 }), AREIA, { peso: 600 });
   ctx.fillStyle = '#2A2F37'; ctx.fillRect(26, menor ? 62 : 78, w - 52, 3);
 }
 
-// O prazo que corre: até os salários saírem, os dias que faltam para sexta; depois, os noventa do comprador. Os dias são da história e viram
-// quando a Dora os conta: "faltam três dias" e, depois da nota fria, "custou" e "dois dias"
-const SEMANA = ['S', 'T', 'Q', 'Q', 'S'], VIRAM = [palavra('comercial', 2, 'três'), palavra('checagem', 4, 'custou'), palavra('checagem', 4, 'dias')];
+// O prazo que corre: até os salários saírem, os dias que faltam para eles; depois, os noventa do comprador. Os dias são da história: quinze, na
+// visita; na segunda do Comitê, quatro; e, quando a Dora os conta, três, dois e um
+const SEMANA = ['S', 'T', 'Q', 'Q', 'S'], SEXTA = 4;
+const VIRAM = [INICIO.mercado, palavra('contrato', 0, 'três'), palavra('notas', 0, 'dois'), palavra('mesa', 0, 'um')];
 export function prazoEm(t, i) {
-  const { id, inicio } = CAPITULOS[i], SEXTA = 4;
+  const { corpo } = CAPITULOS[i];
   if (t < TOQUE) {
-    const dia = t > DINHEIRO - 1 ? SEXTA : VIRAM.filter((quando) => t >= quando).length, faltam = SEXTA - dia, nome = 'Salários na sexta';
-    if (!faltam) return { nome, antes: 'é', grande: 'hoje', dia };
+    const nome = 'Salários na sexta', dia = VIRAM.filter((quando) => t >= quando).length - 1;
+    if (dia < 0) return { nome: 'Salários', antes: 'faltam', grande: '15 dias', andou: 0 };
+    if (t > DINHEIRO - 1) return { nome, antes: 'é', grande: 'hoje', dia: SEXTA };
+    const faltam = SEXTA - dia;
     return { nome, antes: faltam > 1 ? 'faltam' : 'falta', grande: `${faltam} dia${faltam > 1 ? 's' : ''}`, dia };
   }
   if (t >= PASSA) return { nome: '90 dias para pagar', antes: 'dia 92', grande: 'pago', andou: 1 };
-  if (t >= ATRASO) return { nome: '90 dias para pagar', antes: 'atrasou: hoje é o', grande: id === 'monitoramento' ? 'dia 91' : 'dia 92', andou: 1, atrasou: true };
-  // No Monitoramento os dias passam diante dos olhos
-  const dia = id === 'monitoramento' ? Math.round(lerp(12, 90, clamp((t - inicio) / (VENCE - inicio), 0, 1))) : 1;
+  if (t >= ATRASO) return { nome: '90 dias para pagar', antes: 'atrasou: hoje é o', grande: t >= falaDe('ri', 0).t ? 'dia 92' : 'dia 91', andou: 1, atrasou: true };
+  // Os salários saem no dia quinze; em Saturno, a ligação; e no Monitoramento os dias passam diante dos olhos
+  const dia = corpo === 'Uranus' ? Math.round(lerp(24, 90, clamp((t - INICIO.monitoramento) / (VENCE - INICIO.monitoramento), 0, 1))) : { Saturn: 20 }[corpo] || 15;
   return { nome: '90 dias para pagar', antes: 'hoje é o', grande: `dia ${dia}`, andou: dia / 90 };
 }
 
@@ -76,7 +79,7 @@ export function criarTelas() {
     ctx.lineWidth = 2; ctx.strokeStyle = '#3A424E';
     Object.values(ORBITAS).forEach((n) => { ctx.beginPath(); ctx.ellipse(cx, cy, raioDe(n), raioDe(n) * achata, 0, 0, VOLTA); ctx.stroke(); });
     ctx.fillStyle = SAFFRON; bola(cx, cy, 17); ctx.fill();
-    const destino = CAPITULOS[i].corpo;
+    const destino = PERTO_DE[CAPITULOS[i].corpo] || CAPITULOS[i].corpo;
     Object.entries(ORBITAS).forEach(([chave, n]) => {
       const { centro } = corpo(chave), [x, y] = ponto(Math.atan2(centro.z, centro.x), raioDe(n)), alvo = chave === destino;
       ctx.fillStyle = alvo ? SAFFRON : '#C9C8C2'; bola(x, y, alvo ? 13 : 8); ctx.fill();
@@ -99,108 +102,36 @@ export function criarTelas() {
     E.textura.needsUpdate = true;
   }
 
-  // Dois desenhos: o que a Dora explica e lá fora não se vê
-  const FABRICA_X = 150, B4_X = 480, FUNDO_X = 810, MEIO = 224;
-  const luzinha = (ctx, x, y, raio, cor) => {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, raio);
-    g.addColorStop(0, `rgb(${cor})`); g.addColorStop(0.3, `rgb(${cor})`); g.addColorStop(1, `rgba(${cor},0)`);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, raio, 0, 7); ctx.fill();
-  };
-  const VENDA = '246,246,242', OURO = '255,190,84'; // branca, a venda a receber; dourado, o dinheiro (DINHEIRO, aqui, é o instante da fala)
-  const passo = (t, de, dura) => clamp((t - de) / dura, 0, 1);
-  const porFora = (u) => [lerp(FUNDO_X - 82, FABRICA_X + 88, u), MEIO + 30 + 60 * Math.sin(Math.PI * u) ** 0.8]; // o caminho do dinheiro, do fundo (0) à fábrica (1)
-  const DESENHOS = {
-    // "O Grupo B4 liga a fábrica ao fundo": a venda passa pelo Grupo B4; o dinheiro vai do fundo direto para a fábrica, por fora dele
-    liga(ctx, t) {
-      const doFundo = palavra('mesa', 0, 'um fundo'), investem = palavra('mesa', 0, 'que reúne'), doB4 = palavra('mesa', 1, 'O Grupo B4');
-      const une = smootherstep(t, doB4, doB4 + 0.6), temFundo = smoothstep(t, doFundo - 0.1, doFundo + 0.3), temB4 = smoothstep(t, doB4 - 0.1, doB4 + 0.3);
-      ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 6;
-      if (une) {
-        ctx.strokeStyle = `rgba(${VENDA},0.5)`; ctx.beginPath(); // sai do Grupo B4 e chega aos dois lados
-        [[-74, FABRICA_X + 88], [74, FUNDO_X - 82]].forEach(([sai, chega]) => { ctx.moveTo(B4_X + sai, MEIO - 14); ctx.lineTo(lerp(B4_X + sai, chega, une), MEIO - 14); });
-        ctx.stroke();
-        ctx.strokeStyle = `rgba(${OURO},0.55)`; ctx.beginPath(); ctx.moveTo(...porFora(0));
-        for (let n = 1; n <= 40; n++) ctx.lineTo(...porFora((n / 40) * une));
-        ctx.stroke();
-      }
-      // A fábrica: três dentes no telhado e três janelas
-      ctx.fillStyle = AREIA; ctx.beginPath(); ctx.moveTo(FABRICA_X - 66, MEIO + 56);
-      [0, 1, 2].forEach((n) => { ctx.lineTo(FABRICA_X - 66 + n * 44, MEIO - 56); ctx.lineTo(FABRICA_X - 22 + n * 44, MEIO - 14); });
-      ctx.lineTo(FABRICA_X + 66, MEIO + 56); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = FUNDO; [-1, 0, 1].forEach((n) => ctx.fillRect(FABRICA_X - 11 + n * 40, MEIO + 10, 22, 22));
-      // O fundo: uma pilha de moedas, que cresce com o que os investidores põem nela
-      const cheia = 1 + 3 * passo(t, investem, 1.6);
-      ctx.globalAlpha *= temFundo;
-      for (let n = 0; n < Math.ceil(cheia); n++) {
-        const y = MEIO + 42 - n * 26 - 30 * (1 - Math.min(cheia - n, 1)); // a moeda nova cai de um palmo acima
-        [[y + 13, '#A9721B'], [y, SAFFRON]].forEach(([em, cor]) => { ctx.fillStyle = cor; ctx.beginPath(); ctx.ellipse(FUNDO_X, em, 62, 17, 0, 0, 7); ctx.fill(); });
-      }
-      for (let n = 0; n < 6; n++) { // vêm de vários lados, uma atrás da outra
-        const u = passo(t, investem + n * 0.2, 0.75), a = -2.5 + n * 0.42;
-        if (u > 0 && u < 1) luzinha(ctx, FUNDO_X + Math.cos(a) * 150 * (1 - u), MEIO - 20 + Math.sin(a) * 118 * (1 - u), 17, OURO);
-      }
-      ctx.restore(); ctx.save();
-      // O Grupo B4, no meio: o que liga os dois
-      ctx.globalAlpha *= temB4;
-      ctx.lineWidth = 9; ctx.strokeStyle = SAFFRON; ctx.beginPath(); ctx.arc(B4_X, MEIO, 62, 0, 7); ctx.stroke();
-      ctx.lineWidth = 7; ctx.lineCap = ctx.lineJoin = 'round';
-      [[-16, 1, AREIA], [16, -1, SAFFRON]].forEach(([dy, para, cor]) => {
-        ctx.strokeStyle = cor; ctx.beginPath(); ctx.moveTo(B4_X - 28 * para, MEIO + dy); ctx.lineTo(B4_X + 28 * para, MEIO + dy);
-        ctx.moveTo(B4_X + 14 * para, MEIO + dy - 12); ctx.lineTo(B4_X + 28 * para, MEIO + dy); ctx.lineTo(B4_X + 14 * para, MEIO + dy + 12); ctx.stroke();
-      });
-      ctx.restore();
-      const vai = passo(t, doB4 + 0.65, 0.85), volta = passo(t, doB4 + 1.45, 0.85), x = lerp(FABRICA_X + 88, FUNDO_X - 82, smoothstep(vai, 0, 1));
-      if (vai > 0 && vai < 1 && Math.abs(x - B4_X) > 74) luzinha(ctx, x, MEIO - 14, 26, VENDA);
-      if (volta > 0 && volta < 1) luzinha(ctx, ...porFora(smoothstep(volta, 0, 1)), 26, OURO);
-      [['Fábrica', FABRICA_X, 1, AREIA], ['Grupo B4', B4_X, temB4, SAFFRON], ['Fundo', FUNDO_X, temFundo, AREIA]].forEach(([nome, x, some, cor]) => {
-        ctx.save(); ctx.globalAlpha *= some; texto(ctx, nome, x, 372, 54, cor, { alinha: 'center', peso: 600 });
-        if (x === FUNDO_X) texto(ctx, 'FIDC', x, 420, 40, '#A6A9AE', { alinha: 'center' }); // a sigla fica na tela; a Dora diz "um fundo que reúne investidores"
-        ctx.restore();
-      });
-    },
-    // "A diferença cobre custos e perdas": o que o fundo pagou, o que recebeu quando o comprador pagou, e o que sobra
-    ganho(ctx, t) {
-      const { de } = planoEm(t), sobra = palavra('ri', 3, 'diferença') - 0.1, x = 40, cheia = 880, paga = 0.94 * cheia; // a proporção é só um desenho
-      const barra = (y, largura, cor) => { ctx.fillStyle = cor; ctx.fillRect(x, y, largura, 58); };
-      texto(ctx, 'O fundo pagou', x, 134, 48, AREIA);
-      barra(150, paga * smootherstep(t, de + 0.05, de + 0.45), '#B97F28');
-      texto(ctx, 'No dia 92, ele recebeu', x, 266, 48, AREIA); texto(ctx, 'exemplo, fora de escala', x, 402, 38, '#8B8F96');
-      barra(282, cheia * smootherstep(t, de + 0.35, de + 0.85), '#B97F28');
-      const u = smoothstep(t, sobra, sobra + 0.25);
-      if (!u) return;
-      const pisca = 1 + 0.6 * Math.exp(-Math.max(t - sobra - 0.2, 0) * 4);
-      ctx.fillStyle = `rgba(255,${Math.round(196 + 40 * (pisca - 1))},${Math.round(92 + 110 * (pisca - 1))},${u})`; ctx.fillRect(x + paga, 282, cheia - paga, 58);
-      ctx.strokeStyle = `rgba(243,174,62,${u})`; ctx.lineWidth = 4; ctx.setLineDash([10, 9]);
-      ctx.beginPath(); ctx.moveTo(x + paga, 140); ctx.lineTo(x + paga, 352); ctx.stroke(); ctx.setLineDash([]);
-      ctx.save(); ctx.globalAlpha *= u; texto(ctx, 'diferença', x + cheia, 404, 52, SAFFRON, { alinha: 'right', peso: 700 }); ctx.restore();
-    }
-  };
-
   // O que a Dora vai contando acende aqui, linha a linha, na hora em que ela diz
   const ITENS = CAPITULOS.map(({ id, itens = [] }) => itens.map(([nome, n, trecho, seForPreciso]) => ({ nome, seForPreciso, quando: palavra(id, n, trecho) })));
-  const NOME_DO_NEGOCIO = palavra('mesa', 4, 'antecipação') - 0.1; // "isso se chama"
   // O desenho da tela do meio entra logo depois da virada do capítulo
   const entrada = (t, i) => smoothstep(t - CAPITULOS[i].inicio, 0.3, 0.9);
-  function tituloDaOperacao(capitulo, etapas, t) {
-    if (capitulo.id === 'mesa' && t > NOME_DO_NEGOCIO) return 'Antecipação de recebíveis';
+  function tituloDaOperacao(etapas) {
     const ultima = etapas[etapas.length - 1];
-    if (capitulo.id === 'fx') return 'Sistema central';
     if (!etapas.length) return 'Aurora 7';
     if (etapas.length === 1) return `Esteira de crédito · ${ultima}`;
     return `Esteira de crédito · ${etapas[0]} ${etapas.length === 2 ? 'e' : 'a'} ${ultima}`;
   }
-  function operacao(t, i, desenho) {
+  // O e-mail que enganou a fábrica, enquanto a voz o conta. Quando ela diz quem o mandou, o remetente fica vermelho
+  const CHEGA = falaDe('mesa', 1).t - 0.6, SAI = falaDe('mesa', 1).frases[1].t, GOLPE = palavra('mesa', 1, 'golpista'), noEmail = (t) => t >= CHEGA && t < SAI, falso = (t) => smoothstep(t, GOLPE, GOLPE + 0.35);
+  function email(t) {
+    const { ctx, w } = C, k = falso(t);
+    fundo(C, 'E-mail recebido pela fábrica');
+    [['De', 'Financeiro do comprador', 150], ['Assunto', 'Pedido de R$ 100 mil', 214]].forEach(([rotulo, valor, y], n) => {
+      texto(ctx, rotulo, 40, y, 38, '#8D939C'); texto(ctx, valor, 210, y, queCabe(ctx, [valor], w - 250, 50, { peso: 600 }), n || !k ? AREIA : VERMELHO, { peso: 600 });
+      if (!n && k) { ctx.fillStyle = VERMELHO; ctx.fillRect(210, y - 18, 590 * k, 5); }
+    });
+    texto(ctx, 'Está aprovado. Pode emitir a nota.', 40, 306, 48, k ? '#8D939C' : AREIA);
+    ctx.globalAlpha = k; ctx.strokeStyle = VERMELHO; ctx.lineWidth = 6; ctx.strokeRect(43, 346, 620, 96);
+    texto(ctx, 'Remetente falso', 72, 416, 66, VERMELHO, GRANDE); ctx.globalAlpha = 1;
+    C.textura.needsUpdate = true;
+  }
+  function operacao(t, i) {
+    if (noEmail(t)) { email(t); return; }
     const capitulo = CAPITULOS[i], { ctx, w } = C, etapas = etapasDe(capitulo.gates), itens = ITENS[i];
-    fundo(C, tituloDaOperacao(capitulo, etapas, t));
+    fundo(C, tituloDaOperacao(etapas));
     ctx.globalAlpha = entrada(t, i);
-    if (desenho) DESENHOS[desenho](ctx, t);
-    else if (capitulo.id === 'academia') {
-      texto(ctx, 'Academia B4', 40, 196, 104, AREIA, GRANDE);
-      [['7', 'cursos', 40], ['55', 'módulos', 400]].forEach(([n, nome, x]) => {
-        texto(ctx, n, x, 390, 150, SAFFRON, GRANDE);
-        texto(ctx, nome, x + (n.length > 1 ? 196 : 104), 390, 54, AREIA);
-      });
-    } else if (!itens.length) {
+    if (!itens.length) {
       texto(ctx, capitulo.area, 40, 226, queCabe(ctx, [capitulo.area], w - 80, 124, GRANDE), AREIA, GRANDE);
       texto(ctx, capitulo.titulo, 40, 318, queCabe(ctx, [capitulo.titulo], w - 80, 66), SAFFRON);
     } else {
@@ -213,14 +144,16 @@ export function criarTelas() {
         const clarao = acende * Math.exp(-Math.max(t - quando - 0.2, 0) * 3); // a linha pisca quando a Dora a diz
         if (clarao > 0.02) { ctx.fillStyle = `rgba(243,174,62,${0.26 * clarao})`; ctx.fillRect(x - 12, y - 48, w / colunas - 46, 62); }
         ctx.fillStyle = aceso && !seForPreciso ? SAFFRON : APAGADO;
-        if (capitulo.id === 'fx') { ctx.beginPath(); ctx.arc(x + 16, y - 16, 12, 0, 7); ctx.fill(); } // aqui são lugares, e não tarefas cumpridas
-        else ctx.fillRect(x, y - 32, 32, 32);
+        ctx.fillRect(x, y - 32, 32, 32);
         if (aceso && seForPreciso) { ctx.strokeStyle = SAFFRON; ctx.lineWidth = 4; ctx.strokeRect(x + 2, y - 30, 28, 28); } // a vez dela pode não chegar: sem o visto
-        else if (aceso && capitulo.id !== 'fx') { // o visto dentro do quadradinho
+        else if (aceso) { // o visto dentro do quadradinho
           ctx.strokeStyle = FUNDO; ctx.lineWidth = 6;
           ctx.beginPath(); ctx.moveTo(x + 7, y - 16); ctx.lineTo(x + 14, y - 8); ctx.lineTo(x + 26, y - 24); ctx.stroke();
         }
-        texto(ctx, nome, x + 50, y, letra, aceso ? AREIA : '#7D838C');
+        if (aceso || capitulo.id !== 'verdade') texto(ctx, nome, x + 50, y, letra, aceso ? AREIA : '#7D838C'); // em Marte, a tela não conta antes da hora o que o comprador vai dizer
+      });
+      if (capitulo.id === 'credito') [0, 1, 2].forEach((k) => { // ninguém decide sozinho: três, no mínimo, e um acende depois do outro
+        ctx.fillStyle = t > itens[1].quando + 0.35 * (k + 1) ? SAFFRON : APAGADO; ctx.beginPath(); ctx.arc(112 + k * 58, 396, 20, 0, 7); ctx.fill();
       });
     }
     if (etapas.length) {
@@ -237,8 +170,9 @@ export function criarTelas() {
   }
   // Tudo o que muda a tela, em poucas partes: ela só é refeita quando uma delas muda, e saltar no tempo não a deixa pela metade
   const estadoDaOperacao = (t, i) => {
+    if (noEmail(t)) return `e-mail ${Math.round(falso(t) * 10)}`;
     const linhas = ITENS[i].map(({ quando }) => (t < quando ? 0 : Math.min(Math.round((t - quando) * 12), 14)));
-    return `${i} ${Math.round(entrada(t, i) * 8)} ${linhas.join()} ${t > NOME_DO_NEGOCIO}`;
+    return `${i} ${Math.round(entrada(t, i) * 8)} ${linhas.join()}`;
   };
 
   function prazo({ nome, antes, grande, dia, andou, atrasou }, soSinais) {
@@ -269,11 +203,11 @@ export function criarTelas() {
     texturas: { Tela_E: E.textura, Tela_C: C.textura, Tela_D: D.textura },
     // Cada tela só é redesenhada quando muda: o mapa sempre, a do meio quando uma linha acende, o prazo quando o dia vira.
     // soSinais: no celular em pé as laterais aparecem cortadas, então ficam sem texto
-    // relogio: a hora da voz, que com movimento reduzido não é a da imagem. As linhas acendem com ela; os desenhos, que se mexem, seguem a imagem
+    // relogio: a hora da voz, que com movimento reduzido não é a da imagem. As linhas acendem com ela
     desenhar(t, relogio, i, corpo, nave, soSinais) {
       navegacao(t, i, corpo, nave, soSinais);
-      const desenho = planoEm(t)?.tela, estado = desenho ? `${desenho} ${t.toFixed(2)}` : estadoDaOperacao(relogio, i);
-      if (operacaoDe !== estado) { operacao(desenho ? t : relogio, i, desenho); operacaoDe = estado; }
+      const estado = estadoDaOperacao(relogio, i);
+      if (operacaoDe !== estado) { operacao(relogio, i); operacaoDe = estado; }
       const dia = prazoEm(t, i), qual = `${dia.antes}${dia.grande}${soSinais}`;
       if (prazoDe !== qual) { prazo(dia, soSinais); prazoDe = qual; }
     },

@@ -1,0 +1,19 @@
+{
+ "abertura": { "titulo": ["ACADEMIA", "GRUPO B4"], "frase": "O espaço nos mostra mais do que conseguimos ver.", "texto": "Cada planeta é uma área do Grupo B4. Role e venha junto.", "dica": "Role para começar" },
+ "paradas": [
+  { "corpo": "Sun", "titulo": ["SOL", "FX"], "area": "O sistema do Grupo B4", "frase": "Tudo gira em torno dele.", "texto": "O FX guarda clientes, notas, limites e decisões. Cada planeta em volta é uma área da empresa." },
+  { "corpo": "Mercury", "titulo": ["MERCÚRIO", "COMERCIAL"], "area": "Diretoria Comercial", "frase": "Toda proposta começa com uma visita.", "texto": "O superintendente e o gerente conhecem a empresa de perto: o que ela vende, para quem e quanto precisa." },
+  { "corpo": "Moon", "titulo": ["LUA", "CRÉDITO"], "area": "Informação de Mercado e Crédito", "frase": "Aqui, palavra não basta.", "texto": "A pesquisa consulta o birô de crédito e a Justiça. O Crédito propõe um limite, e quem decide é o Comitê." },
+  { "corpo": "Titan", "titulo": ["TITÃ", "CONTRATO"], "area": "Jurídico e Formalização", "frase": "Ninguém assina sem ser conferido.", "texto": "O Jurídico revisa o contrato, a Formalização confere quem pode assinar, e a assinatura é digital." },
+  { "corpo": "Venus", "titulo": ["VÊNUS", "LASTRO"], "area": "Portal do cliente", "frase": "PDF, qualquer um edita.", "texto": "Vale o XML assinado, conferido na SEFAZ. Lastro é a prova da venda real por trás do título." },
+  { "corpo": "Mars", "titulo": ["MARTE", "CHECAGEM"], "area": "Checagem", "frase": "Quem liga para nós não é fonte.", "texto": "A equipe acha o telefone certo e liga para o comprador. É aqui que a venda falsa cai." },
+  { "corpo": "Jupiter", "titulo": ["JÚPITER", "MESA"], "area": "Mesa de Operações e o fundo", "frase": "A última conferência antes do fundo.", "texto": "A Mesa olha a taxa, os vencidos e o caixa. O fundo compra as vendas a prazo, e a empresa recebe hoje." },
+  { "corpo": "Saturn", "titulo": ["SATURNO", "ENTREGA"], "area": "Checagem, depois do pagamento", "frase": "A mercadoria chegou?", "texto": "A Checagem liga de novo. O comprador dita a nota, o valor e a data. O canhoto assinado é o recibo da entrega." },
+  { "corpo": "Uranus", "titulo": ["URANO", "MONITORAMENTO"], "area": "Monitoramento", "frase": "O Sino toca sozinho.", "texto": "Cada título é vigiado até o vencimento. Se algo atrasa ou um nome fica restrito, o alarme avisa." },
+  { "corpo": "Neptune", "titulo": ["NETUNO", "COBRANÇA"], "area": "Cobrança e Recuperação", "frase": "Cada etapa guardou uma prova.", "texto": "Lembrete, conversa, acordo. Sem acordo, as provas de cada parada sustentam a cobrança." },
+  { "corpo": "Pluto", "titulo": ["PLUTÃO", "CONTROLADORIA"], "area": "Controladoria e Relações com Investidores", "frase": "Quem investe vê a conta inteira.", "texto": "A Contabilidade lança, a Controladoria mede perdas e concentração, e o relatório sai todo mês." },
+  { "corpo": "Earth", "titulo": ["TERRA", "ACADEMIA"], "area": "As áreas que sustentam a casa", "frase": "A empresa inteira sustenta a viagem.", "texto": "Governança, Financeiro, Jurídico, RH, Tecnologia e Marketing. E a Academia B4 prepara a tripulação, em sete cursos." }
+ ],
+ "fim": { "titulo": ["AGORA É", "COM VOCÊ"], "frase": "A fábrica manda outra venda. É verdadeira?", "texto": "Há mais de dez anos, o Grupo B4 faz essa travessia." },
+ "botoes": { "filme": "Assistir ao filme", "licao": "Assistir à lição", "ficha": "Abrir a ficha", "explorar": "Explorar o sistema solar", "cursos": "Ver os sete cursos" }
+}
