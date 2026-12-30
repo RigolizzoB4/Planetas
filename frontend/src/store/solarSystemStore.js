@@ -74,6 +74,7 @@ export const useSolarSystemStore = create((set, get) => ({
   // 'convite' (a abertura), 'jornada' (de mundo em mundo; lib/rolagem.js diz em qual), 'voando' (o filme ou uma lição) ou 'livre' (a exploração)
   viagem: 'convite',
   antesDoVoo: 'livre', // de onde se pediu o filme: é para lá que se volta
+  noSite: false, // nos últimos segundos do filme a câmera já parou na vista da exploração, e a página aparece em volta dela
   navePedida: false, // as peças do filme ao vivo, que pesam mais que o resto do site, só chegam quando alguém o pede
   navePronta: false, // as peças estão na cena, e o primeiro quadro desta partida já foi arrumado atrás do véu
   sem3D: false,

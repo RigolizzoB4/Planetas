@@ -1,23 +1,26 @@
 """As vozes da viagem, feitas com o OmniVoice BR-PT (edwixx/omnivoice-brpt-v15), treinado com português do Brasil. É grátis e, depois de baixado, roda sem internet.
 LICENÇA: o modelo foi publicado como Apache 2.0 em 28/05/2026, sobre o OmniVoice (k2-fsa/OmniVoice). Em 03/07/2026 os autores do OmniVoice passaram a declarar os pesos
 dele como CC-BY-NC, sem uso comercial. Enquanto isso não se resolve, estas vozes são para uso interno: antes de publicar para clientes, confirme com os autores ou troque a voz.
-As vozes foram criadas pelo modelo, sem copiar ninguém: vozes/dora.flac é a amostra aprovada, no ritmo do filme, e tudo o que a Dora diz sai com o timbre dela. Um segundo
-modelo (wav2vec2 em português, Apache 2.0) acha, no som, o instante de cada palavra, e acusa a que saiu errada. Cada fala fica guardada sozinha: mudar uma só refaz a dela."""
+As vozes foram criadas pelo modelo, sem copiar ninguém. A da Dora é a "voz 1", a narradora do BaixaB4, no tom de um mestre de cerimônias: vozes/cerimonia.flac é a amostra, e
+tudo o que ela diz sai com o timbre dela. Um segundo modelo (wav2vec2 em português, Apache 2.0) acha, no som, o instante de cada palavra, e acusa a que saiu errada. E o S do fim
+da sílaba é medido: chiado, como em Portugal, a tomada é refeita. Cada fala fica guardada sozinha: mudar uma só refaz a dela."""
 import hashlib, json, re, unicodedata, warnings
 from functools import lru_cache
 from pathlib import Path
 import numpy as np, soundfile as sf
 MODELO, ALINHADOR, SR, SEMENTE = 'edwixx/omnivoice-brpt-v15', 'jonatasgrosman/wav2vec2-large-xlsr-53-portuguese', 24000, 7
-AMOSTRA = Path(__file__).resolve().parent / 'vozes/dora.flac'
-DIZ = ('Boas-vindas a bordo, comandante. Eu sou a Dora, a voz da Aurora sete. Nossa missão é trazer o dinheiro dessa luz até sexta. '
-       'Há mais de vinte e cinco anos, o Grupo Bê Quatro faz essa travessia.')
+AMOSTRA = Path(__file__).resolve().parent / 'vozes/cerimonia.flac'
+DIZ = ('Senhoras e senhores, boas-vindas a bordo da Aurora sete. Hoje, vamos acompanhar uma venda, do primeiro contato até o pagamento. '
+       'Há mais de dez anos, o Grupo Bê Quatro faz essa travessia.')
 # Quem fala pelo telefone: o comprador; a voz falsa, que se passa por outro; a empresa verdadeira; e o dono da fábrica
-QUEM = {'dora': dict(speed=.97), 'comprador': dict(instruct='male, middle-aged, low pitch', speed=.9), 'falso': dict(instruct='male, young adult, high pitch', speed=1.06),
+# ritmo: sílabas por segundo, o de quem apresenta uma cerimônia. Solta, ela fala a quase 7, e come as vogais que se encontram ("para ele" vira "pra ele")
+QUEM = {'dora': dict(ritmo=5.6), 'comprador': dict(instruct='male, middle-aged, low pitch', speed=.9), 'falso': dict(instruct='male, young adult, high pitch', speed=1.06),
         'empresa': dict(instruct='female, middle-aged, low pitch', speed=.95), 'fabrica': dict(instruct='male, elderly, moderate pitch', speed=.93)}
 # Como a voz deve dizer o que se lê de outro jeito, palavra por palavra
 FALADO = {'B4': 'bê quatro', 'FX': 'éfe xis', 'FIDC': 'fidíqui', 'FIDCs': 'fidíquis', 'NP': 'êne pê', '7': 'sete', 'XML': 'xis ême éle', 'PDF': 'pê dê éfe', 'SEFAZ': 'sefáz', 'CNPJ': 'cê êne pê jóta', 'CPF': 'cê pê éfe',
           'CVM': 'cê vê ême', 'RH': 'érre agá', 'RI': 'érre í', 'PDD': 'pê dê dê', 'CEO': 'siiôu', '100': 'um zero zero', '175': 'cento e setenta e cinco', '2026': 'dois mil e vinte e seis', 'WhatsApp': 'uótisápi', 'Score': 'iscór', 'checklist': 'chéclist',
-          'factoring': 'féctorin', 'tranche': 'tranxe', 'coobrigação': 'co-obrigação', 'cessão': 'sessão', 'Diretoria': 'Diretoría', 'compliance': 'complaiance', 'mail': 'meil', 'mails': 'meils'}
+          'factoring': 'féctorin', 'tranche': 'tranxe', 'coobrigação': 'co-obrigação', 'cessão': 'sessão', 'Diretoria': 'Diretoría', 'compliance': 'complaiance', 'Compliance': 'Complaiance', 'mail': 'meil', 'mails': 'meils',
+          'Kanastra': 'Canástra', 'Limine': 'Límine', 'Menestys': 'Menéstis', 'Trust': 'trâst', 'Credit': 'crédit', 'Partners': 'pártners'}
 dizer = lambda texto: [re.sub(r'\w+', lambda w: FALADO.get(w[0], w[0]), p).replace('E-meil', 'Iméio').replace('e-meil', 'iméio') for p in texto.split()]
 
 def tomadas(falas, quem, maximo=46):
@@ -28,6 +31,10 @@ def tomadas(falas, quem, maximo=46):
         if not grupos or conta + k > maximo: grupos.append([]); conta = 0
         grupos[-1].append(n); conta += k
     return grupos
+
+def dura(texto):
+    """Em quantos segundos a Dora diz o texto: as sílabas, no ritmo dela, e as pausas da pontuação."""
+    return .3 + len(re.findall('[aeiouáéíóúâêôãõàü]+', texto.lower())) / QUEM['dora']['ritmo'] + .45 * len(re.findall(r'[.?!:](?= )', texto)) + .18 * texto.count(',')
 
 @lru_cache(maxsize=1)
 def _motor():
@@ -44,7 +51,7 @@ def _motor():
     m.forward = passada; onda, taxa = sf.read(AMOSTRA, dtype='float32')
     timbre = m.create_voice_clone_prompt(ref_audio=(torch.from_numpy(onda)[None], taxa), ref_text=DIZ)
     def dizer(quem, texto, semente):  # sem o acabamento do modelo, que encurtaria as pausas
-        torch.manual_seed(semente); jeito = QUEM[quem] if quem != 'dora' else {**QUEM[quem], 'voice_clone_prompt': timbre}
+        torch.manual_seed(semente); jeito = QUEM[quem] if quem != 'dora' else {'duration': dura(texto), 'voice_clone_prompt': timbre}
         return np.asarray(m.generate(text=texto, language='pt', postprocess_output=False, **jeito)[0], 'f4')
     return dizer
 
@@ -72,16 +79,17 @@ def soa(palavra):
     for de, para in ((f'(?<=[{V}])s(?=[{V}h])', 'z'), ('sc(?=[eiéíê])|ss|ç|x?c(?=[eiéíê])', 's'), ('[cs]h', 'x'), ('g(?=[eiéíê])', 'j'), ('gu(?=[eiéíê])', 'g'), ('qu(?=[eiéíê])', 'k'), ('qu', 'ku'), ('[qc]', 'k'), ('nh', 'N'), ('lh', 'L'), ('h', ''),
                      ('(ão|am)$', 'ãu'), (f'l(?![{V}])', 'u'), (f'[mn](?![{V}])', 'n'), ('z$', 's'), ('e(?=s?$)', 'i'), ('o(?=s?$)', 'u'), ('ei', 'e'), ('ou', 'o')): w = re.sub(de, para, w)
     return re.sub(r'(.)\1', r'\1', ''.join(c for c in unicodedata.normalize('NFD', w) if not unicodedata.combining(c)))
+def _longe(a, b):
+    """Quantos sons separam duas palavras, já escritas como soam."""
+    p = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        n = [i]
+        for j, y in enumerate(b, 1): n.append(min(p[j] + 1, n[-1] + 1, p[j - 1] + (0 if x == y else .4 if {x, y} in ({'e', 'i'}, {'o', 'u'}, {'x', 's'}, {'x', 'z'}, {'s', 'z'}, {'x', 'k'}) else 1)))
+        p = n
+    return p[-1]
 def _erro(quer, ouviu):
     """Quantos sons separam a palavra do que se ouviu na janela dela, que às vezes pega uma letra das vizinhas. De 1 em diante, vale conferir."""
-    def dist(a, b):
-        p = list(range(len(b) + 1))
-        for i, x in enumerate(a, 1):
-            n = [i]
-            for j, y in enumerate(b, 1): n.append(min(p[j] + 1, n[-1] + 1, p[j - 1] + (0 if x == y else .4 if {x, y} in ({'e', 'i'}, {'o', 'u'}, {'x', 's'}, {'x', 'z'}, {'s', 'z'}, {'x', 'k'}) else 1)))
-            p = n
-        return p[-1]
-    q, o = soa(quer), soa(ouviu); return min(dist(q, o[i:j]) for i in range(min(3, len(o)) + 1) for j in range(max(len(o) - 2, i), len(o) + 1)) if q else 0
+    q, o = soa(quer), soa(ouviu); return min(_longe(q, o[i:j]) for i in range(min(3, len(o)) + 1) for j in range(max(len(o) - 2, i), len(o) + 1)) if q else 0
 
 def _alinhar(x, palavras):
     """[começo, fim] de cada palavra, em segundos: o caminho mais provável das letras do texto pelo som (Viterbi, com um vazio entre elas)."""
@@ -105,11 +113,36 @@ def _alinhar(x, palavras):
         if _erro(palavras[k], soou) >= 1: print(f'  CONFIRA: "{palavras[k]}" saiu como "{soou}" em "{" ".join(palavras[max(k - 3, 0):k + 3])}". Se estiver errada, grave a fala com outra semente ou mude a escrita em FALADO', flush=True)
     return [[round(a, 3), round(b, 3)] for a, b in onde]
 
+_pedida = lambda ouvida, palavras: min(palavras, key=lambda w: _longe(soa(w), soa(ouvida)))  # a palavra do texto que mais se parece com a ouvida
+def chiado(x, palavras=()):
+    """Os "s" de fim de sílaba que saíram chiados, como em Portugal ou no Rio, e quantos foram medidos: [(onde, dB), ...], total. No [s] a força está acima de 5 kHz; no chiado, entre 2 e 4,5.
+    Só antes de pausa ou de consoante surda: antes de vogal, ou de "de", todo mundo o vibra; e o "tch" de "existe" puxa o dele. palavras: o que devia ser dito; "tranche" acaba chiando mesmo."""
+    ouvir, letras = _ouvido(); nomes, ids = {n: c for c, n in letras.items()}, ouvir(x).argmax(1); passo = len(x) / SR / len(ids); f = np.fft.rfftfreq(2048, 1 / SR); ruins, total = [], 0
+    ditas = [(nomes[int(i)], (k + .5) * passo) for k, i in enumerate(ids) if i and (k == 0 or i != ids[k - 1])]
+    for k, (letra, quando) in enumerate(ditas):
+        seguem = [q for q in ditas[k + 1:k + 3] if q[1] - quando < .28]; depois = ''.join(c for c, _ in seguem) or '|'  # mais longe que isso, há uma pausa
+        if letra not in 'sz' or k == 0 or ditas[k - 1][0] == '|' or not re.match(r'\|?([pckqf]|t($|[^eiéíê]))|\|?$', depois): continue
+        if palavras and not re.search('[sz]', _pedida(''.join(c for c, _ in ditas[:k + 1]).split('|')[-1], palavras)): continue
+        melhor = None
+        for d in np.arange(-.07, .071, .01):  # o quadro mais chiante em volta dela, sem voz por baixo
+            i = max(int((quando + d - .0125) * SR), 0); q = x[i:i + int(.025 * SR)]
+            if len(q) < int(.024 * SR): continue
+            P = np.abs(np.fft.rfft(q * np.hanning(len(q)), 2048)) ** 2; alto = P[f > 2000].sum()
+            if alto > 3 * P[(f > 100) & (f < 1000)].sum() and (melhor is None or alto > melhor[0]): melhor = alto, 10 * np.log10(P[f > 5000].sum() / P[(f > 2000) & (f < 4500)].sum())
+        if melhor: total += 1; melhor[1] < 2 and ruins.append((''.join(c for c, _ in ditas[max(k - 8, 0):k + 3]).replace('|', ' '), round(float(melhor[1]), 1)))
+    return ruins, total
+
 def _tomada(quem, palavras, guarda, semente):
     """O som (24 kHz) de uma tomada inteira e o [começo, fim] de cada palavra."""
     chave = hashlib.sha1(repr((MODELO, quem, sorted(QUEM[quem].items()), palavras, semente, AMOSTRA.read_bytes() if quem == 'dora' else b'')).encode()).hexdigest()[:16]
     som, tempos = Path(guarda) / f'{chave}.flac', Path(guarda) / f'{chave}.palavras.json'
-    if not som.exists(): x = _motor()(quem, ' '.join(palavras), semente); som.parent.mkdir(parents=True, exist_ok=True); sf.write(som, x, SR, subtype='PCM_16')
+    if not som.exists():
+        melhor = None
+        for vez in range(4):  # a de menos chiado; sem nenhum, a primeira
+            x = _motor()(quem, ' '.join(palavras), semente + 14 * vez); ruins, medidos = chiado(_limpar(x), palavras); melhor = min(melhor or (len(ruins), x), (len(ruins), x), key=lambda q: q[0])
+            if not ruins: break
+            print(f'  chiado em {len(ruins)} de {medidos}: {ruins}', flush=True)
+        som.parent.mkdir(parents=True, exist_ok=True); sf.write(som, melhor[1], SR, subtype='PCM_16')
     x = _limpar(sf.read(som, dtype='float32')[0])
     if not tempos.exists(): tempos.write_text(json.dumps(_alinhar(x, palavras))); print(f'  {quem}: {" ".join(palavras)[:60]} ({len(x) / SR:.1f} s)', flush=True)
     return x, json.loads(tempos.read_text())
@@ -122,7 +155,8 @@ def silencio(x, a, b):  # o maior trecho quieto entre os instantes a e b, em seg
 def falar(quem, falas, guarda, semente=SEMENTE):
     """falas: as palavras de cada uma, como são ditas. De cada uma volta o som (24 kHz) e o [começo, fim] de cada palavra. Frase curta, dita sozinha, sai apressada e com entonação
     de lista: por isso as que faltam são ditas juntas, numa tomada só, e separadas no silêncio. Mas cada fala fica guardada sozinha, para trocar uma sem mexer nas outras: apague o arquivo dela."""
-    onde = [Path(guarda) / 'falas' / hashlib.sha1(repr((MODELO, quem, d)).encode()).hexdigest()[:16] for d in falas]
+    timbre = (hashlib.sha1(AMOSTRA.read_bytes()).hexdigest(), QUEM[quem]['ritmo']) if quem == 'dora' else ()
+    onde = [Path(guarda) / 'falas' / hashlib.sha1(repr((MODELO, quem, d, *timbre)).encode()).hexdigest()[:16] for d in falas]
     if not all(p.with_suffix('.flac').exists() for p in onde):
         x, tempos = _tomada(quem, sum(falas, []), guarda, semente); n = 0; onde[0].parent.mkdir(parents=True, exist_ok=True)
         pausa = lambda k: [0, tempos[0][0]] if k == 0 else [tempos[-1][1], len(x) / SR] if k == len(tempos) else silencio(x, tempos[k - 1][1], tempos[k][0])  # a que vem antes da palavra k
@@ -136,4 +170,5 @@ def falar(quem, falas, guarda, semente=SEMENTE):
 if __name__ == '__main__':  # python voz.py: o conferidor não pode acusar o que soa igual, nem deixar passar o que não soa
     assert all(_erro(a, b) < 1 for a, b in (('missão', 'mição'), ('sexta.', 'cexta'), ('vazio', 'vasio'), ('bê quatro', 'be quatro'), ('honra', 'onra')))
     assert all(_erro(a, b) >= 1 for a, b in (('liga', 'viga'), ('barrada', 'varrada'), ('travessia.', 'travessi'), ('Mercúrio.', '')))
+    assert _pedida('trans', ('três', 'os', 'tranxe.')) == 'tranxe.'  # "tranche" chia mesmo: chiado não a acusa
     assert dizer('O FIDC e os e-mails: código 100.') == ['O', 'fidíqui', 'e', 'os', 'iméios:', 'código', 'um zero zero.']; print('ok')

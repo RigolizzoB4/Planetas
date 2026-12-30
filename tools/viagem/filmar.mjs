@@ -36,8 +36,8 @@ await pagina.waitForSelector('.viagem-principal:not(:disabled)', { timeout: 2400
 console.log('placa:', await pagina.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), x = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER); }));
 // as texturas de perto entram uma a uma depois do convite: o filme espera a rede ficar quieta
 await pagina.waitForLoadState('networkidle', { timeout: 240000 }).catch(() => {}); await pagina.waitForTimeout(9000);
-// Num vídeo não há o que clicar: saem os comandos, a barra e os botões do fim. O nome da área entra no começo de cada capítulo e sai sozinho, no relógio do filme
-await pagina.addStyleTag({ content: `.viagem-comandos, .viagem-progresso, .viagem-voo::before, .viagem-fim > div, .viagem-fim svg { display: none !important } .viagem-fim, .viagem-tarja { animation: none !important }
+// Num vídeo não há o que clicar: saem os comandos e a barra. O nome da área entra no começo de cada capítulo e sai sozinho, no relógio do filme
+await pagina.addStyleTag({ content: `.viagem-comandos, .viagem-progresso, .viagem-voo::before { display: none !important } .viagem-tarja { animation: none !important }
 @keyframes area-no-filme { 0% { opacity: 0; transform: translateY(-6px) } 8% { opacity: 1; transform: none } 84% { opacity: 1 } 100% { opacity: 0 } } .viagem-area { animation: area-no-filme 4.6s .5s both !important; transition: none !important }` });
 await pagina.evaluate(() => {
   let agora = performance.now(), id = 0; const fila = [], vistas = new WeakSet();

@@ -300,7 +300,7 @@ void main() {
       compor(); pronta ??= carregar().catch((erro) => console.warn('[mundos]', erro?.message || erro));
     },
     forca(k) { u.uForca.value = k; }, // quanto o mundo aparece no lugar do céu preto. Com 0, nem a conta é feita
-    inundar(k, seguinte) { u.uInunda.value = k; encher(MUNDOS[seguinte] ? seguinte : chave); }, // a cor que cobre tudo é a do mundo que vem
+    inundar(k, seguinte) { u.uInunda.value = k; encher(MUNDOS[seguinte] ? seguinte : chave); }, // quanto a passagem tinge, e com a cor de quem: a do mundo que vem
     letreiro(k) { u.uLetreiro.value = k; },
     encaixar(k, x, y) { encaixe = [k, x, y]; if (pose) assentar(); }, // as letras k vezes maiores e com o centro da tela em x e y: ao lado de uma ficha aberta
     dentro(sim) { if (Boolean(u.uDentro.value) === sim) return; u.uDentro.value = Number(sim); arejar(); }, // visto pela janela da nave: nuvem, vento e grão ficam todos lá fora

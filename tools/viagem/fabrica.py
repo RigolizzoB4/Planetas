@@ -1,7 +1,7 @@
 """A fábrica do filme, de noite, pintada em camadas de luz. De perto, do pátio: uma imagem com tudo apagado e o luar, três só com
 as luzes dela (o meio, os vizinhos, o resto) e duas com a luz dourada que chega, no alto e perto do telhado. De longe, para a
 abertura: o luar e a luz branca que sai dela, no telhado e já no alto. No fim, do mesmo lugar: o luar, as janelas acesas e o
-amanhecer. E os quadros de objetos: a visita do Comercial (um capacete e os documentos), a assinatura do contrato num tablet, as três notas,
+amanhecer. E os quadros de objetos: a visita do Comercial (dois capacetes e os documentos), a assinatura do contrato num tablet, as três notas,
 a doca do comprador (o celular e o comprovante) e a mesa das provas (o tablet, a nota, o comprovante e o celular). E o caminhão parado na estrada. O site soma as camadas no tempo certo (fabrica.js). É uma fábrica inventada, e ninguém aparece nela.
 Uso: PAPEIS=<pasta de papeis.py> blender -b -P fabrica.py -- <pasta de saída> [largura] [amostras] [só estas camadas]"""
 import bpy, math, os, random, sys
@@ -184,7 +184,7 @@ def caminhao(x, y, a, por_tras=False):
     por(caixa('grade', (0, -6.03, 1.22), (1.3, .05, .34), FERRO)); arredondar(por(caixa('parachoque', (0, -6.08, .66), (2.4, .22, .34), FERRO)), .05)
     if por_tras: traseira(por)
 caminhao(-15.5, -10.5, .02); caminhao(17.5, -8.0, -.03)
-# os objetos que contam a visita e a entrega. Ninguém aparece: há um capacete, papéis e um celular, cada um no lugar em que alguém os deixou
+# os objetos que contam a visita e a entrega. Ninguém aparece: há capacetes, papéis e um celular, cada um no lugar em que alguém os deixou
 def vazio(nome, lugar, giro=(0, 0, 0)): o = bpy.data.objects.new(nome, None); o.location = lugar; o.rotation_euler = giro; casa.objects.link(o); return o
 def por_em(pai, *pecas):
     for q in pecas: q.parent = pai
@@ -232,7 +232,7 @@ def caixote(lugar, w, d, h, giro=0.0):  # de tábuas, com os cantos reforçados
         for k in (-1, 1): pecas.append(arredondar(caixa('t', (k * (w / 2 - .055), lado * (d / 2 + .010), h / 2 - .02), (h - .05, .020, .085), MADEIRA), .003)); pecas[-1].rotation_euler[1] = math.pi / 2
     return por_em(vazio('caixote', lugar, (0, 0, giro)), *pecas)
 CENAS, TELAS = {}, {}
-# a visita: num caixote, no pátio, diante do portão aberto, o capacete de quem veio e os documentos da empresa, já conferidos
+# a visita: num caixote, no pátio, diante do portão aberto, os capacetes de quem veio e os documentos da empresa, já conferidos
 VX, VY, ALTO = -5.40, -19.80, .93; PLASTICO = mat('capacete_branco', (.66, .66, .63), .26)
 nt = PLASTICO.node_tree; b = nt.nodes['Principled BSDF']; n = nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 26; n.inputs['Detail'].default_value = 8; r = nt.nodes.new('ShaderNodeMapRange'); r.inputs['From Min'].default_value, r.inputs['From Max'].default_value, r.inputs['To Min'].default_value, r.inputs['To Max'].default_value = .35, .75, .20, .46; nt.links.new(n.outputs[0], r.inputs[0]); nt.links.new(r.outputs[0], b.inputs['Roughness'])  # riscado de uso
 g = nt.nodes.new('ShaderNodeTexCoord'); sep = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(g.outputs['Object'], sep.inputs[0])  # e a marca, colada na frente: a volta do casco e a altura viram a largura e a altura do adesivo
@@ -289,6 +289,7 @@ por_em(CENAS['visita'][-1], arredondar(caixa('caixinha', (0, 0, .11), (.34, .20,
 # a assinatura: no lugar da prancheta da visita, um tablet; o contrato, a assinatura e o selo, quem os desenha na tela é fabrica.js
 def tablet(lugar, giro): return por_em(vazio('tablet', lugar, giro), arredondar(placa('tablet', .190, .262, .014, .0075, mat('tablet', (.020, .020, .022), .30, .6)), .0018), placa('vidro_t', .184, .256, .0120, .0004, mat('vidro_tablet', (.004, .004, .005), .10), .0005))
 CENAS['assina'] = [q for q in CENAS['visita'] if not q.name.startswith('prancheta')] + [tablet((VX + .185, VY - .040, ALTO + .122), (math.radians(66), 0, -.12))]
+CENAS['visita'].append(capacete((VX - .425, VY + .150, ALTO + .021), (0, 0, math.pi - .12), PLASTICO))  # são dois na visita: o gerente e o superintendente
 # duas mesas vistas de cima, cada objeto na luz dele: as três notas que a fábrica emite; e, no fim, o que cada parada guardou
 NX, RX, TAMPA = 1200, 1240, .75
 for cx in (NX, RX):

@@ -180,7 +180,7 @@ describe('fim', () => {
   };
   test('os cursos, na ordem da trilha, com o aviso do login; e o link dos créditos', async () => {
     await ateOFim(); expect([...por('viagem-cursos').querySelectorAll('ol a')].map((a) => a.href)).toEqual(['https://portal/curso-fidc.html', 'https://portal/curso-antifraude.html', 'https://portal/curso-credito.html']);
-    expect(por('viagem-cursos').textContent).toContain('Comece por Fundamentos, depois Antifraude e Normativo de Crédito.'); expect(por('viagem-cursos').textContent).toContain('login da B4');
+    expect(por('viagem-cursos').textContent).toContain('Comece por Fundamentos, Antifraude e Normativo de Crédito.'); expect(por('viagem-cursos').textContent).toContain('login da B4');
     expect(por('viagem-cursos').querySelector('a[href="#creditos"]')).not.toBeNull();
     clicar(por('explorar-planetas')); expect(por('viagem-cursos')).toBeNull();
   });

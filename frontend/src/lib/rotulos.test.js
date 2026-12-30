@@ -12,6 +12,10 @@ describe('rótulo de cada corpo na cena', () => {
     expect(textoDoRotulo({ chave: 'Earth' }, terra)).toEqual({ texto: 'Terra', sub: 'User Interface (exemplo)' });
   });
 
+  test('satélite que leva um curso: o nome dele e, embaixo, o do curso', () => {
+    expect(textoDoRotulo({ chave: 'Curso FIDC' }, { name: 'Fundamentos de FIDC', type: 'curso', customFields: { moduleName: 'Curso · 11 módulos', satelite: 'Hubble' } })).toEqual({ texto: 'Hubble', sub: 'Curso · Fundamentos de FIDC' });
+  });
+
   test('sem registro ou sem módulo nos dados, vale o nome do corpo em português', () => {
     expect(textoDoRotulo({ chave: 'Mercury' }, undefined)).toEqual({ texto: 'Mercúrio', sub: '' });
     expect(textoDoRotulo({ chave: 'Moon' }, { name: 'Lua', customFields: {} })).toEqual({ texto: 'Lua', sub: '' });

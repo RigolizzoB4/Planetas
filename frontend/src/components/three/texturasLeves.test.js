@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { soltarImagens, subirFoto, texturasLeves } from './texturasLeves';
+import { telaPintada, soltarImagens, subirFoto, texturasLeves } from './texturasLeves';
 
 const TEXTURE_2D = 0x0DE1, CUBO = 0x8513, RGBA8 = 0x8058, SRGB8_ALPHA8 = 0x8C43, RGBA16F = 0x881A, RGBA = 0x1908, BYTE = 0x1401;
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0', MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Chrome/140.0';
@@ -45,9 +45,9 @@ test('a cópia da tela não tem imagem para esperar: a textura é criada antes d
 test('uma foto grande sobe em faixas e só fecha no fim; uma comum, de uma vez', async () => {
   global.createImageBitmap = jest.fn(async (_, x, y, width, height) => ({ width, height, close: jest.fn() }));
   const renderer = { initTexture: jest.fn(), copyTextureToTexture: jest.fn() }, foto = (lado) => Object.assign(new THREE.Texture({ width: lado, height: lado, close: jest.fn() }), { onUpdate: jest.fn() });
-  const comum = foto(2048); await subirFoto(renderer, comum); expect(renderer.initTexture).toHaveBeenCalledWith(comum); expect(renderer.copyTextureToTexture).not.toHaveBeenCalled();
+  const comum = foto(1024); await subirFoto(renderer, comum); expect(renderer.initTexture).toHaveBeenCalledWith(comum); expect(renderer.copyTextureToTexture).not.toHaveBeenCalled();
   const grande = foto(4096), fechar = grande.onUpdate; await subirFoto(renderer, grande);
-  expect(renderer.copyTextureToTexture.mock.calls.map(([{ y }, faixa]) => [y, faixa.image.height])).toEqual([[0, 1024], [1024, 1024], [2048, 1024], [3072, 1024]]); expect(fechar).toHaveBeenCalledTimes(1); expect(grande.userData.vindo).toBeUndefined();
+  expect(renderer.copyTextureToTexture.mock.calls.map(([{ y }, faixa]) => [y, faixa.image.height])).toEqual(Array.from({ length: 16 }, (_, n) => [n * 256, 256])); expect(fechar).toHaveBeenCalledTimes(1); expect(grande.userData.vindo).toBeUndefined();
   delete global.createImageBitmap;
 });
 test('a foto jogada fora enquanto esperava a vez não sobe de novo, já fechada; a que está na placa segue', async () => {
@@ -76,4 +76,7 @@ describe('soltarImagens', () => {
   test('imagem comum, como as do Safari, fica como está', () => {
     const material = new THREE.MeshStandardMaterial({ map: new THREE.Texture({ width: 4, height: 4 }) }); soltarImagens(modelo(material)); expect(material.map.onUpdate).toBeNull();
   });
+});
+test('a tela que o site escreve vai em bytes comuns, com a cor desfeita no shader: na textura sRGB, cada envio passava pela memória', () => {
+  const x = telaPintada(document.createElement('canvas')); expect([x.isCanvasTexture, x.isVideoTexture, x.colorSpace]).toEqual([true, true, THREE.SRGBColorSpace]); expect(() => x.update()).not.toThrow();
 });

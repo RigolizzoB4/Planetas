@@ -14,7 +14,7 @@ import { fazerGesto, GESTO_DA_TECLA } from './lib/gestos';
 
 function App() {
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const { fetchObjects, fetchScene, isLoading, error, sidebarOpen, useOfflineFallback, viagem, sceneReady, sem3D } = useSolarSystemStore();
+  const { fetchObjects, fetchScene, isLoading, error, sidebarOpen, useOfflineFallback, viagem, noSite, sceneReady, sem3D } = useSolarSystemStore();
 
   useEffect(() => {
     fetchObjects();
@@ -34,7 +34,7 @@ function App() {
   };
 
   // Na jornada e no filme só existe a cena: os menus são da exploração. A ficha também abre por cima de um mundo da jornada
-  const soACena = ['voando', 'jornada'].includes(viagem) || (viagem === 'convite' && sceneReady);
+  const soACena = viagem === 'jornada' || (viagem === 'voando' && !noSite) || (viagem === 'convite' && sceneReady);
 
   // Com o foco na cena, as setas giram, e + e − aproximam e afastam: o mesmo que arrastar e pinçar
   const aoTeclar = (e) => {
@@ -43,7 +43,7 @@ function App() {
     e.preventDefault();
     fazerGesto(gesto);
   };
-  const comTeclado = soACena || sem3D ? {} : {
+  const comTeclado = soACena || viagem === 'voando' || sem3D ? {} : {
     tabIndex: 0, role: 'region', onKeyDown: aoTeclar, 'aria-label': 'Sistema solar em 3D. As setas giram a cena; + aproxima e − afasta.'
   };
 

@@ -30,6 +30,9 @@ const TELAS = {
   assina: [[5.6495, 0.0100, -2.9303, -0.0005, 2.3591, -0.5514, -0.0004, -0.0874, 1]],
   provas: [[4.9708, -0.6356, -0.1204, -0.1799, 2.6873, -0.8131, 0, -0.3381, 1], [12.1011, 1.0498, -10.5799, 0.3446, 4.3856, -1.8738, -0.0006, -0.3379, 1]]
 };
+// A fila da greve, do caminhão mais perto ao mais longe: onde, na largura da imagem, acaba um e começa o outro; e, de cada um, de quanto em quanto tempo o pisca-alerta bate e com que atraso, em segundos: juntos, pareciam um letreiro
+const FILA = [0.598, 0.510, 0.463, 0.4505, 0.432], PISCAS = [[0.78, 0], [0.71, 0.33], [0.86, 0.58], [0.74, 0.12], [0.82, 0.47], [0.69, 0.24]];
+export const piscaDaFila = (t) => PISCAS.map(([dura, atraso]) => { const s = ((t + atraso) % dura) / dura; return smoothstep(s, 0, 0.16) * (1 - smoothstep(s, 0.46, 0.68)); });
 const DIVISAS = { notas: [0.35, 0.65, 2], provas: [0.29, 0.525, 0.80] }; // onde, na largura da imagem, acaba a luz de um objeto e começa a do outro
 // A cor da terceira camada em cada cena: a venda, o dinheiro, a tela do celular e o amanhecer
 const BRANCA = new THREE.Color(0.95, 0.93, 0.88), OURO = new THREE.Color(1, 0.62, 0.22), FRIA = new THREE.Color(0.12, 0.62, 0.72), ALERTA = new THREE.Color(1, 0.34, 0.04); // a venda, o dinheiro, a falsa e o pisca-alerta
@@ -39,7 +42,7 @@ const TELA = new THREE.Color(0.80, 0.90, 1), DO_DIA = new THREE.Color(1.1, 0.62,
 // emPe: outro enquadramento, para a tela de celular, onde só cabe um quarto da largura
 const CENAS = {
   partida: { imagem: 'longe', topo: TELHADO.longe[1], perto: [0.88, 0.76], meio: [0.47, 0.467], base: [0, 0.03], fixa: 0.54, emPe: { perto: [0.93, 0.86], meio: [0.687, 0.687], base: [0, 0.01] } },
-  visita: { imagem: 'visita', topo: 0.66, perto: [0.82, 0.70], meio: [0.47, 0.475], base: [0.02, 0.08], emPe: { perto: [0.94, 0.92], meio: [0.335, 0.62], base: [0.02, 0.03] } }, // em pé, a câmera passa do capacete aos documentos
+  visita: { imagem: 'visita', topo: 0.66, perto: [0.84, 0.74], meio: [0.45, 0.455], base: [0.02, 0.08], emPe: { perto: [0.94, 0.92], meio: [0.26, 0.62], base: [0.02, 0.03] } }, // em pé, a câmera passa dos capacetes aos documentos
   vendas: { imagem: 'visita', topo: 0.80, perto: [0.66, 0.60], meio: [0.60, 0.61], base: [0.22, 0.25], emPe: { perto: [0.86, 0.80], meio: [0.62, 0.62], base: [0.12, 0.14] } }, // as três vendas, em cima dos documentos dela
   apagada: { imagem: 'perto', topo: TELHADO.perto[1], perto: [0.90, 0.82], meio: [0.47, 0.46], base: [0.02, 0.05], emPe: { perto: [0.99, 0.95], meio: [0.42, 0.44], base: [0, 0] } }, // o mesmo galpão, ainda sem luz
   // O contrato na tela: de quem o revisa, com o capacete da visita ao lado, até de perto, na assinatura e no selo
@@ -90,19 +93,19 @@ const NA_MESA = [0.165, 0.41, 0.875, 0.66]; // o contrato, a nota, o celular e, 
 export const naProva = (t, provas) => NA_MESA.reduce((x, meio, k) => {
   if (!k) return meio - 0.02 * (1 - smoothstep(t, provas[0] - 2.5, provas[0] + 0.3));
   const anda = meio - NA_MESA[k - 1], longe = Math.abs(anda) > 0.3;
-  return x + anda * smootherstep(t, longe ? provas[k - 1] : provas[k] - 0.9, provas[k] + (longe ? 0.6 : 0.3));
+  return x + anda * smootherstep(t, longe ? provas[k - 1] - 0.1 : provas[k] - 0.9, provas[k] + (longe ? 0.6 : 0.3));
 }, 0);
 
 export function criarFabrica() {
   const uniforms = {
     tLuar: { value: null }, tLuzes: { value: null }, tOuro: { value: null }, // as três camadas da vista que está na tela
     uLevas: { value: new THREE.Vector3() }, uCorte: { value: new THREE.Vector4(0, 0, 1, 1) }, uOuro: { value: new THREE.Vector2() },
-    ...uniformesDoCeu(), uCor: { value: new THREE.Color() }, uHorizonte: { value: 0.3 }, uLuar: { value: 4 }, uColorida: { value: 0 }, uFechado: { value: 0 }, uTroca: { value: 0 }, uSoData: { value: 0 }, uEscuro: { value: 1 }, uVoz: { value: 0 }, uSobra: { value: 1 }, uPapel: { value: 1 }, uVapor: { value: 0 }, uTempo: { value: 0 }, tTitulo: { value: null }, uCaixa: { value: new THREE.Vector4(0, 0, 1, 1) }, uTitulo: { value: 0 }, uLetra: { value: new THREE.Vector3() }, uTinta: { value: new THREE.Vector3(1, 1, 1) }, uNevoa: { value: new THREE.Vector3() }, uPorta: { value: new THREE.Vector3() }, uDeOnde: { value: new THREE.Vector2() }, uZonas: { value: new THREE.Vector4() }, uDivisas: { value: new THREE.Vector3() }, uLado: { value: new THREE.Vector2() }, uTela: { value: [new THREE.Matrix3(), new THREE.Matrix3()] }, uMostra: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uChamines: { value: [new THREE.Vector3(), new THREE.Vector3()] }
+    ...uniformesDoCeu(), uCor: { value: new THREE.Color() }, uHorizonte: { value: 0.3 }, uLuar: { value: 4 }, uColorida: { value: 0 }, uFechado: { value: 0 }, uTroca: { value: 0 }, uSoData: { value: 0 }, uEscuro: { value: 1 }, uVoz: { value: 0 }, uSobra: { value: 1 }, uPapel: { value: 1 }, uVapor: { value: 0 }, uTempo: { value: 0 }, uFila: { value: PISCAS.map(() => 1) }, tTitulo: { value: null }, uCaixa: { value: new THREE.Vector4(0, 0, 1, 1) }, uTitulo: { value: 0 }, uLetra: { value: new THREE.Vector3() }, uTinta: { value: new THREE.Vector3(1, 1, 1) }, uNevoa: { value: new THREE.Vector3() }, uPorta: { value: new THREE.Vector3() }, uDeOnde: { value: new THREE.Vector2() }, uZonas: { value: new THREE.Vector4() }, uDivisas: { value: new THREE.Vector3() }, uLado: { value: new THREE.Vector2() }, uTela: { value: [new THREE.Matrix3(), new THREE.Matrix3()] }, uMostra: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uChamines: { value: [new THREE.Vector3(), new THREE.Vector3()] }
   };
   const malha = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms, depthTest: false, depthWrite: false, // cobre a tela inteira
     vertexShader: 'varying vec2 vUv, vQuadro; uniform vec4 uCorte; void main(){ vQuadro = uv; vUv = uCorte.xy + uv * uCorte.zw; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `uniform sampler2D tLuar, tLuzes, tOuro; uniform vec3 uLevas, uCor; uniform vec2 uOuro; uniform float uEscuro, uHorizonte, uLuar, uColorida, uFechado, uTroca, uSoData, uVoz, uSobra, uPapel, uVapor, uTempo; uniform vec3 uChamines[2], uDivisas, uMostra[2]; uniform vec4 uZonas; uniform vec2 uLado, uDeOnde; uniform vec3 uTinta, uNevoa, uPorta, uLetra; uniform sampler2D tTitulo; uniform vec4 uCaixa; uniform float uTitulo; uniform mat3 uTela[2]; varying vec2 vUv, vQuadro;
+    fragmentShader: `uniform sampler2D tLuar, tLuzes, tOuro; uniform vec3 uLevas, uCor; uniform vec2 uOuro; uniform float uEscuro, uHorizonte, uLuar, uColorida, uFechado, uTroca, uSoData, uVoz, uSobra, uPapel, uVapor, uTempo, uFila[${PISCAS.length}]; uniform vec3 uChamines[2], uDivisas, uMostra[2]; uniform vec4 uZonas; uniform vec2 uLado, uDeOnde; uniform vec3 uTinta, uNevoa, uPorta, uLetra; uniform sampler2D tTitulo; uniform vec4 uCaixa; uniform float uTitulo; uniform mat3 uTela[2]; varying vec2 vUv, vQuadro;
       float sorte(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float macio(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sorte(i), sorte(i + vec2(1, 0)), f.x), mix(sorte(i + vec2(0, 1)), sorte(i + vec2(1, 1)), f.x), f.y); }
       // o vapor de uma chaminé (x e y da boca, e a largura dela): sobe, abre, e o vento o deita para a direita
@@ -122,6 +125,8 @@ export function criarFabrica() {
         vec3 cor = x.r * vec3(0.90, 0.95, 1.0) * (1.0 + 0.5 * step(q.y, 0.0) * exp(-pow((c.y + q.y) / 0.055, 2.0)));
         return mix(mix(cor, azul, x.g * step(c.x, q.y)), azul * (1.0 + 2.0 * fract(q.z)), x.b * min(q.z, 1.0)) * q.x * dentro(s);
       }
+      // cada caminhão da fila com o pisca-alerta dele, e o reflexo no asfalto, embaixo
+      float daFila(float x){ float v = uFila[0]; ${FILA.map((onde, n) => `v = mix(uFila[${n + 1}], v, smoothstep(${(onde - 0.004).toFixed(4)}, ${(onde + 0.004).toFixed(4)}, x));`).join(' ')} return v; }
       vec3 confirmada(float acesa){ vec2 s = naTela(uTela[1]), c = clamp(s, 0.0, 1.0); return texture2D(tOuro, vec2(CORTE + c.x * (1.0 - CORTE), c.y)).r * vec3(0.86, 0.93, 1.0) * acesa * dentro(s); }
       void main(){
         // na ligação, as nove barras da voz sobem e descem, cada uma no compasso dela; antes de atenderem (abaixo de zero), ficam rentes
@@ -129,7 +134,7 @@ export function criarFabrica() {
         if (uVoz != 0.0 && abs(doMeio) < 0.04 && abs(barra - 4.0) < 4.5) lido.y = 0.2985 + clamp(doMeio / (uVoz < 0.0 ? 0.10 : 0.28 + 0.72 * abs(sin(uVoz * (4.0 + mod(barra * 1.7, 3.0)) + barra * 2.3))), -0.04, 0.04);
         vec4 a = texture2D(tLuar, vUv); a.rgb /= 6.0; vec3 o = texture2D(tOuro, lido).rgb;
         vec3 l = uColorida > 0.5 ? texture2D(tLuzes, vUv).rgb : vec3(texture2D(tLuzes, vec2(vUv.x, (vUv.y + 2.0) / 3.0)).r, texture2D(tLuzes, vec2(vUv.x, (vUv.y + 1.0) / 3.0)).r, texture2D(tLuzes, vec2(vUv.x, vUv.y / 3.0)).r); // as três levas, empilhadas em cinza
-        l *= l * 2.2; o *= o * 2.2; // como fabrica_web.py guardou
+        l *= l * 2.2; o *= o * 2.2 * daFila(vUv.x); // como fabrica_web.py guardou
         l *= mix(mix(mix(uZonas.x, uZonas.y, smoothstep(-0.045, 0.045, vUv.x - uDivisas.x)), uZonas.z, smoothstep(-0.045, 0.045, vUv.x - uDivisas.y)), uZonas.w, smoothstep(-0.045, 0.045, vUv.x - uDivisas.z)); // cada objeto na mesa tem a luz dele
         // o celular do comprador muda de palavra, e a pintura guarda a outra no canto apagado (fabrica_web.py). uTroca: 1 = "dia 92" no lugar de "dia 90"; 2 = "Cobrança" no lugar de "Checagem"
         vec4 trecho = uTroca > 1.5 ? vec4(0.3165, 0.3590, 0.3935, 0.3905) : vec4(0.333, 0.382, 0.377, 0.412);
@@ -284,7 +289,7 @@ export function criarFabrica() {
         desenharLuz('longe', (atras) => 1 - subida(s - atraso - atras), camera, luz, n);
       });
     },
-    // O capacete de quem veio e os documentos da empresa, na fábrica ainda apagada, e o dia entrando
+    // Os capacetes de quem veio, o gerente e o superintendente, e os documentos da empresa, na fábrica ainda apagada, e o dia entrando
     visita() { uniforms.uLuar.value = 62; uniforms.uLevas.value.set(0.9, 0, 0); }, // de dia: a claridade entra pelo portão, à esquerda
     papeis() { uniforms.uLuar.value = 44; uniforms.uLevas.value.set(0.8, 0, 0); },
     apagada() { hora('dia'); uniforms.uCor.value.copy(DO_SOL); uniforms.uOuro.value.set(7, 0); }, // de dia, com o sol baixo, e nenhuma janela acesa
@@ -319,10 +324,9 @@ export function criarFabrica() {
       mostra[0].set(0.60 * contrato, 1, 1); mostra[1].set(celular > 0.06 ? 0.85 * celular : 0, 0, 0);
     },
     mesa() { uniforms.uLevas.value.set(1.2, 0, 0); zonas.set(0.02, 0.10, 1, 0.7); },
-    // A fila que a greve parou: a noite azul, as lanternas vermelhas e o pisca-alerta batendo no asfalto molhado
+    // A fila que a greve parou: a noite azul, as lanternas vermelhas e os pisca-alertas, cada um no compasso dele, batendo no asfalto molhado
     greve({ t }) {
-      const s = (t % 0.78) / 0.78;
-      hora('noite'); uniforms.uCor.value.copy(ALERTA); uniforms.uOuro.value.set(1.5 * smoothstep(s, 0, 0.16) * (1 - smoothstep(s, 0.46, 0.68)), 0);
+      hora('noite'); uniforms.uCor.value.copy(ALERTA); uniforms.uOuro.value.set(1.5, 0); uniforms.uFila.value = piscaDaFila(t);
     },
     estrada(quando) { FAZER.greve(quando); },
     // Atrás de um quadro, a fábrica vista da estrada, no fim de tarde: apagada, até o dinheiro chegar
@@ -400,7 +404,7 @@ export function criarFabrica() {
       trocarImagem(imagem); uniforms.uHorizonte.value = HORIZONTE[imagem];
       uniforms.uColorida.value = Number(COLORIDAS.includes(imagem)); // nestas, a luz guarda as cores dela, em vez de três levas
       uniforms.uFechado.value = Number(DE_PERTO.includes(imagem)); // de perto, o fundo está fora de foco: sem as estrelas
-      zonas.set(1, 1, 1, 1); uniforms.uDivisas.value.set(...(DIVISAS[imagem] || [2, 2, 2])); mostra.forEach((q) => q.set(0, 0, 0)); (TELAS[imagem] || []).forEach((m, n) => uniforms.uTela.value[n].set(...m));
+      zonas.set(1, 1, 1, 1); uniforms.uFila.value.fill(1); uniforms.uDivisas.value.set(...(DIVISAS[imagem] || [2, 2, 2])); mostra.forEach((q) => q.set(0, 0, 0)); (TELAS[imagem] || []).forEach((m, n) => uniforms.uTela.value[n].set(...m));
       uniforms.uLado.value.set(...(camera.aspect < 1 ? [0, -Math.abs(lado)] : [lado, 0])); // em pé, o quadro fica em cima
       uniforms.uEscuro.value = 1; uniforms.uHora.value = 0; uniforms.uTitulo.value = 0; uniforms.uLevas.value.set(0, 0, 0); uniforms.uOuro.value.set(0, 0); uniforms.uTroca.value = 0; uniforms.uSoData.value = 0; uniforms.uVoz.value = 0; uniforms.uSobra.value = uniforms.uPapel.value = 1; uniforms.uVapor.value = 0; uniforms.uTempo.value = t % 600;
       (CHAMINES[imagem] || []).forEach((q, n) => uniforms.uChamines.value[n].set(...q));

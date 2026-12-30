@@ -15,6 +15,7 @@ import { BERCO, LUGARES, curvaEntre } from './planos';
 import { criarPiloto } from './piloto';
 import { redondo, brilho, criarFita, batidaDoAlerta } from './brilho';
 import { arredondar } from './arredondar';
+import { criarJuntas, convite } from './juntas';
 import { criarCaixaDoPeito, criarLanternas, criarVedacaoDoVisor } from './caixaDoPeito';
 import { telaPequena } from './telas';
 
@@ -54,10 +55,11 @@ export async function carregarAstronauta() {
   });
   let reflexo = null, noVidro = 0; // noVidro: quanto o reflexo gira, fora o que ele mesmo vira
   const visor = []; modelo.traverse((no) => { if (no.isMesh && no.material.name === 'Visor') visor.push(no); });
-  const formas = []; modelo.traverse((no) => { if (no.morphTargetInfluences) formas.push(no.morphTargetInfluences); }); // as de tools/viagem: [braço baixo, sentado, aceno]
+  const formas = []; modelo.traverse((no) => { if (no.morphTargetInfluences) formas.push(no.morphTargetInfluences); }); // as de tools/viagem: [braço baixo, sentado]
+  const mexer = criarJuntas(modelo);
   const apoio = SENTADO.apoio.clone().sub(medida.getCenter(new THREE.Vector3())).multiplyScalar(escala.scale.x);
   return {
-    grupo,
+    grupo, vidros: visor,
     // O traje recebe a luz do mesmo estúdio que a nave, como numa foto: branca e dura de um lado, o azul da Terra por
     // baixo, o Sol quente por trás. O resto da cena não a enxerga e continua escuro.
     iluminar(estudio) {
@@ -73,15 +75,15 @@ export async function carregarAstronauta() {
     },
     // Uma segunda cópia dele, para a cadeira da cabine
     pilotar: () => criarPiloto(modelo, medida, atrasDele),
-    // Flutua devagar perto da escotilha, com a carga na palma da mão. sentado: { soleira, olha, aceno }: no fim, na porta, virado para a câmera, com a outra mão de um lado (-1) ao outro (1)
+    // Flutua devagar perto da escotilha, com a carga na palma da mão. sentado: { soleira, olha, ja }: no fim, na porta, virado para a câmera, balançando as pernas e chamando para dentro com a outra mão; ja: há quantos segundos
     atualizar(centro, t, visivel, sentado = null) {
       grupo.visible = visivel;
       if (!visivel) return;
-      formas.forEach((f) => { f[1] = sentado ? 1 : 0; f[2] = sentado ? sentado.aceno : 0; });
+      formas.forEach((f) => { f[1] = sentado ? 1 : 0; });
       grupo.scale.setScalar(sentado ? SENTADO.altura / ASTRONAUTA.altura : 1);
       if (sentado) {
-        const { soleira, olha, aceno } = sentado, para = olha.clone().sub(soleira);
-        grupo.rotation.set(SENTADO.inclina + Math.sin(t * 0.9) * 0.006, Math.atan2(para.x, para.z), aceno * 0.025, 'YXZ');
+        const { soleira, olha, ja } = sentado, para = olha.clone().sub(soleira), gesto = convite(ja), vai = gesto.dobra - 0.4; mexer(gesto); // o tronco vai com o braço
+        grupo.rotation.set(SENTADO.inclina - 0.035 * vai, Math.atan2(para.x, para.z) - 0.10 * vai, -0.030 * vai, 'YXZ');
         visor.forEach(({ material }) => material.envMapRotation.set(0, noVidro + grupo.rotation.y, 0)); // a Terra continua no vidro, para onde quer que ele olhe
         grupo.position.copy(soleira).sub(apoio.clone().multiply(grupo.scale).applyQuaternion(grupo.quaternion));
         grupo.updateMatrixWorld(true);

@@ -65,7 +65,8 @@ const MINIMO = 65536; // pontos: menor que isto, não pesa
 const ehFoto = (x) => x?.isTexture && x.image && !(x.isCanvasTexture || x.isDataTexture || x.isRenderTargetTexture || x.isVideoTexture || x.isCompressedTexture || x.isCubeTexture) && x.format === THREE.RGBAFormat && x.type === THREE.UnsignedByteType;
 const ladosDe = (x) => x.userData.lados || [x.image.width, x.image.height];
 
-const FATIA = 1 << 20; // pontos por vez: uma foto de 4096 inteira, na placa de um PC fraco, segurava o quadro por 70 ms
+// Pontos por vez. Uma fatia de um milhão, na placa de um PC fraco, segurava o quadro por 60 ms: começa em 131 mil, e só a placa que acaba dentro do quadro ganha mais
+const [MENOR, MAIOR] = [1 << 17, 1 << 20];
 
 // Uma fatia por vez, em dois tempos: a placa faz a conta e, quando avisa que acabou, a fatia sobe para a textura nova. Com todas lá, a nova toma o lugar da antiga. A página nunca espera
 export function criarCompactador(renderer) {
@@ -77,7 +78,7 @@ export function criarCompactador(renderer) {
   const moldura = gl.createFramebuffer(), vazio = gl.createVertexArray();
   const REPETE = { [THREE.RepeatWrapping]: gl.REPEAT, [THREE.ClampToEdgeWrapping]: gl.CLAMP_TO_EDGE, [THREE.MirroredRepeatWrapping]: gl.MIRRORED_REPEAT };
   const naPlaca = (textura) => renderer.properties.get(textura).__webglTexture, vistas = new WeakSet(), fila = [];
-  let obra = null, quadro = 0, onde = null; // obra: a textura da vez
+  let obra = null, quadro = 0, onde = null, fatia = MENOR, desde = 0; // obra: a textura da vez; desde: quando a última fatia começou
 
   const ver = (x, ehRelevo) => { if (ehFoto(x) && !x.userData.vindo && !vistas.has(x) && naPlaca(x)) { vistas.add(x); const [w, h] = ladosDe(x); if (w * h >= MINIMO && w % 4 + h % 4 === 0) fila.push({ textura: x, ehRelevo, w, h }); } };
   // O que sobe antes de estar numa cena (as pinturas e a cidade, no ensaio da viagem) entra na fila aqui. Só as cores: um relevo, sem o material, não se distingue
@@ -92,7 +93,7 @@ export function criarCompactador(renderer) {
     const formato = ehRelevo ? relevo.COMPRESSED_RED_GREEN_RGTC2_EXT : srgb ? cor.COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT : cor.COMPRESSED_RGBA_BPTC_UNORM_EXT;
     let niveis = 0;
     for (let x = w, y = h; ; x = Math.max(1, x >> 1), y = Math.max(1, y >> 1)) { // cada nível, em tiras de blocos de 4 x 4
-      const bx = Math.ceil(x / 4), by = Math.ceil(y / 4), linhas = Math.max(1, Math.floor(FATIA / 16 / bx));
+      const bx = Math.ceil(x / 4), by = Math.ceil(y / 4), linhas = Math.max(1, Math.floor(MENOR / 16 / bx));
       for (let l = 0; l < by; l += linhas) { const altas = Math.min(linhas, by - l); fatias.push({ n: niveis, x, y, bx, by, l, altas, bytes: bx * altas * 16 }); }
       niveis += 1; if (!comNiveis || (x === 1 && y === 1)) break;
     }
@@ -104,7 +105,7 @@ export function criarCompactador(renderer) {
   }
   function calcular(o) {
     const lote = [], dados = gl.createBuffer(); let bytes = 0;
-    while (o.fatias.length && (!lote.length || bytes + o.fatias[0].bytes <= FATIA)) { lote.push({ ...o.fatias[0], de: bytes }); bytes += o.fatias.shift().bytes; }
+    while (o.fatias.length && (!lote.length || bytes + o.fatias[0].bytes <= fatia)) { lote.push({ ...o.fatias[0], de: bytes }); bytes += o.fatias.shift().bytes; }
     onde ??= Object.fromEntries(['uFoto', 'uNivel', 'uRelevo', 'uSRGB'].map((nome) => [nome, gl.getUniformLocation(programa, nome)])); // só agora: perguntar logo depois de montar o programa faria a página esperar por ele
     gl.useProgram(programa); gl.bindVertexArray(vazio);
     [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE, gl.STENCIL_TEST].forEach((x) => gl.disable(x)); gl.enable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true);
@@ -114,7 +115,7 @@ export function criarCompactador(renderer) {
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, dados); gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_COPY);
     lote.forEach(({ n, bx, by, l, altas, de }) => { gl.viewport(0, 0, bx, by); gl.scissor(0, l, bx, altas); gl.uniform1i(onde.uNivel, n); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.readPixels(0, l, bx, altas, gl.RGBA_INTEGER, gl.UNSIGNED_INT, de); });
     gl.disable(gl.SCISSOR_TEST); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.bindVertexArray(null); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
-    o.lote = lote; o.dados = dados; o.cerca = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    o.lote = lote; o.dados = dados; o.cerca = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); desde = performance.now(); gl.flush();
   }
   function subir(o) {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, o.nova); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, o.dados);
@@ -135,6 +136,7 @@ export function criarCompactador(renderer) {
       if (obra && naPlaca(obra.textura) !== obra.foto) acabar(obra, false); // a que saiu da placa no meio da conta fica para trás
       if (obra?.lote) {
         if (gl.getSyncParameter(obra.cerca, gl.SYNC_STATUS) !== gl.SIGNALED) return; // a placa ainda não acabou: fica para o próximo quadro
+        const levou = performance.now() - desde; if (levou < 20) fatia = Math.min(fatia * 2, MAIOR); else if (levou > 36) fatia = Math.max(fatia / 2, MENOR);
         subir(obra); if (!obra.fatias.length) acabar(obra, true);
       }
       while (!obra && fila.length) { const proxima = fila.shift(); if (naPlaca(proxima.textura)) obra = comecar(proxima); }

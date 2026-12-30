@@ -18,13 +18,14 @@ Simulação interativa 3D do Sistema Solar com metáfora ERP/APIs, construída c
 
 ### 🎮 Controles
 - **No alto**: as cápsulas da jornada, nos mesmos lugares: Som, Filme, Jornada e Menu, que abre e fecha a lista
-- **Barra**: Pausar, Nomes, Aproximar e Afastar, com o nome à vista. Em "Mais" ficam girar por botão, a vista de cima, as órbitas, o corte do Sol e a tela cheia
+- **Nomes** (`three/nomes.js`): o de cada planeta, com a área, fica na tela enquanto ele estiver nela; o de cada lua e satélite é menor e procura lugar em volta. Todo nome se clica, como o corpo
+- **Barra**: Pausar, Nomes (liga e desliga os das luas e dos satélites), Aproximar e Afastar, com o nome à vista. Em "Mais" ficam girar por botão, a vista de cima, as órbitas, o corte do Sol e a tela cheia
 - **Sem arrastar**: com o foco na cena, as setas giram, e `+` e `−` aproximam e afastam (`lib/gestos.js`)
 - **Perto de um planeta**: aparece "Ver o sistema inteiro"
 - **Lista**: os planetas e o que cada um é na B4, as etapas da operação, as áreas de apoio e uma busca que também acha as perguntas dos cursos
 
 ### 📊 Painel de Informações
-- Ficha de cada planeta: o nome da área, o que acontece ali, a lição, a ferramenta, as etapas e o curso da área
+- Ficha de cada planeta, lua e satélite: o nome da área, o que o corpo é, o que acontece ali, a lição, as curiosidades, a ferramenta, as etapas e o curso da área
 - Aberta num mundo da jornada, a ficha é uma folha na cor dele, com contraste de 4,5:1 conferido em teste (`lib/papel.js`)
 - Com o backend ligado, a ficha também edita: Nome, Descrição, Imagem, Tipo de API, Endpoints
 - Versionamento de edições
@@ -104,7 +105,8 @@ Sem `REACT_APP_BACKEND_URL` (é assim que o site está publicado na Vercel), a l
 É nesse arquivo que se troca o nome, a descrição e o módulo de cada corpo:
 
 - `sceneKey` é o nome que a cena 3D usa para achar o corpo e não muda;
-- `name` é o nome do corpo celeste: aparece na lista, na ficha e no rótulo do planeta. `description` fala do corpo e aparece na ficha;
+- `name` é o nome do corpo celeste: aparece na lista, na ficha e no nome escrito na cena. `description` diz o que o corpo é ("Lua de Plutão…") e fica embaixo do título
+  da ficha; `customFields.curiosidades` são as frases curtas que a ficha lista;
 - `customFields.moduleName` é a área da B4 que o corpo representa, com o mesmo nome que a viagem usa naquela parada: a ficha,
   a lista e o rótulo dizem "Marte · Checagem";
 - `customFields.ferramenta` é o programa usado ali; `papel`, o que acontece ali, em duas ou três frases;
@@ -213,7 +215,8 @@ teste confere que cada etapa aponta o planeta em que a nave para.
 | Encélado | Tarefas do Comercial | Monday.com |
 | Jason-2 | Documentos e reuniões | Microsoft 365 |
 
-A Aurora 7 é a nave da viagem guiada; a Parker Solar Probe fica só com a ficha do próprio corpo. O site e este repositório são públicos.
+A Aurora 7 é a nave da viagem guiada; a Parker Solar Probe e nove luas (Io, Mimas, Reia, Titânia, Oberon, Miranda, Tritão, Proteu e Caronte) ficam só com a ficha do próprio corpo. No satélite de um curso,
+`customFields.satelite` é o nome escrito na cena. O site e este repositório são públicos.
 
 ## 🚀 A jornada e o filme
 
@@ -226,12 +229,12 @@ dos mundos, em `three/mundos.js`; os textos, em `viagem/jornada.json`. O som só
 A página baixa perto de 4 MB até responder e 7 MB até o fim da jornada. As peças do filme, mais 17 MB, só chegam quando alguém o pede. O
 vídeo pronto (`public/viagem/filme/`) é de uso interno e não vai para o repositório: onde ele não está, o filme passa em 3D, sem aviso.
 
-O **filme** conta a história em menos de sete minutos. Uma fábrica
-vendeu tudo o que produziu; quem comprou só paga em noventa dias, e os salários vencem em quinze. As três vendas são três luzes, que
+O **filme** conta a história em cerca de oito minutos. Uma fábrica
+vendeu toda a produção; quem comprou só paga em noventa dias, e a nova produção precisa de matéria-prima em quinze. As três vendas são três luzes, que
 sobem da Terra à noite e entram na nave com o comandante. Uma delas é falsa, e ninguém a bordo sabe. A Dora, a voz da nave, leva as três
-por cada área: a Informação de Mercado acha dois atrasos, que a fábrica explica; o Crédito propõe menos do que ela pediu, e o Comitê
+por cada área, na ordem da esteira: o gerente comercial prospecta e visita a fábrica com o superintendente; a Informação de Mercado acha dois atrasos, que a fábrica explica; o Crédito propõe menos do que ela pediu, e o Comitê
 aprova; as três notas passam, até a falsa; em Marte, um telefonema denuncia a fraude, a luz falsa se apaga e tudo trava; em Júpiter, a
-fábrica mostra que foi enganada, o fundo compra as outras duas, e o salário sai no dia quinze. No dia noventa, uma é paga, e a maior,
+fábrica mostra que foi enganada, o fundo compra as outras duas, e a nova produção começa no dia quinze. No dia noventa, uma é paga, e a maior,
 não. O que convence o comprador é o canhoto, com a assinatura dele, e o dinheiro vai direto para o fundo. A B4 não grava ligação: nenhum
 texto, quadro ou imagem do site pode dizer que grava. Só o comandante aparece; as outras pessoas são voz ao telefone. A operação é um exemplo: prazos e valores são ilustrativos.
 
@@ -256,8 +259,8 @@ O código fica em `frontend/src/components/three/viagem/`. O que se edita é o `
 | Mudou | Rode |
 |---|---|
 | Plano, corte ou enquadramento | nada: `planos.js` tem um plano por linha, cortado nas falas. Dois enquadramentos parecidos do mesmo assunto não se cortam (a imagem dá um tranco): viram um plano só, com o andamento em `ritmo`; e `funde` dissolve a imagem anterior nos primeiros segundos do plano (`fusao.js`). Os testes conferem buracos, colisões e a direção da nave |
-| Texto falado, legenda ou quadro (`roteiro.json`) | `tools/viagem/gerar_audio.sh` (OmniVoice BR-PT, wav2vec2 em português e FFmpeg): grava só as falas que mudaram, mede o instante de cada palavra e refaz a trilha e o `tempos.json`. Se avisar que a voz engoliu uma palavra, ponha a fala em `refeitas`: ela é dita de novo sozinha. Mudou só o quadro ou o fundo de uma lição: nada |
-| A voz da Dora | a amostra `tools/viagem/vozes/dora.flac`, o texto dela em `tools/viagem/voz.py` e, depois, `gerar_audio.sh` |
+| Texto falado, legenda ou quadro (`roteiro.json`) | `tools/viagem/gerar_audio.sh` (OmniVoice BR-PT, wav2vec2 em português e FFmpeg): grava só as falas que mudaram, mede o instante de cada palavra e refaz a trilha e o `tempos.json`. Se avisar que a voz engoliu uma palavra, troque em `sementes` o número daquela tomada: ela é dita de novo. Mudou só o quadro ou o fundo de uma lição: nada |
+| A voz da Dora | a amostra `tools/viagem/vozes/cerimonia.flac`, o texto dela em `tools/viagem/voz.py` e, depois, `gerar_audio.sh` |
 | Cabine ou escotilha | `tools/viagem/cabine.py` e `escotilha.py` (Blender), depois `cabine_web.sh` |
 | Traje do comandante | `tools/viagem/astronauta_tinta.py` e `astronauta.py` (Blender, a partir do traje Z2 da NASA), depois `emblema_maior.mjs`, `braco_que_segura.mjs`, `luvas_claras.mjs` e `pernas_soltas.mjs` |
 | A fábrica, os documentos da visita e o celular do comprador | `tools/viagem/papeis.py` (Pillow) e `fabrica.py` (Blender), depois `fabrica_web.py`, que também dá mata à serra e luzes variadas à cidade e guarda as palavras que trocam na tela do celular |

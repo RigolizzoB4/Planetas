@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CAPITULOS, HISTORIA, INICIO, TOTAL, QUADROS, CHAMADAS, falaDe, falaEm } from './capitulos';
 import { mundoEm } from './passagens';
 import { PARTIDA, referencial, vooDoComandante } from './voo';
-import { BERCO, LUGARES, falha, palavra, PLANOS, SEM_PILOTO, DINHEIRO, TOQUE, NEGOU, FALSA, FALHAS, GARANTE, ASSINA, SELA, TRAVA, LIBERA, PRIMEIRA, PROVAS, ASSINATURA, ENTREGOU, EU_PAGO, NO_REGISTRO, DIVIDE, NO_FUNDO, PAGOU, PASSA, APAGA, LIGA, RESPONDE, CHEGOU, VENCE, UMA_PAGA, ATRASO, NOSSA, COBRA, ATENDE, APROVADA, OFERECE, planoEm, gestoEm, fotoDe, paradaEm, ladoDoQuadro, quadroDeDentro, vooDeFora, vooDaSonda, vooDaJanela, vooNoCinturao, vooFinal } from './planos';
+import { BERCO, LUGARES, falha, palavra, PLANOS, SEM_PILOTO, DINHEIRO, TOQUE, NEGOU, FALSA, FALHAS, GARANTE, ASSINA, SELA, TRAVA, LIBERA, PRIMEIRA, PROVAS, ASSINATURA, ENTREGOU, EU_PAGO, NO_REGISTRO, DIVIDE, NO_FUNDO, PAGOU, PASSA, APAGA, LIGA, RESPONDE, CHEGOU, VENCE, UMA_PAGA, ATRASO, NOSSA, COBRA, ATENDE, APROVADA, OFERECE, CHEGA, planoEm, gestoEm, fotoDe, paradaEm, ladoDoQuadro, quadroDeDentro, vooDeFora, vooDaSonda, vooDaJanela, vooNoCinturao, vooFinal } from './planos';
 import { noGlobo } from './cidade';
 
 // Os corpos onde o filme os põe: raio da órbita e do corpo
@@ -41,7 +41,7 @@ describe('montagem', () => {
     PLANOS.forEach((p, n) => {
       if (n) expect(p.de).toBeCloseTo(PLANOS[n - 1].ate, 6);
       expect([p.id, p.ate - p.de > 1.1]).toEqual([p.id, true]);
-      const cabe = p.trilho ? 26 : p.final || p.quadro || ['partida', 'folha-paga', 'provas'].includes(p.id) ? 20 : p.ritmo ? 12 : 8; // as frases da abertura, o dia que nasce, as quatro provas e os quadros precisam do tempo deles; e a tomada que anda de um enquadramento a outro vale por duas
+      const cabe = p.id === 'esteira' ? 33 : p.trilho ? 26 : p.final ? 24 : p.sistema ? 14 : p.quadro || ['partida', 'folha-paga', 'provas'].includes(p.id) ? 20 : p.ritmo ? 12 : p.painel ? 9 : 8; // a esteira inteira tem quinze etapas, lidas uma a uma; as frases da abertura, o dia que nasce, as quatro provas e os quadros precisam do tempo deles; a tela da cabine, de uma linha a mais acender; e a tomada que anda de um enquadramento a outro vale por duas
       expect([p.id, p.ate - p.de < cabe]).toEqual([p.id, true]);
     });
   });
@@ -114,8 +114,8 @@ describe('montagem', () => {
     conferir(LIGA, 'doca', 0.6, 1.0); conferir(RESPONDE, 'doca', 1.0, 0.4); conferir(CHEGOU, 'doca', 1.5, 6); conferir(ENTREGOU, 'doca', 4, 4); // o celular toca, e ele responde; a doca acende na mercadoria; e o quadro compara, tudo numa tomada
     conferir(NO_FUNDO, 'fundo', 0.9, 0.5); // e entra em Júpiter, direto
     conferir(PASSA, 'virou', 0.4, 0.8); conferir(APAGA, 'ouro', 0.9, 0.2); // sem voz, na nave, o vermelho acaba; a venda é dinheiro, no rosto dele, e se apaga
-    conferir(VENCE + 0.9, 'espera', 1, 1.2); conferir(UMA_PAGA, 'uma-paga', 0.4, 1.5); conferir(ATRASO, 'uma-paga', 1.5, 1.5); // no dia noventa, um segundo e tanto de nada; uma vira dinheiro; e a cabine perde a luz
-    conferir(NOSSA, 'uma-paga', 3, 0.9); conferir(COBRA, 'cobra', 0.1, 1.4); conferir(ATENDE, 'cobra', 0.6, 1.2); // é a maior, de perto; o celular dele toca de novo, e ele atende
+    conferir(VENCE + 0.9, 'espera', 1, 1.2); conferir(UMA_PAGA, 'uma-paga', 0.4, 1.5); conferir(ATRASO, 'sino-toca', 0.05, 1.5); // no dia noventa, um segundo e tanto de nada; uma vira dinheiro; e a cabine perde a luz
+    conferir(NOSSA, 'falta-a-maior', 0.05, 0.9); conferir(COBRA, 'cobra', 0.1, 1.4); conferir(ATENDE, 'cobra', 0.6, 1.2); // é a maior, de perto; o celular dele toca de novo, e ele atende
     conferir(palavra('notas', 0, 'dois'), 'dois-dias', 0.4, 0.5); conferir(palavra('mesa', 0, 'um'), 'um-dia', 0.2, 0.5); // o relógio anda na tela, com a voz
     conferir(GARANTE + 0.45, 'tres-vendas', 1, 0.4); conferir(FALHAS[0], 'ninguem-viu', 0.5, 0.4); conferir(FALHAS[1], 'terceira', 0.3, 0.4); // quem assiste vê a terceira falhar antes da nave
     conferir(ASSINA, 'assina', 0.1, 1.2); conferir(SELA, 'assina', 1, 0.4); // a assinatura corre na tela, e o selo a confirma
@@ -127,11 +127,11 @@ describe('montagem', () => {
     expect([planoEm(dito).id, planoEm(dito).painel, planoEm(dito).ate - dito > 1.5]).toEqual(['comite', true, true]);
     expect([espera.id, Boolean(espera.piloto), espera.ate <= APROVADA, espera.ate - falaDe('credito', 1).fim > 1.8]).toEqual(['espera-comite', true, true, true]);
   });
-  test('o silêncio da cobrança cabe num plano só, no rosto dele, com a câmera parada até o "Eu pago"', () => {
+  test('a espera pela resposta do comprador cabe num plano só, no rosto dele, com a câmera parada até o "Eu pago"', () => {
     const calou = falaDe('cobranca', 3).fim, p = planoEm(calou + 0.8), antes = quadroDeDentro(p, p.de + 0.01, false), depois = quadroDeDentro(p, EU_PAGO - 0.01, false), fim = quadroDeDentro(p, p.ate, false);
-    expect([p.id, Boolean(p.piloto), p.de < calou + 0.8, p.ate > falaDe('cobranca', 4).fim]).toEqual(['silencio', true, true, true]);
+    expect([p.id, Boolean(p.piloto), p.de < calou + 0.8, p.ate > falaDe('cobranca', 4).fim]).toEqual(['espera-dele', true, true, true]);
     expect([depois.fov, depois.lado, depois.olha]).toEqual([antes.fov, antes.lado, antes.olha]); expect(fim.fov).toBeLessThan(antes.fov - 1);
-    expect(INICIO.registro - licoesEntre(falaDe('ri', 2).t, INICIO.registro) - falaDe('ri', 2).t).toBeLessThan(25); // do ouro à despedida
+    expect(INICIO.academia - licoesEntre(falaDe('ri', 2).t, INICIO.academia) - falaDe('ri', 2).t).toBeLessThan(18); // do ouro à volta, com o nome da administradora e o da CVM no meio
   });
   test('a imagem varia: nunca mais de três meio-planetas com quadro em seguida, e um terço das lições é lugar ou objeto', () => {
     const meioPlaneta = (p) => Boolean(p.quadro && !p.chao && (p.fora || p.sonda)), sequencias = [...new Set(CAPITULOS.map(({ episodio }) => episodio))].map((qual) => PLANOS.filter((p) => CAPITULOS[p.trilho ? 1 : paradaEm(p.de + 0.01)].episodio === qual));
@@ -224,6 +224,22 @@ describe('os quadros da narração', () => {
   test('os cursos só aparecem no fim: antes disso, ninguém fala neles', () => {
     expect(CAPITULOS.slice(0, -1).flatMap(({ falas }) => falas).filter(({ texto }) => /\bcursos?\b/i.test(texto))).toEqual([]);
     expect(planoEm(OFERECE).final).toBe(true); expect(TOTAL - OFERECE).toBeGreaterThan(5);
+  });
+  test('o sistema inteiro fica parado na tela por cinco segundos, no começo e no fim, para dar tempo de ler os nomes', () => {
+    const { anda, ate } = PLANOS.find(({ id }) => id === 'recua'); expect(ate - anda[0] - anda[1]).toBeGreaterThan(5);
+    expect(OFERECE - CHEGA).toBeGreaterThan(5); const parada = voo(planoEm(CHEGA + 1), CHEGA + 0.1, false).pos; expect(voo(planoEm(CHEGA + 1), OFERECE, false).pos.distanceTo(parada)).toBeLessThan(0.01);
+  });
+  test('no primeiro quadro do sistema inteiro estão os nove planetas, com folga para o nome, do fim do recuo ao corte', () => {
+    const ANDA = { Mercury: 0.048, Venus: 0.035, Earth: 0.029, Mars: 0.024, Jupiter: 0.013, Saturn: 0.0097, Uranus: 0.0068, Neptune: 0.0054, Pluto: 0.004 }, p = PLANOS.find(({ id }) => id === 'recua'); // as órbitas da cena
+    const noCeu = (t) => (chave) => { const c = corpo(chave), [r] = CORPOS[chave] || []; if (r) c.centro.set(Math.cos(PARTIDA[chave] + ANDA[chave] * t) * r, 0, Math.sin(PARTIDA[chave] + ANDA[chave] * t) * r); return c; };
+    [16 / 9, 1366 / 657, 1280 / 720].forEach((aspecto) => [p.anda[0] + p.anda[1], p.ate].forEach((t) => {
+      const v = vooDeFora(p, t, noCeu(t), false, aspecto), fora = Object.keys(ANDA).filter((chave) => { const { x, y, z } = naTela(v, noCeu(t)(chave).centro, aspecto); return z > 0 || Math.abs(x) > 0.91 || y < -0.55 || y > 0.8; });
+      expect(fora).toEqual([]);
+    }));
+  });
+  test('a história segue a esteira na ordem, da prospecção à prestação de contas', () => {
+    const etapas = CAPITULOS.filter(({ aula }) => !aula).flatMap(({ gates }) => gates.flatMap((g) => g.split('-')).map((g) => Number(g.slice(1))));
+    expect(etapas).toEqual([...etapas].sort((a, b) => a - b)); expect(new Set(etapas.map(Math.floor)).size).toBe(15);
   });
 });
 

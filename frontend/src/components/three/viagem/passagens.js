@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { CAPITULOS, HISTORIA, INICIO, capituloEm, falaDe } from './capitulos';
 import { PLANOS, NEGOU, TRAVA, LIBERA, ATRASO, planoEm } from './planos';
 
-const { smoothstep } = THREE.MathUtils;
+const { smoothstep, smootherstep } = THREE.MathUtils;
 const DO_CORPO = { Sun: 'Brasa', Callisto: 'Moon', Ganymede: 'Jupiter', Europa: 'Jupiter', Phobos: 'Mars' };
-const SAI = 0.45, ENTRA = 0.75; // a passagem: a cor cobre o fim de um plano e se abre no começo do outro
+// A troca de mundo: a imagem que sai cresce, toma um pouco da cor de quem vem e se desfaz por cima dele (fusao.js). A cor nunca enche a tela: cheia, ela acendia num quarto de segundo, e a passagem dava um tranco
+const SAI = 0.8, ENTRA = 1.4, TOM = 0.32;
 const SEM_MUNDO = ['chao', 'noite', 'cinturao', 'trilho', 'final'];
 
 export function mundoDo(plano) {
@@ -18,8 +19,16 @@ export function mundoDo(plano) {
 // Na história, as lições são puladas: o plano da chegada começa onde a história volta, e o de antes acaba onde ela saiu
 const CHEGADAS = PLANOS.filter(({ chegada }) => chegada).map((plano) => {
   const { trechos } = HISTORIA, n = trechos.findIndex(([, fim]) => fim > plano.de + 1), pulou = n > 0 && trechos[n][0] > plano.de;
-  return { chave: mundoDo(plano), de: pulou ? trechos[n][0] : plano.de, sai: pulou ? trechos[n - 1][1] : plano.de };
+  return { chave: mundoDo(plano), de: pulou ? trechos[n][0] : plano.de, sai: pulou ? trechos[n - 1][1] : plano.de, dura: 1.1, empurra: SAI };
 });
+
+// O corte para um mundo novo que está perto: { sai, de, dura, empurra }, como fusao.js pede, e a chave de quem vem
+export const trocaEm = (t) => CHEGADAS.find(({ sai, de }) => (t > sai - SAI && t < sai) || (t >= de && t < de + ENTRA));
+// O mesmo, para o plano que se dissolve no anterior sem trocar de mundo (funde, em planos.js)
+export const fusaoDo = (plano) => ({ sai: plano.de, de: plano.de, dura: plano.funde });
+// Quanto a imagem que sai já cresceu: 5% até o corte, e depois dele na mesma velocidade
+const CRESCE = 0.05;
+export const tamanhoDaQueSai = (t, { sai, de, empurra }) => (!empurra ? 1 : t < sai ? 1 + CRESCE * Math.max((t - sai + empurra) / empurra, 0) ** 2 : 1 + CRESCE + (2 * CRESCE * (t - de)) / empurra);
 
 // Quanto da cor fica: "nunca compramos" escurece Marte; "tudo trava" quase o apaga, até a Diretoria liberar; e, quando o Sino toca, a de Urano cai
 const cai = (t, de, ate, piso) => 1 - (1 - piso) * smoothstep(t, de, de + 0.8) * (1 - smoothstep(t, ate, ate + 0.8));
@@ -34,12 +43,11 @@ export function forcaEm(t, plano = planoEm(t)) {
   return !daqui ? 0 : plano.aula || plano.chegada ? 1 : cai(t, NEGOU, FIM_DE_MARTE, 0.5) * cai(t, TRAVA, LIBERA, 0.35) * cai(t, ATRASO, FIM_DE_URANO, 0.3);
 }
 
-// -> { chave: o mundo, ou null; forca: quanto ele toma do céu preto; luz: quanto ilumina; inunda: quanto a passagem cobre; letras: o letreiro; estrelas: quanto delas se vê; vem: na saída, o mundo que vem, que dá a cor da passagem }
+// -> { chave: o mundo, ou null; forca: quanto ele toma do céu preto; luz: quanto ilumina; inunda: quanto a passagem tinge; letras: o letreiro; estrelas: quanto delas se vê; vem: na saída, o mundo que vem, que dá a cor da passagem }
 export function mundoEm(t, plano = planoEm(t)) {
   const daqui = mundoDo(plano), letras = Number(Boolean(plano?.chegada)), luz = forcaEm(t, plano), [forca, estrelas] = daqui === 'Brasa' ? pertoDoSol(t, plano) : [luz, Number(!luz)];
-  const entra = CHEGADAS.find(({ de }) => t >= de && t < de + ENTRA), sai = CHEGADAS.find((c) => t < c.sai && t > c.sai - SAI);
-  if (entra) return { chave: entra.chave, forca: 1, luz: 1, inunda: 1 - smoothstep(t, entra.de, entra.de + ENTRA), letras, estrelas: 0 };
-  if (!sai) return { chave: daqui, forca, luz, inunda: 0, letras, estrelas };
-  const cobre = smoothstep(t, sai.sai - SAI, sai.sai), nasce = smoothstep(cobre, 0.08, 0.8); // as estrelas tapam a pintura: primeiro elas somem, com ela ainda no escuro, e aí ela clareia
-  return { chave: daqui || sai.chave, forca: Math.max(forca, nasce), luz: Math.max(luz, nasce), inunda: cobre, letras, estrelas: Math.min(estrelas, 1 - smoothstep(cobre, 0, 0.1)), vem: sai.chave }; // vindo do preto, a cor já é a do mundo que vem
+  const troca = trocaEm(t);
+  if (!troca) return { chave: daqui, forca, luz, inunda: 0, letras, estrelas };
+  if (t >= troca.de) return { chave: troca.chave, forca: 1, luz: 1, inunda: TOM * (1 - smootherstep(t, troca.de, troca.de + ENTRA)), letras, estrelas: 0 };
+  return { chave: daqui, forca, luz, inunda: forca ? TOM * smootherstep(t, troca.sai - SAI, troca.sai) : 0, letras, estrelas, vem: troca.chave }; // do preto do espaço não há o que tingir: ele só se desfaz
 }

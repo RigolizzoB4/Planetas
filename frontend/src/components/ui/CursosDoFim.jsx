@@ -10,7 +10,7 @@ function Cursos({ objects, aoAbrir }) {
   const cursos = cursosDe(objects).filter(({ link }) => link).sort((a, b) => ORDEM.indexOf(a.id) - ORDEM.indexOf(b.id));
   return (
     <>
-      <p>Comece por Fundamentos, depois Antifraude e Normativo de Crédito. Cada curso abre com o login da B4.</p>
+      <p>Comece por Fundamentos, Antifraude e Normativo de Crédito. Cada curso termina com uma avaliação, de nota mínima 80%. O acesso é com o login da B4.</p>
       <ol>
         {cursos.map(({ id, nome, modulos, link }) => (
           <li key={id}>

@@ -45,7 +45,7 @@ export default function ControlsPanel({ isFullscreen, toggleFullscreen }) {
         )}
         <div role="group" aria-label="Comandos da cena" className="principais">
           <Comando Icone={isPaused ? Play : Pause} onClick={togglePause} data-testid="play-pause">{isPaused ? 'Continuar' : 'Pausar'}</Comando>
-          <Comando Icone={Tag} ligado={showLabels} onClick={toggleLabels} data-testid="toggle-labels">Nomes</Comando>
+          <Comando Icone={Tag} ligado={showLabels} onClick={toggleLabels} title="Nomes das luas e dos satélites" data-testid="toggle-labels">Nomes</Comando>
           <Comando Icone={Plus} onClick={() => fazerGesto(GESTOS.perto)} data-testid="aproximar">Aproximar</Comando>
           <Comando Icone={Minus} onClick={() => fazerGesto(GESTOS.longe)} data-testid="afastar">Afastar</Comando>
           <Comando Icone={Ellipsis} aria-expanded={mais} aria-controls={mais ? 'mais-comandos' : undefined} onClick={() => setMais(!mais)} data-testid="mais">Mais</Comando>

@@ -30,7 +30,8 @@ test('todo quadro do roteiro sabe se desenhar, com o título e todas as partes',
 
 test('dá tempo de ler: até 14 palavras por quadro, com 0,35 s para cada uma, e o trecho que acende existe na fala', () => {
   const ruins = [];
-  cada((quadro, folha) => { const n = palavras(folha).length; if (n > 14 || quadro.ate - quadro.de < n * 0.35) ruins.push(`${quadro.chave}: ${n} palavras em ${(quadro.ate - quadro.de).toFixed(1)} s`); });
+  // Nos portões, o último é desenhado duas vezes, fechado e aberto. A esteira inteira é a exceção: a voz lê junto, e cada etapa, curta, acende quando é dita
+  cada((quadro, folha) => { const n = palavras(folha).length, [cabem, cada] = quadro.tipo === 'esteira' ? [quadro.itens.length * 9, 0.3] : [quadro.tipo === 'portoes' ? 15 : 14, 0.35]; if (n > cabem || quadro.ate - quadro.de < n * cada) ruins.push(`${quadro.chave}: ${n} palavras em ${(quadro.ate - quadro.de).toFixed(1)} s`); });
   CAPITULOS.forEach(({ id, falas, quadros = [] }) => quadros.forEach(({ itens, casos = [] }) => [...itens, ...casos].forEach(({ n, em }) => { if (!falas[n]?.texto.includes(em)) ruins.push(`${id}: “${em}” não está na fala ${n}`); })));
   expect(ruins).toEqual([]);
 });

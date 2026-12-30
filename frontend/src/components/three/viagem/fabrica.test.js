@@ -1,4 +1,4 @@
-import { clareiaAoSubir, corteDaPintura, naProva } from './fabrica';
+import { clareiaAoSubir, corteDaPintura, naProva, piscaDaFila } from './fabrica';
 import { PLANOS, PROVAS } from './planos';
 
 test('a luz que sai da fábrica clareia primeiro o telhado e depois a fábrica inteira', () => {
@@ -28,4 +28,10 @@ test('em pé, cada prova está no meio do quadro quando a voz a diz, sem a câme
 test('na janela baixa do notebook, o morro não sobe na frente do nome do filme', () => {
   const morroEm = (aspecto, u) => { const [, y, , h] = corteDaPintura('partida', u, aspecto); return (0.457 - y) / h; };
   [1366 / 625, 1536 / 695, 2560 / 1080, 740 / 360].forEach((aspecto) => [0, 0.5, 1].forEach((u) => expect([aspecto, u, morroEm(aspecto, u) < morroEm(16 / 9, u) + 0.02]).toEqual([aspecto, u, true])));
+});
+
+test('na fila da greve, cada caminhão pisca no compasso dele: nunca todos juntos', () => {
+  let todos = 0, nenhum = 0, quadros = 0;
+  for (let t = 0; t < 12; t += 1 / 30) { const acesos = piscaDaFila(t).filter((v) => v > 0.5).length; quadros += 1; if (acesos === 6) todos += 1; if (!acesos) nenhum += 1; }
+  expect(piscaDaFila(3)).toHaveLength(6); expect(todos / quadros).toBeLessThan(0.05); expect(nenhum / quadros).toBeLessThan(0.08);
 });

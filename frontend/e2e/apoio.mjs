@@ -26,7 +26,7 @@ export const HISTORIA = trechosDe(CAPITULOS.filter((c) => !c.aula));
 export const LICOES = Object.fromEntries([...new Set(PARADAS.map((c) => c.corpo))].map((id) => [id, trechosDe(CAPITULOS.filter((c) => c.aula && c.episodio === id))]).filter(([, t]) => t.length));
 export const noPrograma = (trechos, t) => trechos.reduce((soma, [de, ate]) => soma + Math.min(Math.max(t - de, 0), ate - de), 0);
 export const duracao = (trechos) => noPrograma(trechos, Infinity);
-export const OFERECE = CAPITULOS.at(-1).fala.at(-1).frases.at(-1).t - 0.2; // quando a tela do fim entra (OFERECE, em planos.js)
+const [, vira, pede] = CAPITULOS.at(-1).fala; export const CHEGA = vira.t + 3, OFERECE = pede.t - 0.3; // no fim, como em planos.js: quando a câmera para na vista da exploração, e quando a página e os cursos entram
 
 // ---------- verificador ----------
 export const placar = { passou: 0, falhas: [], notas: [] };
@@ -91,7 +91,7 @@ function preparar() {
     foto() { // o que dá para comparar da cena antes e depois de um botão
       const c = this.camera(), conta = (campo) => { let n = 0; cena.scene.traverse((o) => { if (o.userData[campo] && o.visible) n += 1; }); return n; };
       const visiveis = []; cena.scene.traverse((o) => visiveis.push(o.visible ? 1 : 0));
-      return { pos: c.position.toArray().map((v) => Math.round(v * 100) / 100), fov: c.fov, rotulos: [...document.querySelectorAll('.nomes li')].filter((li) => Number(li.style.opacity) > 0).length, orbitas: conta('isOrbit'), visiveis: visiveis.join(''), giro: cena.scene.getObjectByName('SolarSystemRoot').rotation.y };
+      return { pos: c.position.toArray().map((v) => Math.round(v * 100) / 100), fov: c.fov, rotulos: [...document.querySelectorAll('.nomes li')].filter((li) => Number(li.style.opacity) > 0).length, menores: [...document.querySelectorAll('.nomes .menor')].filter((li) => Number(li.style.opacity) > 0).length, orbitas: conta('isOrbit'), visiveis: visiveis.join(''), giro: cena.scene.getObjectByName('SolarSystemRoot').rotation.y };
     }
   };
 }
@@ -147,11 +147,13 @@ export async function capturar(p, nome) {
 }
 // De qualquer lugar à abertura da jornada; e dela, ou de um mundo, à exploração
 // O ponto mais claro do meio da tela, de 0 a 255, como quem olha: um fundo por cima da cena não a para, e nenhuma outra conta o vê
-export async function claridade(p) {
-  await passo(p, 33, 2); const { width, height } = p.viewportSize(), foto = await p.screenshot({ type: 'jpeg', clip: { x: width * 0.3, y: height * 0.2, width: width * 0.4, height: height * 0.5 } });
+export const claridade = async (p) => { await passo(p, 33, 2); return Math.max(...await retrato(p, [0.3, 0.2, 0.4, 0.5])); };
+// Um pedaço da tela, em 48 x 30 pontos: as cores, em fila. onde: esquerda, alto, largura e altura, em fração da tela
+export async function retrato(p, [x, y, w, h]) {
+  const { width, height } = p.viewportSize(), foto = await p.screenshot({ type: 'jpeg', quality: 95, clip: { x: width * x, y: height * y, width: width * w, height: height * h } });
   return p.evaluate(async (texto) => {
-    const imagem = await createImageBitmap(new Blob([Uint8Array.from(atob(texto), (c) => c.charCodeAt(0))])), x = new OffscreenCanvas(48, 30).getContext('2d'); x.drawImage(imagem, 0, 0, 48, 30);
-    return x.getImageData(0, 0, 48, 30).data.reduce((maior, v, n) => (n % 4 < 3 ? Math.max(maior, v) : maior), 0);
+    const imagem = await createImageBitmap(new Blob([Uint8Array.from(atob(texto), (c) => c.charCodeAt(0))])), tela = new OffscreenCanvas(48, 30).getContext('2d'); tela.imageSmoothingQuality = 'high'; tela.drawImage(imagem, 0, 0, 48, 30);
+    return [...tela.getImageData(0, 0, 48, 30).data].filter((_, n) => n % 4 < 3);
   }, foto.toString('base64'));
 }
 export async function naAbertura(p) {
@@ -195,7 +197,7 @@ export const medir = (p, seletores, { rola = false } = {}) => p.evaluate(({ sele
         const r = [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()).map((n) => { const faixa = document.createRange(); faixa.selectNodeContents(n); return faixa.getBoundingClientRect(); });
         caixa = { left: Math.min(...r.map((x) => x.left)), top: Math.min(...r.map((x) => x.top)), right: Math.max(...r.map((x) => x.right)), bottom: Math.max(...r.map((x) => x.bottom)) };
       }
-      const rolavel = r || e.closest('[data-testid=ficha-rolo], .lista-rolo');
+      const rolavel = r || e.closest('[data-testid=ficha-rolo], .lista-rolo, .viagem-fim');
       if (caixa.left < -1 || caixa.right > vw + 1 || (!rolavel && (caixa.top < -1 || caixa.bottom > vh + 1))) {
         if (c.textOverflow !== 'ellipsis') saida.fora.push(`${nome(e)} [${[caixa.left, caixa.top, caixa.right, caixa.bottom].map(Math.round)}] em ${vw}x${vh}`);
       }

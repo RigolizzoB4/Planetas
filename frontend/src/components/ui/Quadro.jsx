@@ -52,9 +52,6 @@ const Texto = ({ i, x, y, lado = 'middle', className = '', children }) => <text 
 const Aparelho = ({ x, y }) => <g><rect x={x - 25} y={y - 44} width="50" height="88" rx="9" className="fone" /><path d={`M${x - 7} ${y + 32}h14`} className="corta fina" /></g>;
 const Fabrica = ({ x, y }) => <path d={`M${x - 42} ${y}v-56l28 18v-18l28 18v-18l28 18v38z`} className="cheio" />;
 
-// As paradas, na ordem da viagem, de Mercúrio à Terra: onde cada uma fica no mapa, a cor e o raio
-const ROTA = [[90, 40, '#A39488', 15], [246, 40, '#CFCDC7', 13], [402, 40, '#DB9A3C', 14], [558, 40, '#EBCF92', 20], [480, 160, '#D4643C', 17], [324, 160, '#DDB891', 32], [168, 160, '#E6CF9A', 25], [88, 280, '#A4DADE', 22], [246, 280, '#4F7DDB', 22], [400, 280, '#CBB59C', 11], [562, 280, '#4E9ADB', 21]];
-
 // O título em cartaz: antes dos dois-pontos, o nome, grande, e embaixo dele o que quer dizer; em duas frases, a grande é a última, a pergunta
 const emCartaz = (titulo) => {
   const [a, b] = titulo.split(/(?<=[:.]”?) /);
@@ -128,8 +125,8 @@ const TIPOS = {
       const x = 10 + n * 108, fecha = i.m === 'nao', cor = fecha && !aberto ? ' perigo' : '', nota = aberto || i.d, [tx, lado] = n === 0 ? [0, 'start'] : fecha ? [640, 'end'] : [x + 31, 'middle'], ty = n % 2 ? 228 : 62;
       return (
         <g key={n} data-t={aberto ? abre.t : i.t + (fecha ? 0 : n * 0.16)} className="vq-i">
-          <path d={`M${x} 192V96H${x + 62}V192`} className={`arco${cor}`} />{cor && <path d={`M${x + 12} 192V108M${x + 31} 192V108M${x + 50} 192V108`} className="arco perigo" />}
-          <text x={tx} y={ty} textAnchor={lado} className="pequeno">{i.texto}</text>{nota && <text x={tx} y={ty + 34} textAnchor={lado} className={cor ? 'perigo' : 'ouro'}>{nota}</text>}
+          <path d={`M${x} 192V96H${x + 62}V192`} className={`arco${cor}${nota ? '' : ' passo'}`} />{cor && <path d={`M${x + 12} 192V108M${x + 31} 192V108M${x + 50} 192V108`} className="arco perigo" />}
+          <text x={tx} y={ty} textAnchor={lado} className="pequeno">{i.texto}</text>{nota && <text x={tx} y={ty + (n % 2 ? 34 : -34)} textAnchor={lado} className={cor ? 'perigo' : 'ouro'}>{nota}</text>}
         </g>
       );
     };
@@ -207,16 +204,8 @@ const TIPOS = {
       </Desenho>
     );
   },
-  // O mapa da rota: cada parada com o nome da área embaixo
-  mapa: ({ itens }) => (
-    <Desenho alto={344}>
-      <path d="M90 40H558C650 40 640 160 480 160H168C40 160 -10 230 90 280H558" className="trilha" />
-      {itens.map((i, n) => { const [x, y, cor, r] = ROTA[n], antes = itens.slice(0, n).filter(({ t }) => t === i.t).length; return ( // na mesma palavra, acendem em fila
-        <g key={n}><circle cx={x} cy={y} r={r} fill={cor} opacity="0.35" />
-          <g data-t={i.t + antes * 0.16} className="vq-i vq-pulsa"><circle cx={x} cy={y} r={r} fill={cor} />{n === 6 && <ellipse cx={x} cy={y} rx={r * 1.75} ry={r * 0.5} transform={`rotate(-14 ${x} ${y})`} fill="none" stroke={cor} strokeWidth="5" />}<text x={x} y={y + 58} textAnchor="middle" className="pequeno">{i.texto}</text></g></g>
-      ); })}
-    </Desenho>
-  ),
+  // A esteira inteira, do primeiro contato à prestação de contas: todas as etapas à vista desde o começo, e cada uma acende quando a voz a diz
+  esteira: ({ itens }) => <ol className="vq-esteira">{itens.map((i, n) => <li key={n} data-t={i.t}><i>{n + 1}</i><div><b>{i.texto}</b><span>{i.d}</span></div></li>)}</ol>,
   // Quem é quem no fundo
   elenco: ({ itens: [fidc, cotistas, cedente, sacado, cessao] }) => (
     <Desenho alto={336}>

@@ -1,7 +1,8 @@
 // As três telas da cabine, desenhadas em canvas: navegação (esquerda), operação (centro) e prazo (direita).
 import * as THREE from 'three';
+import { telaPintada } from '../texturasLeves';
 import { CAPITULOS, INICIO, falaDe } from './capitulos';
-import { palavra, DINHEIRO, TOQUE, VENCE, ATRASO, PASSA } from './planos';
+import { palavra, DINHEIRO, TOQUE, VENCE, ATRASO, NOSSA, PASSA, E_MAIL } from './planos';
 
 const { smoothstep, lerp, clamp } = THREE.MathUtils;
 
@@ -20,8 +21,7 @@ function criar(w, h, nitidez) {
   const canvas = document.createElement('canvas');
   canvas.width = w * nitidez; canvas.height = h * nitidez;
   canvas.getContext('2d').setTransform(nitidez, 0, 0, nitidez * 0.95, 0, nitidez * 11); // a moldura cobre um pouco em cima e embaixo: o desenho fica para dentro, com respiro
-  const textura = new THREE.CanvasTexture(canvas);
-  textura.colorSpace = THREE.SRGBColorSpace;
+  const textura = telaPintada(canvas);
   textura.anisotropy = 16;
   return { ctx: canvas.getContext('2d'), textura, w, h };
 }
@@ -45,22 +45,31 @@ function fundo({ ctx, w, h }, nome, menor) {
   ctx.fillStyle = '#2A2F37'; ctx.fillRect(26, menor ? 62 : 78, w - 52, 3);
 }
 
-// O prazo que corre: até os salários saírem, os dias que faltam para eles; depois, os noventa do comprador. Os dias são da história: quinze, na
+// O prazo que corre: até a matéria-prima ser paga, os dias que faltam; depois, os noventa do comprador. Os dias são da história: quinze, na
 // visita; na segunda do Comitê, quatro; e, quando a Dora os conta, três, dois e um
 const SEMANA = ['S', 'T', 'Q', 'Q', 'S'], SEXTA = 4;
 const VIRAM = [INICIO.mercado, palavra('contrato', 0, 'três'), palavra('notas', 0, 'dois'), palavra('mesa', 0, 'um')];
+// O Sino do FX: surge na tela quando a voz o apresenta, no Monitoramento, e toca, vermelho, quando uma venda atrasa -> { toca, desde: há quantos segundos está na tela,
+// pende: quanto ele está fora do prumo, em radianos: bate e vai parando; no alarme, bate de novo a cada meio segundo, como o som }, ou null
+const SURGE = palavra('monitoramento', 1, 'Sino') - 0.4, DORME = falaDe('atraso', 0).t - 0.3, TOCA = ATRASO - 0.25, CALA = NOSSA + 0.4;
+export function sinoEm(t) {
+  const toca = t >= TOCA && t < CALA; if (!toca && (t < SURGE || t >= DORME)) return null;
+  const s = t - (toca ? ATRASO - 0.05 : SURGE + 0.4), bateu = toca ? s % 0.52 : s;
+  return { toca, desde: t - (toca ? TOCA : SURGE), pende: s < 0 ? 0 : 0.34 * Math.cos(bateu * 17) * Math.exp(-bateu * (toca ? 1.6 : 2.4)) };
+}
+
 export function prazoEm(t, i) {
   const { corpo } = CAPITULOS[i];
   if (t < TOQUE) {
-    const nome = 'Salários na sexta', dia = VIRAM.filter((quando) => t >= quando).length - 1;
-    if (dia < 0) return { nome: 'Salários', antes: 'faltam', grande: '15 dias', andou: 0 };
+    const nome = 'Matéria-prima na sexta', dia = VIRAM.filter((quando) => t >= quando).length - 1;
+    if (dia < 0) return { nome: 'Matéria-prima', antes: 'faltam', grande: '15 dias', andou: 0 };
     if (t > DINHEIRO - 1) return { nome, antes: 'é', grande: 'hoje', dia: SEXTA };
     const faltam = SEXTA - dia;
     return { nome, antes: faltam > 1 ? 'faltam' : 'falta', grande: `${faltam} dia${faltam > 1 ? 's' : ''}`, dia };
   }
   if (t >= PASSA) return { nome: '90 dias para pagar', antes: 'dia 92', grande: 'pago', andou: 1 };
   if (t >= ATRASO) return { nome: '90 dias para pagar', antes: 'atrasou: hoje é o', grande: t >= falaDe('ri', 0).t ? 'dia 92' : 'dia 91', andou: 1, atrasou: true };
-  // Os salários saem no dia quinze; em Saturno, a ligação; e no Monitoramento os dias passam diante dos olhos
+  // O dinheiro sai no dia quinze; em Saturno, a ligação; e no Monitoramento os dias passam diante dos olhos
   const dia = corpo === 'Uranus' ? Math.round(lerp(24, 90, clamp((t - INICIO.monitoramento) / (VENCE - INICIO.monitoramento), 0, 1))) : { Saturn: 20 }[corpo] || 15;
   return { nome: '90 dias para pagar', antes: 'hoje é o', grande: `dia ${dia}`, andou: dia / 90 };
 }
@@ -113,7 +122,7 @@ export function criarTelas() {
     return `Esteira de crédito · ${etapas[0]} ${etapas.length === 2 ? 'e' : 'a'} ${ultima}`;
   }
   // O e-mail que enganou a fábrica, enquanto a voz o conta. Quando ela diz quem o mandou, o remetente fica vermelho
-  const CHEGA = falaDe('mesa', 1).t - 0.6, SAI = falaDe('mesa', 1).frases[1].t, GOLPE = palavra('mesa', 1, 'golpista'), noEmail = (t) => t >= CHEGA && t < SAI, falso = (t) => smoothstep(t, GOLPE, GOLPE + 0.35);
+  const SAI = falaDe('mesa', 1).frases[1].t, GOLPE = palavra('mesa', 1, 'enganada'), noEmail = (t) => t >= E_MAIL && t < SAI, falso = (t) => smoothstep(t, GOLPE, GOLPE + 0.35);
   function email(t) {
     const { ctx, w } = C, k = falso(t);
     fundo(C, 'E-mail recebido pela fábrica');
@@ -126,8 +135,25 @@ export function criarTelas() {
     texto(ctx, 'Remetente falso', 72, 416, 66, VERMELHO, GRANDE); ctx.globalAlpha = 1;
     C.textura.needsUpdate = true;
   }
+  function sino(t) {
+    const { ctx, w } = C, { toca, desde, pende } = sinoEm(t), cor = toca ? VERMELHO : SAFFRON, forca = Math.min(Math.abs(pende) * 4, 1);
+    fundo(C, 'FX · Sino');
+    ctx.globalAlpha = smoothstep(desde, 0.05, 0.35);
+    ctx.save(); ctx.translate(206, 142); ctx.rotate(pende); ctx.fillStyle = cor;
+    ctx.beginPath(); ctx.arc(0, -10, 15, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(-pende * 90, 222, 22, 0, 7); ctx.fill(); // o badalo
+    ctx.beginPath(); ctx.moveTo(-104, 200); ctx.bezierCurveTo(-74, 172, -78, 128, -72, 84); ctx.bezierCurveTo(-64, 24, -34, 0, 0, 0); ctx.bezierCurveTo(34, 0, 64, 24, 72, 84); ctx.bezierCurveTo(78, 128, 74, 172, 104, 200); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = cor; ctx.lineWidth = 8; ctx.lineCap = 'round'; // o som que ele espalha
+    [1, 2].forEach((n) => { ctx.globalAlpha = forca / n; [0, Math.PI].forEach((lado) => { ctx.beginPath(); ctx.arc(206, 250, 118 + 34 * n, lado - 0.55, lado + 0.55); ctx.stroke(); }); });
+    ctx.globalAlpha = smoothstep(desde, 0.15, 0.5);
+    const [diz, conta] = toca ? ['Uma venda atrasou', 'Venceu no dia noventa'] : ['De vigia', 'Toca quando algo atrasa'];
+    texto(ctx, diz, 430, 246, queCabe(ctx, [diz], w - 470, 96, GRANDE), toca ? VERMELHO : AREIA, GRANDE); texto(ctx, conta, 430, 326, queCabe(ctx, [conta], w - 470, 56), '#C9C8C2');
+    ctx.globalAlpha = 1; C.textura.needsUpdate = true;
+  }
   function operacao(t, i) {
     if (noEmail(t)) { email(t); return; }
+    if (sinoEm(t)) { sino(t); return; }
     const capitulo = CAPITULOS[i], { ctx, w } = C, etapas = etapasDe(capitulo.gates), itens = ITENS[i];
     fundo(C, tituloDaOperacao(etapas));
     ctx.globalAlpha = entrada(t, i);
@@ -150,7 +176,7 @@ export function criarTelas() {
           ctx.strokeStyle = FUNDO; ctx.lineWidth = 6;
           ctx.beginPath(); ctx.moveTo(x + 7, y - 16); ctx.lineTo(x + 14, y - 8); ctx.lineTo(x + 26, y - 24); ctx.stroke();
         }
-        if (aceso || capitulo.id !== 'verdade') texto(ctx, nome, x + 50, y, letra, aceso ? AREIA : '#7D838C'); // em Marte, a tela não conta antes da hora o que o comprador vai dizer
+        if (aceso || capitulo.corpo !== 'Mars') texto(ctx, nome, x + 50, y, letra, aceso ? AREIA : '#7D838C'); // em Marte, a tela não conta antes da hora quem ligou nem o que o comprador vai dizer
       });
       if (capitulo.id === 'credito') [0, 1, 2].forEach((k) => { // ninguém decide sozinho: três, no mínimo, e um acende depois do outro
         ctx.fillStyle = t > itens[1].quando + 0.35 * (k + 1) ? SAFFRON : APAGADO; ctx.beginPath(); ctx.arc(112 + k * 58, 396, 20, 0, 7); ctx.fill();
@@ -171,6 +197,7 @@ export function criarTelas() {
   // Tudo o que muda a tela, em poucas partes: ela só é refeita quando uma delas muda, e saltar no tempo não a deixa pela metade
   const estadoDaOperacao = (t, i) => {
     if (noEmail(t)) return `e-mail ${Math.round(falso(t) * 10)}`;
+    const doSino = sinoEm(t); if (doSino) return `sino ${Math.round(Math.min(doSino.desde, 0.5) * 12)} ${Math.round(doSino.pende * 40)}`;
     const linhas = ITENS[i].map(({ quando }) => (t < quando ? 0 : Math.min(Math.round((t - quando) * 12), 14)));
     return `${i} ${Math.round(entrada(t, i) * 8)} ${linhas.join()}`;
   };

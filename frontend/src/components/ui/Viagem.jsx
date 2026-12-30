@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { ArrowLeft, Box, Film, List, Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
 import { useSolarSystemStore, findBySceneKey } from '../../store/solarSystemStore';
 import { maquinaFraca } from '../three/maquinaFraca';
-import { paradaEm, planoEm, ladoDoQuadro, OFERECE } from '../three/viagem/planos';
+import { paradaEm, planoEm, ladoDoQuadro, CHEGA, OFERECE } from '../three/viagem/planos';
 import CursosDoFim, { ProximaLicao } from './CursosDoFim';
 import Jornada from './Jornada';
 import Filme from './Filme';
@@ -18,7 +18,7 @@ import { arquivo } from '../../lib/arquivo';
 import { CAPITULOS, PARADAS, HISTORIA, EPISODIOS, programaDe, noPrograma, minutagem, emMinutos, deCorpo, capituloEm, legendaEm, quadroEm, chamadaEm } from '../three/viagem/capitulos';
 import { lugarDaLegenda, ideias } from '../three/viagem/legenda';
 import { escuridaoEm } from '../three/viagem/voo';
-import { mundoDo, mundoEm, forcaEm } from '../three/viagem/passagens';
+import { mundoDo, forcaEm, trocaEm, fusaoDo } from '../three/viagem/passagens';
 
 // Endereço direto: ?licao=marte e ?historia=1 abrem o convite daquele programa, só com o começar; ?ao-vivo=1 prende o 3D ao vivo e nem procura o vídeo
 const noEndereco = (nome) => new URLSearchParams(window.location.search).get(nome);
@@ -127,14 +127,13 @@ function Barra({ pedacos, inteiro, andar, aoIr }) {
 
 // O mundo cujo céu está atrás do texto; null: pintura, cabine, espaço, ou a hora em que a cor do mundo cai
 const ceuAtras = (t) => { const plano = planoEm(t); return plano && !plano.dentro && !plano.piloto && forcaEm(t, plano) > 0.6 ? mundoDo(plano) : null; };
-// Quando um plano se dissolve no outro (three/viagem/fusao), a cor da beira de baixo, que é da página, passa junto com ele. E, na passagem de um mundo para outro, ela sai da frente da luz
+// Quando um plano se dissolve no outro (three/viagem/fusao), a cor da beira de baixo, que é da página, passa junto com ele
 const coresEm = (t) => { const ceu = ceuAtras(t); return coresDoTexto(ceu || CAPITULOS[capituloEm(t)].corpo || undefined, Boolean(ceu)); };
 function pintarABeira(beira, t) {
-  const plano = planoEm(t), k = plano?.funde ? de0a1((t - plano.de) / plano.funde) : 1, { inunda } = mundoEm(t, plano);
-  if (k === 1 && beira.style.length) beira.removeAttribute('style');
-  if (inunda) { beira.style.transition = 'none'; beira.style.setProperty('--passa', inunda); }
-  if (k === 1) return;
-  const antes = coresEm(plano.de - 0.05), depois = coresEm(t), numeros = (cor) => String(cor).split(' ').map(Number);
+  const plano = planoEm(t), troca = trocaEm(t), corte = troca && t >= troca.de ? troca : plano?.funde && fusaoDo(plano), k = corte ? de0a1((t - corte.de) / corte.dura) : 1;
+  if (k === 1) { if (beira.style.length) beira.removeAttribute('style'); return; }
+  beira.style.transition = 'none';
+  const antes = coresEm(corte.sai - 0.05), depois = coresEm(t), numeros = (cor) => String(cor).split(' ').map(Number);
   ['--sombra', '--nevoa'].forEach((nome) => { const de = numeros(antes[nome]); beira.style.setProperty(nome, numeros(depois[nome]).map((x, n) => de[n] + (x - de[n]) * k).join(' ')); });
 }
 // A frase embaixo do nome do filme: entra depois dele e sai antes da primeira fala
@@ -142,7 +141,7 @@ const VOZ = CAPITULOS[0].falas[0].t, lemaEm = (t) => de0a1((t - 1.2) / 0.9) * de
 const MINIMO = 24, POR = 3; // o 3D ao vivo com média abaixo de 24 quadros por segundo, por 3 s, dá lugar ao filme
 // Durante o voo: tarjas de cinema, nome da área, quadro, legenda, progresso e comandos. filme: ele está na tela, e o que já vem desenhado nele sai da página
 function EmVoo({ programa, filme, trocar, aoPesar, sair, terminar, aoVoltar, fim, aoOferecer }) {
-  const [quadro, setQuadro] = useState({ i: 0, legenda: '', som: temSom(), escondida: true, q: null, chamada: null, espera: false, ceu: null });
+  const [quadro, setQuadro] = useState({ i: 0, legenda: '', som: temSom(), escondida: true, q: null, chamada: null, espera: false, ceu: null, chegou: false });
   const [pausada, setPausada] = useState(false);
   const [paradas, setParadas] = useState(false);
   const [quieto, setQuieto] = useState(false); // 2,5 s sem mouse, dedo nem teclado: os comandos somem
@@ -178,7 +177,7 @@ function EmVoo({ programa, filme, trocar, aoPesar, sair, terminar, aoVoltar, fim
       if (programa === 'historia' && Math.floor(segundos) % 5 === 0 && lugar?.s !== Math.floor(segundos)) guardarLugar({ s: Math.floor(segundos), som: temSom() });
       if (programa === 'historia' && !v.fim && t >= OFERECE) v.aoOferecer(true); else if (v.fim && t < OFERECE) v.aoOferecer(false);
       setPausada(emPausa());
-      const novo = { i: !v.filme && lugarDaLegenda.aBordo ? paradaEm(t) : capituloEm(t), legenda: legendaEm(t), som: temSom(), escondida: v.filme, q: null, chamada: null, espera: v.filme && espera, ceu: ceuAtras(t) };
+      const novo = { i: !v.filme && lugarDaLegenda.aBordo ? paradaEm(t) : capituloEm(t), legenda: legendaEm(t), som: temSom(), escondida: v.filme, q: null, chamada: null, espera: v.filme && espera, ceu: ceuAtras(t), chegou: !v.filme && programa === 'historia' && t >= CHEGA };
       if (!v.filme) {
         if (v.aoPesar && pesado()) v.aoPesar();
         if (escuro.current) escuro.current.style.opacity = espera ? 0 : Math.max(escuridaoEm(t), 1 - clareou / 900); // enquanto espera, quem cobre a cena é o véu
@@ -196,14 +195,18 @@ function EmVoo({ programa, filme, trocar, aoPesar, sair, terminar, aoVoltar, fim
     passo();
     const tecla = (e) => {
       const v = daVez.current, onde = e.target.closest?.('button, a, summary') ? 'botao' : e.target.type;
-      if (e.key === 'Escape') { if (v.paradas) v.fecharParadas(); else v.sair(); }
+      if (e.key === 'Escape') { if (v.paradas) v.fecharParadas(); else if (v.fim && !v.filme) v.terminar(); else v.sair(); }
       else if (e.key === ' ' && onde !== 'botao' && onde !== 'radio') { e.preventDefault(); v.pausar(); }
       else if (['ArrowLeft', 'ArrowRight'].includes(e.key) && onde !== 'radio') { e.preventDefault(); ir(decorrido() + (e.key === 'ArrowLeft' ? -10 : 10)); }
     };
-    window.addEventListener('keydown', tecla);
-    return () => { cancelAnimationFrame(id); window.removeEventListener('keydown', tecla); };
+    // No fim, a página já é o site: quem mexe nela fica nela, e o filme acaba ali
+    const naPagina = (e) => { const v = daVez.current; if (v.fim && !v.filme && !e.target.closest?.('.viagem-fim')) v.terminar(); }, MEXER = ['pointerdown', 'wheel'];
+    window.addEventListener('keydown', tecla); MEXER.forEach((g) => window.addEventListener(g, naPagina));
+    return () => { cancelAnimationFrame(id); window.removeEventListener('keydown', tecla); MEXER.forEach((g) => window.removeEventListener(g, naPagina)); };
   }, [programa, ir]);
   useEffect(() => { if (paradas) lista.current?.querySelector('[aria-current], button')?.focus(); }, [paradas]);
+  const noSite = Boolean(fim) && !filme; // os cursos entraram no 3D ao vivo: a página aparece em volta da cena. Num vídeo, não há cena
+  useEffect(() => { useSolarSystemStore.setState(noSite ? { noSite, sidebarOpen: false } : { noSite }); return () => useSolarSystemStore.setState({ noSite: false }); }, [noSite]);
   useEffect(() => {
     let espera; const GESTOS = ['pointermove', 'pointerdown', 'keydown'], mexeu = () => { setQuieto(false); clearTimeout(espera); espera = setTimeout(() => setQuieto(true), 2500); };
     mexeu(); GESTOS.forEach((g) => window.addEventListener(g, mexeu));
@@ -215,7 +218,7 @@ function EmVoo({ programa, filme, trocar, aoPesar, sair, terminar, aoVoltar, fim
   const telaCheia = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }; // recusada, quem avisa é o "fullscreenerror", lá embaixo
   const Som = quadro.som ? Volume2 : VolumeX, doSom = quadro.som ? 'Desligar som' : 'Ligar som', Qualidade = filme ? Film : Box;
   return (
-    <div className={`viagem-voo${pausada ? ' em-pausa' : ''}${quadro.escondida ? ' legenda-na-cena' : ''}${semAnimacao() ? ' sem-movimento' : ''}${filme ? ' em-filme' : ''}${quieto && !pausada && !paradas && !fim ? ' quieto' : ''}`} style={cores} data-mundo={mundo} data-ceu={quadro.ceu ? 1 : undefined} role="region" aria-label="Viagem guiada" data-testid="viagem-voo">
+    <div className={`viagem-voo${pausada ? ' em-pausa' : ''}${quadro.escondida ? ' legenda-na-cena' : ''}${semAnimacao() ? ' sem-movimento' : ''}${filme ? ' em-filme' : ''}${quieto && !pausada && !paradas && !fim ? ' quieto' : ''}${quadro.chegou ? ' chegou' : ''}${noSite ? ' no-site' : ''}`} style={cores} data-mundo={mundo} data-ceu={quadro.ceu ? 1 : undefined} role="region" aria-label="Viagem guiada" data-testid="viagem-voo">
       {!filme && (
         <>
           <div ref={escuro} className="viagem-escuro" style={{ opacity: 1 }} />
@@ -239,7 +242,7 @@ function EmVoo({ programa, filme, trocar, aoPesar, sair, terminar, aoVoltar, fim
           ))}</ol>
         </nav>
       )}
-      {/* Tudo o que se toca fica nestes dois: tools/viagem/filmar.mjs os esconde para gravar o filme */}
+      {/* Os comandos do filme ficam nestes dois: tools/viagem/filmar.mjs os esconde para gravar. Os cursos do fim, não: eles aparecem no vídeo */}
       <div className="viagem-comandos">
         {aoVoltar && <button type="button" className="com-nome volta" title="Voltar à história" onClick={aoVoltar} aria-label="Voltar à história" data-testid="voltar-a-historia"><ArrowLeft aria-hidden="true" /><span>Voltar à história</span></button>}
         <button type="button" onClick={() => ir(decorrido() - 10)} aria-label="10 segundos para trás" title="10 segundos para trás" data-testid="viagem-atras"><RotateCcw aria-hidden="true" /><span>10 s</span></button>
@@ -249,9 +252,9 @@ function EmVoo({ programa, filme, trocar, aoPesar, sair, terminar, aoVoltar, fim
         {trocar && <button type="button" className="so-largo" onClick={trocar} aria-label={`Qualidade: ${filme ? 'filme' : '3D ao vivo'}. Trocar para ${filme ? '3D ao vivo' : 'filme'}`} title={`Trocar para ${filme ? '3D ao vivo' : 'filme'}`} data-testid="viagem-qualidade"><Qualidade aria-hidden="true" /><span>Qualidade: {filme ? 'filme' : '3D ao vivo'}</span></button>}
         {document.documentElement.requestFullscreen && <button type="button" className="so-largo" onClick={telaCheia} aria-label="Tela cheia" title="Tela cheia" data-testid="viagem-tela-cheia"><Maximize aria-hidden="true" /><span>Tela cheia</span></button>}
         <button type="button" className="com-nome" onClick={sair} aria-label="Sair da viagem" data-testid="viagem-sair"><X aria-hidden="true" /><span>Sair</span></button>
-        {fim && fim(esperar)}
       </div>
       <Barra pedacos={pedacos} inteiro={este.duracao} andar={andar} aoIr={ir} />
+      {fim && fim(esperar)}
     </div>
   );
 }
@@ -327,7 +330,7 @@ export default function Viagem() {
 
   // Quem termina a viagem é a cena (fim do caminho), o relógio (fim da lição) ou a pessoa (sair): em todos os casos o relógio para aqui
   useEffect(() => {
-    const vinhaDe = antes.current, foiAteOFim = acabou();
+    const vinhaDe = antes.current, foiAteOFim = acabou() || Boolean(fim); // os cursos já oferecidos também são o fim
     antes.current = viagem;
     if (viagem === 'convite') { setProxima(null); setPrograma(direto || 'historia'); }
     if (viagem === 'livre' && ['convite', 'jornada'].includes(vinhaDe)) aoBotao();

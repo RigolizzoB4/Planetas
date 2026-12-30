@@ -176,6 +176,7 @@ export default function InfoPopup() {
   const temFoto = Boolean(displayImage) && displayImage !== fotoQuebrada;
   const texto = (campo) => (typeof campo === 'string' ? campo : ''); // o arquivo de dados é editado à mão: o que não for texto fica de fora
   const campos = selectedObject.customFields || {}, titulo = nomeNaB4(selectedObject), ferramenta = texto(campos.ferramenta), papel = texto(campos.papel);
+  const curiosidades = Array.isArray(campos.curiosidades) ? campos.curiosidades.filter((c) => typeof c === 'string') : [];
   const etapas = esteira.filter(({ id }) => Array.isArray(campos.gates) && campos.gates.includes(id));
   // O que se assiste ali: na nave, o filme; no planeta que tem, a lição dele
   const licao = (!sem3D || soFilme) && (chave === 'Aurora 7' ? HISTORIA : EPISODIOS.find(({ corpo }) => corpo === chave));
@@ -187,27 +188,16 @@ export default function InfoPopup() {
   const fila = curso ? cursosEmFila(objects).map((outro) => objects.find(({ id }) => id === outro.id)) : [];
   const aqui = fila.findIndex(({ id }) => id === selectedObject.id), anterior = fila[aqui - 1], proximo = fila[aqui + 1];
   const todosOsCursos = <small>Os cursos pedem o login da empresa.{' '}{academia?.link && <a href={academia.link} target="_blank" rel="noopener noreferrer">Ver todos os cursos</a>}</small>;
-  // Aberta num mundo da jornada, ela é uma folha na cor dele: só o que o mundo ainda não disse, sem foto nem corpo celeste, que está ali, enorme
+  // Aberta num mundo da jornada, ela é uma folha na cor dele: sem o nome do planeta nem a foto, que estão ali, enormes
   const folha = viagem === 'jornada' && MUNDOS[chave] ? papelDe(MUNDOS[chave]) : null;
 
-  // O que o corpo é na B4: o que acontece ali, a lição, a ferramenta, as etapas e o curso da área. O corpo celeste fica numa linha, no fim
+  // O que o corpo é na B4: o que acontece ali e a lição; as curiosidades do corpo celeste; e a ferramenta, as etapas e o curso da área
   const leitura = (
     <>
       {papel && <p data-testid="modulo-papel">{papel}</p>}
       {curso?.pergunta && <p>{curso.pergunta}</p>}
       {curso?.titulos.length > 0 && <ol className="ficha-titulos" data-testid="curso-titulos">{curso.titulos.map((t) => <li key={t}>{t}</li>)}</ol>}
       {licao && <button type="button" onClick={() => assistirLicao(licao.id)} data-testid="ver-licao" className="ficha-acao"><Play aria-hidden="true" /><span>{aLicao}</span>{' '}<em>{tempo}</em></button>}
-
-      <div className="ficha-itens">
-        {ferramenta && <Item nome="Ferramenta" data-testid="modulo-ferramenta"><p>{ferramenta}</p></Item>}
-        {etapas.length > 0 && <Item nome={etapas.every(({ apoio }) => apoio) ? 'Áreas de apoio' : 'Na operação'} data-testid="modulo-etapas">{etapas.map((etapa) => <Etapa key={etapa.id} etapa={etapa} />)}</Item>}
-        {cursos.length > 0 && !curso && (
-          <Item nome={cursos.length === 1 ? 'Curso' : 'Cursos'} data-testid="modulo-cursos">
-            {cursos.map(({ nome, link }) => <a key={nome} href={link} target="_blank" rel="noopener noreferrer" data-testid="fazer-curso"><span>{nome}<Aviso /></span><ExternalLink aria-hidden="true" /></a>)}
-            {todosOsCursos}
-          </Item>
-        )}
-      </div>
 
       {curso && (
         <section data-testid="modulo-cursos">
@@ -220,7 +210,17 @@ export default function InfoPopup() {
         </section>
       )}
 
-      {!folha && selectedObject.description && <p className={cn((papel || curso) && 'ficha-astro')} data-testid="ficha-astro">{selectedObject.description}</p>}
+      <div className="ficha-itens">
+        {curiosidades.length > 0 && <Item nome="Curiosidades" data-testid="curiosidades"><ul>{curiosidades.map((c) => <li key={c}>{c}</li>)}</ul></Item>}
+        {ferramenta && <Item nome="Ferramenta" data-testid="modulo-ferramenta"><p>{ferramenta}</p></Item>}
+        {etapas.length > 0 && <Item nome={etapas.every(({ apoio }) => apoio) ? 'Áreas de apoio' : 'Na operação'} data-testid="modulo-etapas">{etapas.map((etapa) => <Etapa key={etapa.id} etapa={etapa} />)}</Item>}
+        {cursos.length > 0 && !curso && (
+          <Item nome={cursos.length === 1 ? 'Curso' : 'Cursos'} data-testid="modulo-cursos">
+            {cursos.map(({ nome, link }) => <a key={nome} href={link} target="_blank" rel="noopener noreferrer" data-testid="fazer-curso"><span>{nome}<Aviso /></span><ExternalLink aria-hidden="true" /></a>)}
+            {todosOsCursos}
+          </Item>
+        )}
+      </div>
     </>
   );
 
@@ -345,6 +345,7 @@ export default function InfoPopup() {
             <>
               <h2>{folha ? campos.moduleName || titulo : titulo}</h2>
               {curso && <p className="ficha-astro">{campos.moduleName}</p>}
+              {selectedObject.description && <p className="ficha-astro" data-testid="ficha-astro">{selectedObject.description}</p>}
               {campos.exemplo && <Badge variant="outline" className="mt-1 text-xs font-normal text-muted-foreground" title="Nome ilustrativo: a lista real de módulos da B4 ainda não foi informada." data-testid="modulo-exemplo">exemplo</Badge>}
             </>
           )}
@@ -382,12 +383,12 @@ export default function InfoPopup() {
       </header>
 
       <div className="ficha-rolo" tabIndex={0} data-testid="ficha-rolo">
-        {/* Foto do corpo. Sem foto (ou com a foto fora do ar) não sobra bloco vazio na leitura. No celular a foto sai
-            da ficha de leitura, para o módulo caber na folha. Na edição o bloco sempre aparece: é onde se envia a imagem */}
+        {/* Foto do corpo. Sem foto (ou com a foto fora do ar) não sobra bloco vazio na leitura. No celular, e na tela
+            baixa de um notebook, a foto sai da ficha de leitura, para o texto caber. Na edição o bloco sempre aparece: é onde se envia a imagem */}
         {((temFoto && !folha) || isEditing) && (
         <div
           data-testid="ficha-foto"
-          className={cn("relative aspect-[3/1] sm:aspect-[11/5] rounded-lg overflow-hidden bg-muted/30", !isEditing && "portrait:hidden [@media(max-height:500px)]:hidden")}
+          className={cn("relative aspect-[3/1] sm:aspect-[11/5] rounded-lg overflow-hidden bg-muted/30", !isEditing && "portrait:hidden [@media(max-height:720px)]:hidden")}
         >
           {temFoto ? (
             <img 

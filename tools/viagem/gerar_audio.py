@@ -65,7 +65,7 @@ def folga(c, n, palavras, dura):  # quanto falta, depois da fala n, para dar tem
         partes = q['itens'] + q.get('casos', []); f = c['falas'][n].removeprefix(RADIO)
         if max([q['n'], *(i['n'] for i in partes)]) == n: fim = max(fim, *(palavras[len(f[:f.index(i['em'])].split(' ')) - 1] for i in partes if i['n'] == n))
     return fim + LER - dura if fim else 0
-t, tempos, ditas, mudos = 0.0, [], [], []  # ditas: [instante, som, de quem]; mudos: os silêncios de verdade, sem voz nem trilha, em [começo, fim]
+t, tempos, ditas = 0.0, [], []  # ditas: [instante, som, de quem]
 for c in rot:
     ini = t; t += c['respiro']; leg, gravadas, falas, quem = [], {}, c['falas'], c.get('quem', {}); grupos = [('dora', g) for g in tomadas(falas, quem)] + [(voz, [int(n)]) for n, voz in quem.items()]
     for (voz, g), semente in zip(grupos, c.get('sementes', [7] * len(grupos)), strict=True):
@@ -74,7 +74,6 @@ for c in rot:
         x, partes, palavras = gravadas[n]; d = len(x) / SR; ditas.append((t, x, quem.get(str(n), 'dora')))
         leg.append({'t': round(t, 2), 'fim': round(t + d, 2), 'texto': f, 'frases': [{'t': round(t + a, 2), 'fim': round(t + b, 2), 'texto': p} for a, b, p in partes], 'palavras': [round(t + a, 2) for a in palavras]})
         t += d + max(c['pausas'][n] if n < len(falas) - 1 else max(c['fim'], 1.8 * (c is rot[-1] and not SO_VOZ)), folga(c, n, palavras, d))
-        if mudo := c.get('silencio', {}).get(str(n + 1)): mudos.append((t, t + mudo)); t += mudo
     t = round(t, 2)
     tempos.append({'id': c['id'], 'inicio': round(ini, 2), 'fim': round(t, 2), 'falas': leg})
 total = 52.0 if LACO else t; N = int(total * SR)
@@ -82,9 +81,9 @@ em = {c['id']: c for c in tempos}
 fala = lambda cap, n: em[cap]['falas'][n]
 def palavra(cap, n, trecho):  # o instante em que a palavra começa (igual a capitulos.js)
     dito = fala(cap, n)['texto'].removeprefix(RADIO); return fala(cap, n)['palavras'][len(dito[:dito.index(trecho)].split(' ')) - 1]
-# a Dora: corte de graves, leve presença, os chiados no lugar (os "ch" e "s" saíam tão fortes quanto as vogais, e feriam o ouvido) e a sala da cabine
+# a Dora: corte do que é grave demais, corpo, para a voz se impor, leve presença, os chiados no lugar (os "ch" e "s" saíam tão fortes quanto as vogais, e feriam o ouvido) e a sala da cabine
 def limpar(x):
-    x = filtro(np.r_[x, np.zeros(int(.05 * SR))], 85, 'high'); x = x + .25 * filtro(x, [2500, 6000], 'band')
+    x = filtro(np.r_[x, np.zeros(int(.05 * SR))], 85, 'high'); x = x + .28 * filtro(x, [150, 340], 'band') + .25 * filtro(x, [2500, 6000], 'band')
     chiado = sosfiltfilt(butter(4, [4500, 11000], 'band', fs=SR, output='sos'), x); forca = np.sqrt(uniform_filter1d(chiado ** 2, int(.006 * SR)) + 1e-12)
     return x - chiado * (1 - uniform_filter1d(np.minimum(1, .054 / forca) ** .85, int(.004 * SR)))
 sala = filtro(rng.standard_normal(int(.35 * SR)) * np.exp(-np.arange(int(.35 * SR)) / SR * 16), 3500, 'low'); sala *= .07 * (not SO_VOZ) / np.sqrt((sala ** 2).sum())
@@ -129,10 +128,10 @@ PROPRIA = {'prologo': 'abre', 'chegada': 'abre', 'preco': 'compra', 'fundo': 'co
 c0 = 0
 if HISTORIA:
     c0, dia = em['cabine']['inicio'], fala('registro', 0)['t']
-    salarios, aprovada, negou, falsa = palavra('prologo', 1, 'salários'), palavra('credito', 2, 'aprovou'), fala('verdade', 1)['t'] + .25, palavra('verdade', 2, 'Falsa')
+    partem, aprovada, negou, falsa = palavra('prologo', 1, 'matéria-prima'), palavra('credito', 2, 'aprovou'), fala('verdade', 1)['t'] + .25, palavra('verdade', 2, 'falsa')
     divide, toque = palavra('fundo', 1, 'compra') + .15, fala('fundo', 2)['t'] - .35
     liga, responde, chegou = palavra('entrega', 2, 'liga'), fala('entrega', 3)['t'] - .2, fala('entrega', 3)['frases'][1]['t'] - .15
-    vence, uma_paga, atraso, nossa = fala('atraso', 0)['t'], palavra('atraso', 1, 'paga'), fala('atraso', 2)['t'], fala('atraso', 3)['t']
+    vence, uma_paga, atraso, nossa = fala('atraso', 0)['t'], palavra('atraso', 1, 'paga'), palavra('atraso', 2, 'Sino') - .2, fala('atraso', 3)['t']
     cobra, atende, passa = palavra('cobranca', 1, 'A Cobrança') - .1, fala('cobranca', 2)['t'] - .35, fala('ri', 2)['t'] - 1.35
     sai, no_fundo = palavra('ri', 1, 'paga'), fala('ri', 1)['fim'] + .35
 musica = [[0, 45, 'abre', False]] if LACO else []  # [começo, fim, harmonia, é lição]
@@ -161,7 +160,7 @@ for a, b, h, licao in musica:
     nomes = HARMONIA[h].split(); passo = 9.0 if licao else 7.5; n = max(round((b - a) / passo), 1); passo = (b - a) / n; frio = h in ('Uranus', 'Neptune')
     for k in range(n):
         ac = acorde(nomes[conta.get(h, 0) % len(nomes)]); conta[h] = conta.get(h, 0) + 1; de = a + k * passo; cima = [m for m in ac[2:]]
-        if h == 'atraso': cama(de, de + passo, ac[:2], .045, VIDRO); continue
+        if h == 'atraso': cama(de, de + passo, ac[:2], .085, VIDRO); continue
         if licao:
             cama(de, de + passo, [ac[1], *cima], .078, VIDRO if frio else VELUDO, 1100)
             desenho = [0, 2, 1, 2, 0, 1, 2, 1] if len(conta) % 2 else [0, 1, 2, 1, 2, 1, 0, 2]  # um dedilhado leve, que muda de uma parada para outra
@@ -196,7 +195,7 @@ def estalo(a, d, g, zune=0): e = eixo(d); s = (ruido(e) * g + np.sin(2 * np.pi *
 
 # ---------- partida
 if HISTORIA:
-    metal(.5, .15); metal(em['chegada']['inicio'] - .1, .13, 29); brilho(salarios - .1, salarios + 3.0); brilho(c0 - 4.5, c0 - 1.2, .03); passagem(c0 - 4.2, 5.2, 1.0)
+    metal(.5, .15); metal(em['chegada']['inicio'] - .1, .13, 29); brilho(partem - .1, partem + 3.0); brilho(c0 - 4.5, c0 - 1.2, .03); passagem(c0 - 4.2, 5.2, 1.0)
     # a entrada: volante de metal girando (estalos), trava, porta pesada e a pressão da cabine
     for k in range(9): e = eixo(.12); dos_dois(c0 - 4.6 + k * .14, sum(np.sin(2 * np.pi * f * e) for f in (430 + 23 * (k % 3), 1130, 1870)) * np.exp(-e * 45) * .030, .8)
     baque(c0 - 3.3, .55); baque(c0 - 1.15, .35); baque(c0 - .15, .3)
@@ -229,9 +228,9 @@ if HISTORIA:
     def grilos(de, ate, g=.010):
         e = eixo(ate - de); janela = rampa(e, ate - de, .5, .25) * g
         for k, (f, ritmo) in enumerate(((4350, 1.9), (4720, 2.3), (3980, 1.55))): s = np.sin(2 * np.pi * f * e) * np.clip(np.sin(2 * np.pi * ritmo * e + k * 2.1), 0, 1) ** 2 * (.5 + .5 * np.sin(2 * np.pi * (31 + 3 * k) * e)) * janela; por(L, de, s * (1 - .35 * k)); por(R, de, s * (.3 + .35 * k))
-    grilos(.4, salarios + 1.0); grilos(fala('comercial', 1)['t'] - .3, em['comercial']['fim'] - .1); grilos(toque - 1.2, toque + .1)
-    # o relógio dos salários vira na tela (VIRAM, em telas.js): uma ficha que cai
-    for a in (palavra('comercial', 0, 'quinze'), palavra('credito', 3, 'quatro'), palavra('contrato', 0, 'três'), palavra('notas', 0, 'dois'), palavra('mesa', 0, 'um')): e = eixo(.09); s = ruido(e) * np.exp(-e * 120) * .13 + np.sin(2 * np.pi * 310 * e) * np.exp(-e * 60) * .12; por(L, a, s * .7); por(R, a, s); baque(a, .22)
+    grilos(.4, partem + 1.0); grilos(fala('comercial', 2)['t'] - .3, fala('comercial', 4)['t'] - .2); grilos(toque - 1.2, toque + .1)
+    # o relógio da matéria-prima vira na tela (VIRAM, em telas.js): uma ficha que cai
+    for a in (palavra('comercial', 0, 'quinze'), palavra('credito', 5, 'quatro'), palavra('contrato', 0, 'três'), palavra('notas', 0, 'dois'), palavra('mesa', 0, 'um')): e = eixo(.09); s = ruido(e) * np.exp(-e * 120) * .13 + np.sin(2 * np.pi * 310 * e) * np.exp(-e * 60) * .12; por(L, a, s * .7); por(R, a, s); baque(a, .22)
     # ---------- a dúvida: o coração bate enquanto o birô mostra os atrasos, enquanto o Comitê decide e em Marte, até a falsa se apagar
     def coracao(de, ate, g=.13, passo=1.05):
         for a in np.arange(de, ate, passo): baque(a, g); baque(a + .22, g * .62)
@@ -240,7 +239,7 @@ if HISTORIA:
     # a espera pela decisão, sem voz: a trilha quase some, e o coração bate forte; depois, o visto
     coracao(espera[0], espera[1] - .2, .42, .86); bip(aprovada - .08, 988, .10, .05); bip(aprovada + .04, 1319, .24, .05)
     # o contrato: o carimbo da assinatura. As notas: o visto da SEFAZ; e, em "até a falsa", a luz falha (DENUNCIA, em viagem.js)
-    baque(palavra('contrato', 0, 'assina o'), .22); bip(palavra('notas', 1, 'conferido'), 988, .10, .045); bip(palavra('notas', 1, 'conferido') + .12, 1319, .20, .045); denuncia = fala('notas', 2)['fim'] - .25; estalo(denuncia, .10, .04, .05); estalo(denuncia + .22, .12, .04, .05)
+    baque(fala('contrato', 0)['fim'] + .35, .22); bip(palavra('notas', 1, 'conferido'), 988, .10, .045); bip(palavra('notas', 1, 'conferido') + .12, 1319, .20, .045); denuncia = fala('notas', 2)['fim'] - .25; estalo(denuncia, .10, .04, .05); estalo(denuncia + .22, .12, .04, .05)
     # ---------- Marte: o telefone toca antes da hora; depois, é a Checagem que liga, e a linha chama. "Nunca compramos": a falsa perde a cor, falha e se apaga
     for k in range(2): e = eixo(.55); por(L, em['checagem']['inicio'] + .35 + k * .75, np.where(np.sin(2 * np.pi * 11 * e) > 0, np.sin(2 * np.pi * 1245 * e), np.sin(2 * np.pi * 1480 * e)) * rampa(e, .55, .01, .06) * .050); por(R, em['checagem']['inicio'] + .35 + k * .75, np.sin(2 * np.pi * 1245 * e) * rampa(e, .55, .01, .06) * .030)
     chama = fala('verdade', 0)['fim'] + .10
@@ -250,7 +249,7 @@ if HISTORIA:
     baque(falsa + .02, .30)
     # "tudo trava": a energia da nave cai (TRAVA), e só volta quando a Diretoria libera (LIBERA)
     TRAVA, LIBERA = palavra('verdade', 2, 'trava'), palavra('mesa', 1, 'libera'); e = eixo(1.1); dos_dois(TRAVA, np.sin(2 * np.pi * (150 * e - 52 * e ** 2)) * np.exp(-e * 3.2) * .16); baque(TRAVA + .02, .75); e = eixo(1.4); dos_dois(LIBERA, np.sin(2 * np.pi * (60 * e + 42 * e ** 2)) * np.sin(np.pi * e / 1.4) ** 2 * .10)
-    for a in (palavra('credito', 3, 'falsa'), palavra('checagem', 0, 'terceira')): estalo(a, .10, .03, .04)  # quem assiste percebe antes da nave: a terceira luz falha de leve (FALHAS)
+    for a in (palavra('credito', 5, 'falsa'), palavra('checagem', 0, 'terceira')): estalo(a, .10, .03, .04)  # quem assiste percebe antes da nave: a terceira luz falha de leve (FALHAS)
     # ---------- Júpiter: as pedras do cinturão batendo perto; as duas assinaturas; o dinheiro do fundo sai de Júpiter e passa pela nave (DIVIDE)
     for a in em['mesa']['inicio'] + np.array([-.35, .05, .30, .72, 1.02, 1.35, 1.62, 2.1, 2.5]): baque(a, .16 + .14 * rng.random()); bip(a + .02, 180 + 160 * rng.random(), .05, .04, rng.random())
     for quando in (palavra('preco', 0, 'Mesa'), palavra('preco', 0, 'Checagem')): baque(quando + .1, .16); bip(quando + .1, 1319, .12, .035)
@@ -265,17 +264,22 @@ if HISTORIA:
         for k in range(int((ate - de) * 3)):
             e = eixo(.21); a = de + k / 3; dos_dois(a, np.tanh(3 * np.sin(2 * np.pi * 158 * e)) * (.6 + .4 * np.sin(2 * np.pi * 27 * e)) * np.sin(np.pi * np.clip(e / .21, 0, 1)) ** .4 * .055, .8); bip(a + .02, 1175 if k % 2 else 1568, .16, .030, .42)
         bip(ate, 880, .07, .035, .42)
-    vibra(palavra('entrega', 0, 'liga'), fala('entrega', 1)['t'] - .2); vibra(liga, responde); baque(chegou + .02, .20); bip(chegou + .02, 2100, .03, .05, .7); vibra(cobra, atende)
+    vibra(palavra('entrega', 0, 'ligar'), fala('entrega', 1)['t'] - .2); vibra(liga, responde); baque(chegou + .02, .20); bip(chegou + .02, 2100, .03, .05, .7); vibra(cobra, atende)
     bip(palavra('entrega', 4, 'assinado'), 880, .10, .03); bip(palavra('entrega', 4, 'assinado') + .14, 1319, .22, .03)
     # ---------- dia noventa: só o relógio. A menor foi paga; a maior, não: a energia cai, e vem o alarme, no compasso do pisca (batidaDoAlerta). "É a maior": a pancada
     def relogio(de, ate):
         for a in np.arange(de, ate, .5): bip(a, 2300, .014, .055, .45); bip(a + .012, 1500, .02, .03, .55)
     relogio(em['atraso']['inicio'] + .2, vence - .1); relogio(fala('atraso', 0)['fim'] + .2, uma_paga - .3); relogio(fala('atraso', 1)['fim'] + .5, atraso - .15); abre_acorde(uma_paga + .02, (69, 74, 78), .035, 1.3); brilho(uma_paga, uma_paga + 1.8, .018)
+    def sino(a, g):  # o Sino do FX: um toque de sineta, com os harmônicos que não são inteiros
+        e = eixo(2.6); dos_dois(a, sum(q * np.sin(2 * np.pi * 988 * h * e + h) * np.exp(-e * d) for h, q, d in ((.5, .35, 1.6), (1, 1, 2.2), (1.19, .5, 2.8), (2, .45, 3.6), (2.74, .28, 5), (3.76, .16, 7))) * np.clip(e / .002, 0, 1) * g, .9)
+    sino(palavra('monitoramento', 1, 'Sino'), .030)
+    for k in range(3): sino(atraso - .05 + k * .52, .055)
     def alarme(de, ate, g):
         for a in np.arange(np.ceil(de / .9) * .9, ate, .9): bip(a + .06, 622, .34, g, .35); bip(a + .06, 466, .34, g * .8, .65)
     alarme(atraso - .05, em['cobranca']['inicio'], .050); alarme(em['cobranca']['inicio'], cobra - .5, .020); alarme(fala('cobranca', 4)['t'], em['cobranca']['fim'], .010)  # abaixa quando a voz volta a falar
     e = eixo(1.3); dos_dois(atraso, np.sin(2 * np.pi * (210 * e - 62 * e ** 2)) * np.exp(-e * 2.4) * .10); baque(nossa + .02, .60); metal(nossa + .02, .20, 21, 4.2); subida(nossa, 1.0, .05)
-    # as provas caem na mesa, uma a uma; e a assinatura dele, mais fundo
+    # as provas caem na mesa, uma a uma; e a assinatura dele, mais fundo. Até ele responder, o coração bate
+    coracao(fala('cobranca', 3)['fim'] + .15, fala('cobranca', 4)['t'] - .2, .30, .86)
     for prova in ('contrato', 'XML', 'nome', 'canhoto'): baque(palavra('cobranca', 3, prova), .20)
     assinatura = palavra('cobranca', 3, 'assinatura'); baque(assinatura, .45); metal(assinatura, .12, 26, 3.4)
     # ---------- dia noventa e dois: o celular do comprador avisa que pagou (PAGOU), o dinheiro entra em Júpiter (NO_FUNDO) e, na nave, a venda vira dinheiro (PASSA)
@@ -293,16 +297,16 @@ for c in rot:
         for i in q['itens'] + q.get('casos', []):
             e = eixo(.07); por(V, palavra(c['id'], i['n'], i['em']), np.sin(2 * np.pi * (330 if i.get('m') == 'nao' else 1568) * e) * np.sin(np.pi * np.clip(e / .07, 0, 1)) * (.022 if i.get('m') == 'nao' else .011))
 
-# ---------- quanto a música sobe ou some em cada momento, em dB. É a diferença que faz a cena: ela quase some nas perguntas, no "tudo trava" e na espera; fica cheia na chegada, no salário e no ouro
+# ---------- quanto a música sobe ou desce em cada momento, em dB. É a diferença que faz a cena: ela quase some nas perguntas, no "tudo trava" e na espera, sem nunca calar de vez; fica cheia na chegada, no dinheiro e no ouro
 MAPA = [(m['inicio'] + k, g) for m in tempos for k, g in ((0, 4), (1.6, 0))] + [(m['fim'] - 1, 0) for m in tempos] or [(0, 0)]  # nas lições, ela só respira de um assunto para o outro
 if HISTORIA:
     f, fim = lambda c, n, k=0: fala(c, n)['frases'][k]['t'], lambda c, n: fala(c, n)['fim']
     MAPA = [(0, 5), (f('prologo', 0) - .9, 5), (f('prologo', 0), 0), (f('prologo', 2), -4), (fim('prologo', 2), -12), (f('prologo', 3), -8), (fim('prologo', 3), 4), (em['chegada']['inicio'] + .5, 8), (fim('chegada', 0), 6), (f('chegada', 1), 0), (f('chegada', 1, 2) - .1, -12), (fim('chegada', 1) + .3, -10), (c0 - 1, 7), (c0 + 2, 3), (f('cabine', 1), 0),
-            (f('mercado', 1) - .5, 0), (f('mercado', 1), -8), (fim('mercado', 1), -4), (palavra('mercado', 2, 'dois'), -10), (em['mercado']['fim'], -4), (f('credito', 0), 0), (fim('credito', 1), 0), (fim('credito', 1) + .5, -22), (f('credito', 2, 1), -18), (fim('credito', 2), 3), (f('credito', 3), 0), (f('credito', 3, 3) - .2, -10), (em['credito']['fim'], -4), (f('contrato', 0), 0),
-            (f('notas', 2, 1) - .2, 0), (f('notas', 2, 1), -12), (em['notas']['fim'], -3), (f('checagem', 0), 0), (f('checagem', 1) - .4, -8), (fim('checagem', 1), -10), (fim('checagem', 1) + .5, -26), (f('checagem', 2), -18), (em['checagem']['fim'], -4), (f('verdade', 0), 0), (chama, -6), (chama + .4, -20), (f('verdade', 1), -16), (fim('verdade', 1), -10), (f('verdade', 2, 2) - .3, -14), (f('verdade', 2, 2), -26), (TRAVA, -26), (TRAVA + .25, -60), (em['verdade']['fim'] - .1, -60),
+            (f('mercado', 1) - .5, 0), (f('mercado', 1), -8), (fim('mercado', 1), -4), (palavra('mercado', 2, 'dois'), -10), (em['mercado']['fim'], -4), (f('credito', 0), 0), (fim('credito', 1), 0), (fim('credito', 1) + .5, -22), (f('credito', 2, 1), -18), (fim('credito', 2), 3), (f('credito', 3), 0), (f('credito', 5, 1) - .2, -10), (em['credito']['fim'], -4), (f('contrato', 0), 0),
+            (f('notas', 2, 1) - .2, 0), (f('notas', 2, 1), -12), (em['notas']['fim'], -3), (f('checagem', 0), 0), (f('checagem', 1) - .4, -8), (fim('checagem', 1), -10), (fim('checagem', 1) + .5, -26), (f('checagem', 2), -18), (em['checagem']['fim'], -4), (f('verdade', 0), 0), (chama, -6), (chama + .4, -20), (f('verdade', 1), -16), (fim('verdade', 1), -10), (f('verdade', 2, 2) - .3, -14), (f('verdade', 2, 2), -26), (TRAVA, -26), (TRAVA + .25, -30), (em['verdade']['fim'] - .1, -24),
             (em['mesa']['inicio'] + 1.2, 4), (f('mesa', 0), 0), (f('mesa', 2, 1), -2), (em['mesa']['fim'], -8), (f('preco', 0), 0), (f('fundo', 1), 2), (fim('fundo', 1) + .4, 0), (toque - 1.2, -14), (toque - .1, -4), (toque + .1, 9), (em['fundo']['fim'] - .8, 8), (em['entrega']['inicio'] + 2, 0),
-            (f('entrega', 1) - .3, -10), (fim('entrega', 1) + .3, -8), (f('entrega', 2), -2), (f('entrega', 3), -6), (f('entrega', 4), 0), (em['atraso']['inicio'], 0), (vence, -6), (atraso, -4), (fim('atraso', 3), -14), (em['cobranca']['inicio'], -8), (f('cobranca', 0), -6), (cobra, -12), (fim('cobranca', 2), -14), (f('cobranca', 3), -4), (fim('cobranca', 3), -4), (fim('cobranca', 3) + .4, -14), (f('cobranca', 4), -26), (em['cobranca']['fim'], -14),
-            (f('ri', 0), -8), (f('ri', 1), -3), (no_fundo, 0), (passa - .8, -6), (passa, 9), (fim('ri', 2) + 1.2, 9), (f('ri', 3), 1), (f('academia', 0), 0), (em['academia']['fim'], 2), (dia, 5), (f('registro', 0, 2), 0), (fim('registro', 0), 2), (f('registro', 1), 5), (em['livre']['inicio'], 5), (f('livre', 0, 1) - .2, 0), (f('livre', 0, 1), -16), (f('livre', 0, 2) - .1, -14), (f('livre', 0, 2) + .4, 2), (fim('livre', 0) + .4, 9), (total, 9)]
+            (f('entrega', 1) - .3, -10), (fim('entrega', 1) + .3, -8), (f('entrega', 2), -2), (f('entrega', 3), -6), (f('entrega', 4), 0), (em['atraso']['inicio'], 0), (vence, 1), (atraso, 0), (fim('atraso', 3), -12), (em['cobranca']['inicio'], -8), (f('cobranca', 0), -6), (cobra, -12), (fim('cobranca', 2), -14), (f('cobranca', 3), -4), (fim('cobranca', 3), -4), (f('cobranca', 4), -7), (em['cobranca']['fim'], -9),
+            (f('ri', 0), -8), (f('ri', 1), -3), (no_fundo, 0), (passa - .8, -6), (passa, 9), (fim('ri', 2) + 1.2, 9), (f('ri', 3), 1), (f('academia', 0), 0), (em['academia']['fim'], 2), (dia, 5), (f('registro', 0, 2), 0), (fim('registro', 0), 2), (f('registro', 1), 5), (em['livre']['inicio'], 5), (f('livre', 0, 1) - .2, 0), (f('livre', 0, 1), -14), (f('livre', 1) - .1, -12), (f('livre', 1) + .4, 2), (fim('livre', 1) + .5, 8), (f('livre', 2) - .5, 7), (f('livre', 2), 2), (fim('livre', 2) + .4, 8), (total, 8)]
     assert all(a <= b for (a, _), (b, _) in zip(MAPA, MAPA[1:])), [(a, b) for a, b in zip(MAPA, MAPA[1:]) if a[0] > b[0]]
 
 # ---------- a mistura: a voz manda; enquanto ela fala, a música cai 6 dB, e os sons, 9. Aos pedaços, para caber na memória
@@ -310,7 +314,6 @@ MUSICA, SONS = (0, 0) if SO_VOZ else (.28, .56); pedacos = [(i, min(i + 20 * SR,
 def mistura(i, j):
     T = np.arange(i, j) / SR; falando = np.clip(np.interp(T, (np.arange(len(forca)) + .5) / 100, forca) / .045, 0, 1); borda = np.clip(T / (2.5 if HISTORIA or LACO else .6), 0, 1) * np.clip((total - T) / (2.5 if HISTORIA else 5 if LACO else 1.2), 0, 1)
     if SO_VOZ: borda = 1 + 0 * T
-    for a, b in mudos: borda = borda * (1 - np.clip((T - a + .4) / .4, 0, 1) * np.clip((b - .12 - T) / .04, 0, 1))  # aqui não toca nada, nem o zumbido da nave
     m, k = 10 ** (np.interp(T, *zip(*MAPA)) / 20) * (1 - .5 * falando) * MUSICA, (1 - .65 * falando) * SONS
     return np.tanh(np.stack([V[i:j] + ML[i:j] * m + L[i:j] * k, V[i:j] + MR[i:j] * m + R[i:j] * k], 1) * borda[:, None] * 1.05), falando, m, k
 pico = max(np.abs(mistura(i, j)[0]).max() for i, j in pedacos); da_voz = da_cama = 1e-9; nome = ARQUIVO.get(sys.argv[5], sys.argv[5])

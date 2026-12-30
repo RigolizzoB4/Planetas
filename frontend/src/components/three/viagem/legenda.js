@@ -2,6 +2,7 @@
 // da cabine: respira com a câmera e fica um pouco deitada para trás. Quando o plano corta para fora, o olho não pula. A da página continua lá,
 // transparente, para o leitor de tela, e é dela que saem as medidas. Tudo sai do relógio: pular no tempo mostra a legenda certa, já acesa.
 import * as THREE from 'three';
+import { telaPintada } from '../texturasLeves';
 import { semSobra } from './capitulos';
 
 const { smoothstep, degToRad } = THREE.MathUtils;
@@ -15,13 +16,13 @@ export const lugarDaLegenda = { naCabine: false, aBordo: false };
 
 // Onde a legenda vira a linha: numa pausa escrita, ou antes de uma palavra que liga duas ideias, o mais perto possível do meio.
 // Quem escreve na página põe cada parte num bloco: cabendo as duas, a linha é uma só. O caractere invisível segura "contrato-mãe" inteiro
-const LIGA = /^(e|ou|mas|que|se|quem|quando|sem|para|até|antes|depois)$/i, PEGA = /^(de|do|da|dos|das|com|por|pela|pelo|em|no|na|nos|nas|ao|à)$/i, CABE = 58;
+const LIGA = /^(e|ou|mas|que|se|quem|quando|sem|para|até|antes|depois)$/i, PEGA = /^(de|do|da|dos|das|com|por|pela|pelo|em|no|na|nos|nas|ao|à)$/i, ARTIGO = /^(o|a|os|as|um|uma)$/i, CABE = 58;
 export function ideias(frase) {
   const palavras = frase.replace(/(\p{L})-(?=\p{L})/gu, '$1-\u2060').split(' '), junto = (de, ate) => palavras.slice(de, ate).join(' ');
   const custo = (n) => {
     const a = junto(0, n).length, b = junto(n).length, antes = palavras[n - 1].split('\u00a0').pop(), [depois] = palavras[n].split('\u00a0');
-    const quebra = /[,;:.?!…”]$/.test(antes) ? 0 : LIGA.test(antes) || PEGA.test(antes) ? 2 : LIGA.test(depois) ? 0.4 : PEGA.test(depois) ? 0.9 : 2;
-    return Math.abs(a - b) / (a + b) + quebra + (Math.max(a, b) > CABE ? 0.6 : 0);
+    const longa = a + b > CABE, quebra = /[,;:.?!…”]$/.test(antes) ? 0 : LIGA.test(antes) || PEGA.test(antes) ? 2 : LIGA.test(depois) ? 0.4 : PEGA.test(depois) ? 0.9 : longa && ARTIGO.test(depois) ? 0.7 : 2;
+    return Math.abs(a - b) / (a + b) + quebra + (Math.max(a, b) > CABE ? 0.6 : 0) + (longa && Math.min(a, b) < 12 ? 0.3 : 0); // "Em Urano," não fica sozinho em cima de uma linha cheia
   };
   const melhor = palavras.slice(1).map((_, n) => n + 1).sort((x, y) => custo(x) - custo(y))[0];
   return melhor && custo(melhor) < 1.25 ? [junto(0, melhor), junto(melhor)] : [frase];
@@ -50,8 +51,8 @@ function equilibrar(medir, frase, largura, maximo) {
 
 export function criarLegenda() {
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
-  const textura = new THREE.CanvasTexture(canvas);
-  textura.colorSpace = THREE.SRGBColorSpace; textura.anisotropy = 16; textura.generateMipmaps = false; textura.minFilter = THREE.LinearFilter;
+  const textura = telaPintada(canvas);
+  textura.anisotropy = 16; textura.generateMipmaps = false; textura.minFilter = THREE.LinearFilter;
   const material = new THREE.MeshBasicMaterial({ map: textura, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false });
   material.color.setScalar(CLARA);
   const malha = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);

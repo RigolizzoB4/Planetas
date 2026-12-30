@@ -41,7 +41,7 @@ export function texturasLeves(gl) {
 // Vale para o que é aberto com createImageBitmap; no Safari, quem cuida disso é o navegador. O modelo não serve depois a outra placa: veja esquecerGlbs
 export const fechar = (textura) => { const { width, height } = textura.image; if (width) textura.userData.lados = [width, height]; textura.image.close?.(); }; // fechada, ela diz que tem 0 de largura
 // Uma foto de 4096 de uma vez parava um PC fraco por um terço de segundo: ela sobe em faixas, e a página respira entre uma e outra. vindo: quem comprime (./compactar) espera a última
-const FAIXA = 2 ** 22; // pontos por vez
+const FAIXA = 2 ** 20; // pontos por vez: uns 6 ms numa placa Intel. Com quatro vezes isso, cada faixa custava um quadro do filme
 export async function subirFoto(renderer, foto) {
   const { image: inteira, onUpdate, generateMipmaps } = foto, linhas = inteira.close && inteira.width ? Math.floor(FAIXA / inteira.width) : Infinity;
   if (inteira.height > linhas && !foto.userData.vindo) {
@@ -56,6 +56,9 @@ export async function subirFoto(renderer, foto) {
   const { image } = foto; // fechada e fora da placa: quem a pediu já a jogou fora, enquanto ela esperava a vez
   if (!image.close || image.width || renderer.properties.get(foto).__webglTexture) renderer.initTexture(foto);
 }
+// O que o site escreve num canvas e muda no meio do filme. Numa textura sRGB, o navegador traz a tela da placa para a memória e a manda de volta: 31 ms numa placa Intel, ou dois
+// quadros perdidos cada vez que uma linha do painel acendia. Como o three trata um vídeo, em bytes comuns e com a conta da cor no shader, ela passa de uma textura à outra dentro da placa: 4 ms
+export const telaPintada = (canvas) => Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace, isVideoTexture: true, update() {} });
 export function soltarImagens(modelo) {
   modelo.traverse(({ material }) => Object.values(material || {}).forEach((x) => { if (x?.isTexture && x.image?.close) x.onUpdate = fechar; }));
   return modelo;

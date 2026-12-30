@@ -15,7 +15,7 @@ export default function Dica() {
     <div role="status">
       {!fechada && !sem3D && (
         <div data-testid="dica" className={`dica${sidebarOpen ? ' com-lista' : ''}`}>
-          <p>Toque num planeta para ver o que ele é na B4. Arraste para girar.</p>
+          <p>Toque num planeta, numa lua ou num nome. Arraste para girar.</p>
           {!sidebarOpen && <button type="button" onClick={abrirLista} data-testid="dica-lista" className="capsula">Abrir a lista</button>}
           <button type="button" onClick={() => setFechada(true)} aria-label="Fechar a dica" className="redondo"><X aria-hidden="true" /></button>
         </div>
@@ -24,7 +24,7 @@ export default function Dica() {
   );
 }
 
-// O nome de quem está sob o mouse, ao lado dele: de longe, a cena só traz os dos mundos, e o botão Nomes os apaga. Quem diz qual é o corpo é a cena (hoveredObject)
+// O nome de quem está sob o mouse, ao lado dele, quando a cena não o traz escrito: o botão Nomes apagou, ou não há lugar. Quem diz qual é o corpo é a cena (hoveredObject)
 export function NomeApontado() {
   const apontado = useSolarSystemStore((s) => (s.hoveredObject === s.selectedObject ? null : s.hoveredObject)); // o da ficha aberta já tem o nome nela
   const caixa = useRef(null);

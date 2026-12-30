@@ -31,8 +31,8 @@ test('a que saiu da placa no meio da conta não volta', () => {
   r.properties.get(map).__webglTexture = undefined; c.andar(s); expect(r.feito.comprimidas).toEqual([]);
 });
 test('a imagem já fechada diz o tamanho que tinha, e sem mipmaps vai um nível só', () => {
-  const r = placa(), [map] = foto(r, 0, 0, { userData: { lados: [1024, 512] }, generateMipmaps: false, minFilter: THREE.LinearFilter }), c = criarCompactador(r), s = cena(new THREE.MeshBasicMaterial({ map })); c.andar(s); c.andar(s);
-  expect(r.feito.comprimidas).toEqual([[0, 'dado', 1024, 512, 1024 * 512]]);
+  const r = placa(), [map] = foto(r, 0, 0, { userData: { lados: [1024, 512] }, generateMipmaps: false, minFilter: THREE.LinearFilter }), c = criarCompactador(r), s = cena(new THREE.MeshBasicMaterial({ map })); for (let n = 0; n < 6; n += 1) c.andar(s);
+  expect(r.feito.comprimidas.every(([n, formato, w]) => n === 0 && formato === 'dado' && w === 1024)).toBe(true); expect(r.feito.comprimidas.reduce((soma, [, , , h]) => soma + h, 0)).toBe(512);
 });
 test('sem os formatos na placa, nada muda', () => {
   const r = placa({ semFormato: true }), [map, antes] = foto(r, 512, 512), c = criarCompactador(r); c.andar(cena(new THREE.MeshBasicMaterial({ map }))); expect(r.properties.get(map).__webglTexture).toBe(antes); expect(r.resetState).not.toHaveBeenCalled();
@@ -40,6 +40,14 @@ test('sem os formatos na placa, nada muda', () => {
 test('uma foto grande vai em fatias, e a antiga fica até a última', () => {
   const r = placa(), [map, antiga] = foto(r, 4096, 2048, { colorSpace: THREE.SRGBColorSpace }), c = criarCompactador(r), s = cena(new THREE.MeshBasicMaterial({ map })); let quadros = 0;
   while (r.properties.get(map).__webglTexture === antiga && quadros < 40) { c.andar(s); quadros += 1; }
-  expect(quadros).toBeGreaterThan(8); expect(quadros).toBeLessThan(16); expect(r.feito.apagadas).toContain(antiga);
+  expect(quadros).toBeGreaterThan(8); expect(quadros).toBeLessThan(20); expect(r.feito.apagadas).toContain(antiga);
   const doPrimeiro = r.feito.comprimidas.filter(([n]) => n === 0); expect(doPrimeiro.reduce((soma, [, , , h]) => soma + h, 0)).toBe(2048); expect(Math.max(...r.feito.comprimidas.map(([, , , , bytes]) => bytes))).toBeLessThanOrEqual(1 << 20);
+});
+test('a placa que demora fica com fatias pequenas; a que acaba no mesmo quadro ganha maiores', () => {
+  const porQuadro = (ms) => { // quantos pontos sobem em cada quadro, numa placa que leva ms para acabar uma fatia
+    let agora = 0; const relogio = jest.spyOn(performance, 'now').mockImplementation(() => agora), r = placa(), [map] = foto(r, 4096, 2048, { colorSpace: THREE.SRGBColorSpace }), c = criarCompactador(r), s = cena(new THREE.MeshBasicMaterial({ map })), lotes = [];
+    for (let n = 0; n < 90; n += 1) { const antes = r.feito.comprimidas.length; c.andar(s); lotes.push(r.feito.comprimidas.slice(antes).reduce((soma, [, , , , bytes]) => soma + bytes, 0)); agora += ms; }
+    relogio.mockRestore(); return Math.max(...lotes);
+  };
+  expect(porQuadro(50)).toBeLessThanOrEqual(1 << 17); expect(porQuadro(16)).toBe(1 << 20);
 });

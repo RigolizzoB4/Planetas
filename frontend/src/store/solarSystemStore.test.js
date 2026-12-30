@@ -168,14 +168,16 @@ describe('arquivo de dados do site', () => {
   const dados = JSON.parse(fs.readFileSync(path.join(__dirname, '../../public/dados/corpos.json'), 'utf8'));
   const { corpos } = dados;
 
-  test('todo corpo tem id, chave da cena, nome, tipo, descricao e modulo, sem chave repetida', () => {
+  const SO_CORPO = ['Parker Solar Probe', 'Io', 'Mimas', 'Rhea', 'Titania', 'Oberon', 'Miranda', 'Triton', 'Proteus', 'Charon']; // sem área da B4
+  test('todo corpo tem id, chave da cena, nome, tipo, descricao, curiosidades e modulo, sem chave repetida', () => {
     corpos.forEach((corpo) => {
       expect(corpo).toMatchObject({
         id: expect.any(String), sceneKey: expect.any(String), name: expect.any(String),
         type: expect.stringMatching(/^(sun|planet|satellite|curso)$/), description: expect.any(String),
-        customFields: corpo.sceneKey === 'Parker Solar Probe' ? {} : { moduleName: expect.any(String) }, // a sonda é só corpo celeste
+        customFields: SO_CORPO.includes(corpo.sceneKey) ? {} : { moduleName: expect.any(String) },
       });
     });
+    expect(corpos.filter(({ customFields: { curiosidades: c } }) => !Array.isArray(c) || !c.length || c.some((texto) => !/^[A-ZÀ-Ú\d].+\.$/.test(texto))).map(({ sceneKey }) => sceneKey)).toEqual([]);
     expect(new Set(corpos.map((c) => c.sceneKey)).size).toBe(corpos.length);
     expect(new Set(corpos.map((c) => c.id)).size).toBe(corpos.length);
   });
@@ -250,22 +252,21 @@ describe('arquivo de dados do site', () => {
     expect(corpos.filter((c) => c.customFields.exemplo).map((c) => c.sceneKey)).toEqual([]);
   });
 
-  // A sonda Parker nao e modulo da B4: fica so com a ficha do proprio corpo.
   test('toda ficha da B4 diz, em ate 250 letras, o que acontece ali', () => {
     const fora = corpos
-      .filter((c) => c.sceneKey !== 'Parker Solar Probe' && c.type !== 'curso')
+      .filter((c) => !SO_CORPO.includes(c.sceneKey) && c.type !== 'curso')
       .filter(({ customFields: { papel } }) => typeof papel !== 'string' || !papel || papel.length > 250)
       .map((c) => c.sceneKey);
     expect(fora).toEqual([]);
   });
 
-  // As chaves que a cena 3D conhece (PLANETS e SATELLITES em SolarSystemPhotorealistic.jsx, mais o Sol e as duas naves).
+  // As chaves que a cena 3D conhece (PLANETS, SATELLITES e NATURAL_MOONS em SolarSystemPhotorealistic.jsx, mais o Sol e as duas naves).
   // Chave trocada no arquivo abre a ficha, mas a câmera não acha o corpo: este teste segura o erro de digitação.
   test('as chaves da cena no arquivo são exatamente as que a cena conhece', () => {
     expect(corpos.map((c) => c.sceneKey).sort()).toEqual([
       'Sun', 'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto',
       'Phobos', 'Deimos', 'Europa', 'Ganymede', 'Callisto', 'Titan', 'Enceladus', 'Moon', 'Jason-2',
-      'Aurora 7', 'Parker Solar Probe', ...ORBITAS_DOS_CURSOS.map(({ chave }) => chave),
+      'Aurora 7', ...SO_CORPO, ...ORBITAS_DOS_CURSOS.map(({ chave }) => chave),
     ].sort());
   });
 });
