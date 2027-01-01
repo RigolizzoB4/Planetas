@@ -251,7 +251,7 @@ export function criarViagem({ scene, camera, composer, alvo, vistaFinal, palco }
   // As pinturas e as pedras, que só aparecem bem depois, chegam com o visitante já a bordo e sobem para a placa uma a uma
   async function trazerOResto() {
     const subir = async (x) => { if (descartada || !x) return; await subirFoto(composer.renderer, x); await new Promise((f) => { setTimeout(f, 60); }); };
-    if (!doMundo) { doMundo = 'Brasa'; palco.mundo.vestir(doMundo); } // as nuvens e a letra do primeiro mundo chegam antes dele
+    if (!doMundo && !palco.mundo.ligado()) { doMundo = 'Brasa'; palco.mundo.vestir(doMundo); } // as nuvens e a letra do primeiro mundo chegam antes dele; com um mundo na tela (o convite de uma lição), elas já vieram, e a roupa é a dele
     await fabrica.carregarAsOutras(subir);
     await pedras.carregar().catch(avisar('as pedras não carregaram')); await subir(pedras.textura.value);
   }

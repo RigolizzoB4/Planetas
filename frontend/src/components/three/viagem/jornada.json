@@ -1,5 +1,5 @@
 {
- "abertura": { "titulo": ["ACADEMIA", "GRUPO B4"], "frase": "O espaço nos mostra mais do que conseguimos ver.", "texto": "Cada planeta é uma área do Grupo B4. Role e venha junto.", "dica": "Role para começar" },
+ "abertura": { "titulo": ["ACADEMIA", "GRUPO B4"], "frase": "O espaço nos mostra o que os olhos não conseguem ver.", "texto": "Cada planeta é uma área do Grupo B4. Role e venha junto.", "dica": "Role para começar" },
  "paradas": [
   { "corpo": "Sun", "titulo": ["SOL", "FX"], "area": "O sistema do Grupo B4", "frase": "Tudo gira em torno dele.", "texto": "O FX guarda clientes, notas, limites e decisões. Cada planeta em volta é uma área da empresa." },
   { "corpo": "Mercury", "titulo": ["MERCÚRIO", "COMERCIAL"], "area": "Comercial", "frase": "Tudo começa na prospecção.", "texto": "O gerente comercial encontra a empresa. Depois, ele e o superintendente a visitam e debatem a proposta." },

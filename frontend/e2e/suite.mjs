@@ -368,9 +368,9 @@ const BLOCOS = {
     igual('todo botão tem nome', await p.$$eval('header button, [data-testid=controls-panel] button', (bs) => bs.filter((x) => !(x.getAttribute('aria-label') || x.title || x.textContent.trim())).length), 0);
     await id(p, 'mais').click();
 
-    // De longe, cada planeta vale 24 px em volta: o nome acende ao apontar, e o toque abre a ficha. Quem está à vista, e longe dos outros, depende da hora em que a página abriu: aponta para até quatro
+    // De longe, cada planeta vale 24 px em volta: o nome acende ao apontar, e o toque abre a ficha. Quem está à vista, e longe dos outros, depende do quanto o céu já andou: aponta para até quatro
     await passo(p, 50, 2);
-    const naTela = await p.evaluate((corpos) => {
+    const livres = () => p.evaluate((corpos) => {
       const { cena } = window.__teste, c = window.__teste.camera(), q = document.querySelector('[data-testid="solar-system-canvas"] canvas').getBoundingClientRect(), v = c.position.clone();
       const todos = corpos.map(([n, nome]) => { const no = cena.scene.getObjectByName(n); if (!no) return null; no.getWorldPosition(v).project(c); return { n, nome, frente: v.z < 1, x: q.left + ((v.x + 1) / 2) * q.width, y: q.top + ((1 - v.y) / 2) * q.height }; }).filter((o) => o?.frente);
       const nomes = [...document.querySelectorAll('.nomes li')].filter((li) => Number(li.style.opacity) > 0).map((li) => ({ de: li.firstChild.textContent, r: li.getBoundingClientRect() }));
@@ -378,6 +378,7 @@ const BLOCOS = {
       const livre = ({ n, nome, x, y }) => vazio(x + 14, y + 8, nome) && vazio(x - 12, y + 10, nome) && !todos.some((o) => o.n !== n && Math.hypot(o.x - x, o.y - y) < (o.n === 'Sun' ? 120 : 45)); // o disco do Sol é grande: colado nele, o ponteiro já está no Sol
       return todos.filter(({ n }) => ['Mars', 'Venus', 'Mercury', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'].includes(n)).filter(livre).slice(0, 4);
     }, CORPOS.filter((c) => c.type !== 'curso').map((c) => [c.sceneKey, c.name])); // de longe, o satélite de um curso não rouba o toque do planeta
+    let naTela = await livres(); for (let i = 0; i < 20 && !naTela.length; i += 1) { await passo(p, 500, 4); naTela = await livres(); } // todos juntos: o céu anda até um se afastar
     verificar('há planeta à vista, longe dos outros', naTela.length > 0, naTela.map(({ n }) => n).join());
     const nomeDe = (n) => nomeNaB4(CORPOS.find((c) => c.sceneKey === n));
     for (const [i, { n, x, y }] of naTela.entries()) {

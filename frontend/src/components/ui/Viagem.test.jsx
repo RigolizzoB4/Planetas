@@ -56,7 +56,7 @@ const marte = { id: 'marte', sceneKey: 'Mars', name: 'Marte', type: 'planet', cu
 describe('abertura', () => {
   test('o título, uma frase, o filme e o aviso de uso interno: ninguém pergunta nada', async () => {
     await montar(); const texto = por('viagem-convite').textContent;
-    expect(texto).toContain('Academia Grupo B4'); expect(texto).toContain('O espaço nos mostra mais do que conseguimos ver.'); expect(texto).toContain('Uso interno da B4. Com legenda.');
+    expect(texto).toContain('Academia Grupo B4'); expect(texto).toContain('O espaço nos mostra o que os olhos não conseguem ver.'); expect(texto).toContain('Uso interno da B4. Com legenda.');
     expect(por('embarcar-com-som').textContent).toBe(`Assistir ao filme · ${Math.round(HISTORIA.duracao / 60)} min`); expect(casa.querySelector('input[type=radio]')).toBeNull();
     expect(document.activeElement).toBe(por('jornada')); expect(por('continuar-viagem')).toBeNull(); expect(por('embarcar-sem-som')).toBeNull();
   });
